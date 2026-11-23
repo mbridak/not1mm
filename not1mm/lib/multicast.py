@@ -11,7 +11,7 @@ from json import JSONDecodeError, dumps, loads
 from dicttoxml import dicttoxml
 from PyQt6 import QtNetwork
 
-logger = logging.getLogger("multicast")
+logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")

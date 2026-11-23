@@ -10,7 +10,7 @@ import socket
 # pip3 install -U dicttoxml
 from dicttoxml import dicttoxml
 
-logger = logging.getLogger("n1mmlib")
+logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")

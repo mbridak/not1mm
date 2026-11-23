@@ -1750,6 +1750,13 @@
     <addaction name="actionMark_Contacts_Dirty" />
     <addaction name="separator" />
     <addaction name="actionSynchronize_VFOs" />
+    <addaction name="separator"/>
+    <addaction name="menuDebug"/>
+    <widget class="QMenu" name="menuDebug">
+     <property name="title">
+      <string>Debug</string>
+     </property>
+    </widget>
    </widget>
    <widget class="QMenu" name="menuLanguage">
     <property name="title">

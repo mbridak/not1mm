@@ -11,7 +11,7 @@ from functools import lru_cache
 import requests
 import xmltodict
 
-logger = logging.getLogger("lookup")
+logger = logging.getLogger(__name__)
 
 
 class HamDBlookup:

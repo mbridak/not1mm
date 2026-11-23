@@ -15,7 +15,7 @@ from pathlib import Path
 
 from not1mm import fsutils
 
-logger = logging.getLogger("preferences")
+logger = logging.getLogger(__name__)
 
 
 class Preferences:

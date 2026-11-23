@@ -22,7 +22,7 @@ from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
 from not1mm.lib.preferences import Preferences
 
-logger = logging.getLogger("voice_keying")
+logger = logging.getLogger(__name__)
 
 
 def has_output_device(sounddevice_name="default") -> bool:

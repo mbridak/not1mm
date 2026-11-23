@@ -14,7 +14,7 @@ from not1mm.lib.cat_flrig import FlrigCAT
 from not1mm.lib.cat_rigctld import RigctldCAT
 from not1mm.lib.cat_tci import TciCAT
 
-logger = logging.getLogger("radio")
+logger = logging.getLogger(__name__)
 
 
 class Radio(QObject):

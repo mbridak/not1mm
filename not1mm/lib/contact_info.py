@@ -16,6 +16,7 @@ one taken from the centre of the DXCC entity.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 
 from not1mm.lib.ham_utility import (
     bearing,
@@ -25,6 +26,8 @@ from not1mm.lib.ham_utility import (
     distance_with_latlon,
     get_logged_band,
 )
+
+logger = logging.getLogger(__name__)
 
 # A grid shorter than this cannot give a meaningful bearing.
 _MIN_GRID = 4
@@ -216,7 +219,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
         fields.get("_lat"),
         fields.get("_lon"),
     )
-    return ContactInfo(
+    info = ContactInfo(
         call=call,
         prefix=fields.get("CountryPrefix", ""),
         entity=fields.get("_entity", ""),
@@ -230,3 +233,5 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
         is_dupe=False if contest is None else contest.is_dupe(call, band, mode),
         mults=() if contest is None else contest.contact_mults(fields),
     )
+    logger.debug(info)
+    return info
