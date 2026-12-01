@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <ui version="4.0">
  <class>MainWindow</class>
  <widget class="QMainWindow" name="MainWindow">
@@ -273,6 +273,26 @@
             </widget>
            </item>
            <item>
+            <widget class="QLabel" name="cw_band_6cm">
+             <property name="text">
+              <string>6cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="cw_band_3cm">
+             <property name="text">
+              <string>3cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
             <spacer name="verticalSpacer">
              <property name="orientation">
               <enum>Qt::Orientation::Vertical</enum>
@@ -479,6 +499,26 @@
             <widget class="QLabel" name="ssb_band_23cm">
              <property name="text">
               <string>23cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="ssb_band_6cm">
+             <property name="text">
+              <string>6cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="ssb_band_3cm">
+             <property name="text">
+              <string>3cm</string>
              </property>
              <property name="alignment">
               <set>Qt::AlignmentFlag::AlignCenter</set>
@@ -712,7 +752,273 @@
             </widget>
            </item>
            <item>
+            <widget class="QLabel" name="rtty_band_6cm">
+             <property name="text">
+              <string>6cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="rtty_band_3cm">
+             <property name="text">
+              <string>3cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
             <spacer name="verticalSpacer_3">
+             <property name="orientation">
+              <enum>Qt::Orientation::Vertical</enum>
+             </property>
+             <property name="sizeHint" stdset="0">
+              <size>
+               <width>20</width>
+               <height>40</height>
+              </size>
+             </property>
+            </spacer>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="Band_Mode_Frame_FM">
+          <property name="minimumSize">
+           <size>
+            <width>40</width>
+            <height>0</height>
+           </size>
+          </property>
+          <property name="frameShape">
+           <enum>QFrame::Shape::NoFrame</enum>
+          </property>
+          <property name="frameShadow">
+           <enum>QFrame::Shadow::Raised</enum>
+          </property>
+          <layout class="QVBoxLayout" name="verticalLayout_fm">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>27</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <item>
+            <widget class="QLabel" name="mode_fm">
+             <property name="text">
+              <string>FM</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_160">
+             <property name="text">
+              <string>160</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_80">
+             <property name="text">
+              <string>80</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_60">
+             <property name="text">
+              <string>60</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_40">
+             <property name="text">
+              <string>40</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_30">
+             <property name="text">
+              <string>30</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_20">
+             <property name="text">
+              <string>20</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_17">
+             <property name="text">
+              <string>17</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_15">
+             <property name="text">
+              <string>15</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_12">
+             <property name="text">
+              <string>12</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_10">
+             <property name="text">
+              <string>10</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_6">
+             <property name="text">
+              <string>6</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_4">
+             <property name="text">
+              <string>4</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_2">
+             <property name="text">
+              <string>2</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_125">
+             <property name="text">
+              <string>1.25</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_70cm">
+             <property name="text">
+              <string>70cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_33cm">
+             <property name="text">
+              <string>33cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_23cm">
+             <property name="enabled">
+              <bool>true</bool>
+             </property>
+             <property name="text">
+              <string>23cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_6cm">
+             <property name="text">
+              <string>6cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLabel" name="fm_band_3cm">
+             <property name="text">
+              <string>3cm</string>
+             </property>
+             <property name="alignment">
+              <set>Qt::AlignmentFlag::AlignCenter</set>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <spacer name="verticalSpacer_fm">
              <property name="orientation">
               <enum>Qt::Orientation::Vertical</enum>
              </property>
@@ -782,7 +1088,7 @@
             <item>
              <widget class="QLabel" name="leftdot">
               <property name="text">
-               <string/>
+               <string />
               </property>
              </widget>
             </item>
@@ -823,14 +1129,14 @@
             <item>
              <widget class="QLabel" name="rightdot">
               <property name="text">
-               <string/>
+               <string />
               </property>
              </widget>
             </item>
             <item>
              <widget class="QLabel" name="radio_icon">
               <property name="text">
-               <string/>
+               <string />
               </property>
               <property name="alignment">
                <set>Qt::AlignmentFlag::AlignCenter</set>
@@ -890,10 +1196,10 @@
                <enum>QAbstractSpinBox::ButtonSymbols::UpDownArrows</enum>
               </property>
               <property name="suffix">
-               <string/>
+               <string />
               </property>
               <property name="prefix">
-               <string/>
+               <string />
               </property>
               <property name="minimum">
                <number>5</number>
@@ -915,7 +1221,7 @@
                </font>
               </property>
               <property name="text">
-               <string/>
+               <string />
               </property>
              </widget>
             </item>
@@ -1274,7 +1580,7 @@
       <item>
        <widget class="QLabel" name="history_info">
         <property name="text">
-         <string/>
+         <string />
         </property>
        </widget>
       </item>
@@ -1377,85 +1683,85 @@
     <property name="title">
      <string>File</string>
     </property>
-    <addaction name="actionNew_Database"/>
-    <addaction name="actionOpen_Database"/>
-    <addaction name="separator"/>
-    <addaction name="actionNew_Contest"/>
-    <addaction name="actionOpen_Contest"/>
-    <addaction name="actionEdit_Current_Contest"/>
-    <addaction name="separator"/>
-    <addaction name="actionConfiguration_Settings"/>
-    <addaction name="actionStationSettings"/>
-    <addaction name="separator"/>
-    <addaction name="actionGenerate_ADIF"/>
-    <addaction name="actionGenerate_Cabrillo_ASCII"/>
-    <addaction name="actionGenerate_Cabrillo_UTF8"/>
-    <addaction name="actionGenerate_EDI"/>
-    <addaction name="actionImport_ADIF"/>
-    <addaction name="separator"/>
-    <addaction name="actionEdit_Macros"/>
-    <addaction name="actionEdit_Keys"/>
-    <addaction name="separator"/>
-    <addaction name="actionLoad_Call_History_File"/>
-    <addaction name="actionUpdate_CTY"/>
-    <addaction name="actionUpdate_MASTER_SCP"/>
-    <addaction name="separator"/>
-    <addaction name="actionQuit"/>
-    <addaction name="separator"/>
+    <addaction name="actionNew_Database" />
+    <addaction name="actionOpen_Database" />
+    <addaction name="separator" />
+    <addaction name="actionNew_Contest" />
+    <addaction name="actionOpen_Contest" />
+    <addaction name="actionEdit_Current_Contest" />
+    <addaction name="separator" />
+    <addaction name="actionConfiguration_Settings" />
+    <addaction name="actionStationSettings" />
+    <addaction name="separator" />
+    <addaction name="actionGenerate_ADIF" />
+    <addaction name="actionGenerate_Cabrillo_ASCII" />
+    <addaction name="actionGenerate_Cabrillo_UTF8" />
+    <addaction name="actionGenerate_EDI" />
+    <addaction name="actionImport_ADIF" />
+    <addaction name="separator" />
+    <addaction name="actionEdit_Macros" />
+    <addaction name="actionEdit_Keys" />
+    <addaction name="separator" />
+    <addaction name="actionLoad_Call_History_File" />
+    <addaction name="actionUpdate_CTY" />
+    <addaction name="actionUpdate_MASTER_SCP" />
+    <addaction name="separator" />
+    <addaction name="actionQuit" />
+    <addaction name="separator" />
    </widget>
    <widget class="QMenu" name="menuHelp">
     <property name="title">
      <string>Help</string>
     </property>
-    <addaction name="actionAbout"/>
-    <addaction name="actionHotKeys"/>
-    <addaction name="actionHelp"/>
+    <addaction name="actionAbout" />
+    <addaction name="actionHotKeys" />
+    <addaction name="actionHelp" />
    </widget>
    <widget class="QMenu" name="menuView">
     <property name="title">
      <string>View</string>
     </property>
-    <addaction name="actionCW_Macros"/>
-    <addaction name="actionCommand_Buttons_2"/>
+    <addaction name="actionCW_Macros" />
+    <addaction name="actionCommand_Buttons_2" />
    </widget>
    <widget class="QMenu" name="menuWindow">
     <property name="title">
      <string>Window</string>
     </property>
-    <addaction name="actionBandmap"/>
-    <addaction name="actionCluster"/>
-    <addaction name="actionCheck_Window"/>
-    <addaction name="actionLog_Window"/>
-    <addaction name="actionRate_Window"/>
-    <addaction name="actionStatistics"/>
-    <addaction name="actionVFO"/>
-    <addaction name="actionRotator"/>
-    <addaction name="separator"/>
-    <addaction name="actionDXCC"/>
-    <addaction name="actionZone"/>
-    <addaction name="separator"/>
-    <addaction name="actionGroup_Chat"/>
+    <addaction name="actionBandmap" />
+    <addaction name="actionCluster" />
+    <addaction name="actionCheck_Window" />
+    <addaction name="actionLog_Window" />
+    <addaction name="actionRate_Window" />
+    <addaction name="actionStatistics" />
+    <addaction name="actionVFO" />
+    <addaction name="actionRotator" />
+    <addaction name="separator" />
+    <addaction name="actionDXCC" />
+    <addaction name="actionZone" />
+    <addaction name="separator" />
+    <addaction name="actionGroup_Chat" />
    </widget>
    <widget class="QMenu" name="menuOther">
     <property name="title">
      <string>Misc</string>
     </property>
-    <addaction name="actionRecalculate_Mults"/>
-    <addaction name="actionMark_Contacts_Dirty"/>
-    <addaction name="separator"/>
-    <addaction name="actionSynchronize_VFOs"/>
+    <addaction name="actionRecalculate_Mults" />
+    <addaction name="actionMark_Contacts_Dirty" />
+    <addaction name="separator" />
+    <addaction name="actionSynchronize_VFOs" />
    </widget>
    <widget class="QMenu" name="menuLanguage">
     <property name="title">
      <string>Language</string>
     </property>
    </widget>
-   <addaction name="menuFile"/>
-   <addaction name="menuView"/>
-   <addaction name="menuWindow"/>
-   <addaction name="menuOther"/>
-   <addaction name="menuLanguage"/>
-   <addaction name="menuHelp"/>
+   <addaction name="menuFile" />
+   <addaction name="menuView" />
+   <addaction name="menuWindow" />
+   <addaction name="menuOther" />
+   <addaction name="menuLanguage" />
+   <addaction name="menuHelp" />
   </widget>
   <action name="actionAbout">
    <property name="enabled">
@@ -1697,7 +2003,7 @@
     </font>
    </property>
    <property name="shortcut">
-    <string/>
+    <string />
    </property>
    <property name="autoRepeat">
     <bool>false</bool>
@@ -1719,7 +2025,7 @@
     </font>
    </property>
    <property name="shortcut">
-    <string/>
+    <string />
    </property>
    <property name="autoRepeat">
     <bool>false</bool>
@@ -1741,7 +2047,7 @@
     </font>
    </property>
    <property name="shortcut">
-    <string/>
+    <string />
    </property>
    <property name="autoRepeat">
     <bool>false</bool>
@@ -2133,6 +2439,6 @@
    </property>
   </action>
  </widget>
- <resources/>
- <connections/>
+ <resources />
+ <connections />
 </ui>

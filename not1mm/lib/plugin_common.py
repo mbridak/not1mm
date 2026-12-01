@@ -708,6 +708,8 @@ def _edi_band_table(band_category):
         "2M": "144 MHz",
         "70cm": "432 MHz",
         "23cm": "1,3 GHz",
+        "6cm": "5,7 GHz",
+        "3cm": "10 GHz",
         "2.3G": "2,3 GHz",
         "3.4G": "3,4 GHz",
         "5.7G": "5,7 GHz",

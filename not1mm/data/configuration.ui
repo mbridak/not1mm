@@ -2142,6 +2142,20 @@
          </property>
         </widget>
        </item>
+       <item row="8" column="0">
+        <widget class="QCheckBox" name="activate_6cm">
+         <property name="text">
+          <string>6cm</string>
+         </property>
+        </widget>
+       </item>
+       <item row="8" column="1">
+        <widget class="QCheckBox" name="activate_3cm">
+         <property name="text">
+          <string>3cm</string>
+         </property>
+        </widget>
+       </item>
       </layout>
      </widget>
      <widget class="QWidget" name="options_tab">

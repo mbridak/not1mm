@@ -253,7 +253,7 @@ MULTIPLIER_BANDS = {
     1: _band_set("160m", "80m", "40m", "20m", "15m", "10m"),
     2: _band_set("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"),
     3: _band_set("160m", "80m", "40m", "20m", "15m", "10m", "6m", "2m"),
-    4: _band_set("6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm"),
+    4: _band_set("6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm", "6cm", "3cm"),
 }
 _CONTINENT_CODES = frozenset({"AF", "AS", "EU", "NA", "SA", "OC", "AN"})
 
@@ -1293,7 +1293,7 @@ class ContestBase:
         contest whose sponsor spells digital or RTTY another way overrides.
         """
         mode = self.parent.contest_settings.get("ModeCategory", "")
-        if mode in ("SSB+CW", "SSB+CW+DIGITAL"):
+        if mode in ("SSB+CW", "SSB+CW+FM", "SSB+CW+DIGITAL"):
             return "MIXED"
         return mode
 

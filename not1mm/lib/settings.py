@@ -237,6 +237,8 @@ class Settings(QtWidgets.QDialog):
         self.activate_70cm.setChecked(bool("70cm" in self.preference.get("bands", [])))
         self.activate_33cm.setChecked(bool("33cm" in self.preference.get("bands", [])))
         self.activate_23cm.setChecked(bool("23cm" in self.preference.get("bands", [])))
+        self.activate_6cm.setChecked(bool("6cm" in self.preference.get("bands", [])))
+        self.activate_3cm.setChecked(bool("3cm" in self.preference.get("bands", [])))
 
         for code, name in available_languages():
             self.language.addItem(name, code)
@@ -431,6 +433,10 @@ class Settings(QtWidgets.QDialog):
             bandlist.append("33cm")
         if self.activate_23cm.isChecked():
             bandlist.append("23cm")
+        if self.activate_6cm.isChecked():
+            bandlist.append("6cm")
+        if self.activate_3cm.isChecked():
+            bandlist.append("3cm")
         self.preference["bands"] = bandlist
         self.preference["language"] = self.language.currentData()
         Preferences.save()
