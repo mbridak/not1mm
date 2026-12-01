@@ -67,6 +67,8 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-01] Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
+  - @mbridak changes from rv6fx, VHF/SHF improvements: Bandmap freeze fix on 6cm/3cm, dedi...
 - [2026-11-28] @mbridak Fixed bandmap not expiring old spots.
 - [2026-11-27] @mbridak Fix spot management in BandMapWindow for improved performance. Fixes 100% CPU...
 - [2026-11-25] Merge pull request #750 from microphonon/CQWW
