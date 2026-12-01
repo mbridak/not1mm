@@ -660,7 +660,10 @@ class BandMapWindow(QDockWidget):
         # self.bandmap_scene.setFont(self.font)
         self.bandmap_scene.setFont(self.thefont)
         step, _digits = self.determine_step_digits()
-        steps = round((self.currentBand.end - self.currentBand.start) / step) + 1
+        span = self.currentBand.end - self.currentBand.start
+        if span / step > 2000:
+            step = max(step, round(span / 2000))
+        steps = round(span / step) + 1
         self.graphicsView.setFixedSize(330, steps * PIXELSPERSTEP + 30)
         self.graphicsView.setScene(self.bandmap_scene)
         # self.graphicsView.setFont(self.font)
