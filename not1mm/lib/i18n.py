@@ -23,7 +23,7 @@ from PyQt6.QtWidgets import QApplication
 
 from not1mm import fsutils
 
-logger = logging.getLogger("i18n")
+logger = logging.getLogger(__name__)
 
 TRANSLATIONS_DIR = fsutils.APP_DATA_PATH / "translations"
 

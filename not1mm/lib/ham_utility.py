@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from math import asin, atan2, cos, pi, radians, sin, sqrt
 
-logger = logging.getLogger("ham_utility")
+logger = logging.getLogger(__name__)
 
 
 def calculate_wpx_prefix(the_call: str) -> str:

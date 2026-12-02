@@ -13,7 +13,7 @@ from not1mm.lib.cat_interface import CAT
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("cat_rigctld")
+logger = logging.getLogger(__name__)
 
 
 class RigctldCAT(CAT):

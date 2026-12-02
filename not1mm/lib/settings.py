@@ -19,7 +19,7 @@ class Settings(QtWidgets.QDialog):
     def __init__(self, app_data_path, pref, parent=None):
         """initialize dialog"""
         super().__init__(parent)
-        self.logger = logging.getLogger("settings")
+        self.logger = logging.getLogger(__name__)
         load_ui(self, app_data_path / "configuration.ui")
         # self.tabWidget.setTabVisible(5, False)
         # self.group_tab.hide()

@@ -12,7 +12,7 @@ import logging
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("tci_protocol")
+logger = logging.getLogger(__name__)
 
 # TCI modulation names are lowercase and do not match not1mm's conventions.
 # Radio.cw_list / Radio.rtty_list (not1mm/radio.py:36-42) match the output of

@@ -241,6 +241,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     server_commands: typing.ClassVar = []
 
+    def debug_logging_triggered(self):
+        """The callback for the per-module debugging menu actions"""
+        action = self.sender()
+        level = logging.DEBUG if action.isChecked() else logging.NOTSET
+        action.logger.setLevel(level)
+
     def __init__(self, splash):
         super().__init__()
         logger.info("MainWindow: __init__")
@@ -260,6 +266,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.fontfamily = self.load_fonts_from_dir(os.fspath(fsutils.APP_DATA_PATH))
         load_ui(self, fsutils.APP_DATA_PATH / "main.ui")
+
+        # Add menu actions to enable debugging per module
+        for name in sorted(logging.root.manager.loggerDict):
+            if not name.startswith("not1mm"):
+                continue
+            action = self.menuDebug.addAction(name, self.debug_logging_triggered)
+            action.setCheckable(True)
+            action.logger = logging.getLogger(name)  # store logger for callback
+
         # The exchange boxes come from the loaded contest's declaration; the
         # callsign is built here too, replacing main.ui's placeholder, so the
         # TAB cycle is cw_entry -> callsign -> exchange (see fields.py).  The
@@ -5435,8 +5450,8 @@ DEBUG_ENABLED = False
 if Path("./debug").exists() or os.environ.get("DEBUG", False):
     DEBUG_ENABLED = True
 
-logger = logging.getLogger("__main__")
-
+# not "not1mm" so we can enable debug logging for only the main window
+logger = logging.getLogger("not1mm.__main__")
 logging.basicConfig(
     level=logging.DEBUG if DEBUG_ENABLED else logging.CRITICAL,
     format="[%(asctime)s] %(levelname)s %(name)s - %(funcName)s Line %(lineno)d: %(message)s",
