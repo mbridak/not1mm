@@ -1,6 +1,8 @@
 # Changelog
 
-- [2026-12-01] Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
+- [2026-12-01] Merge pull request #757 from mbridak/speed-up-checkwindow
+  - @mbridak speed up  CheckWindow performance. optimize super_check for improved match extraction
+  - Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
   - @mbridak changes from rv6fx, VHF/SHF improvements: Bandmap freeze fix on 6cm/3cm, dedi...
 - [2026-11-28] Update version to 26.11.28 and modify changelog entries for clarity
   - @mbridak Fixed bandmap not expiring old spots.
