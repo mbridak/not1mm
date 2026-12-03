@@ -67,6 +67,9 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-03] @mbridak Fix ESM not working as expected Fixes #759 Refactor mousePressEvent assignmen...
+- [2026-12-02] Merge pull request #760 from df7cb/debug
+- [2026-11-23] Add Misc menu item for debug logging in selected modules
 - [2026-12-01] Merge pull request #757 from mbridak/speed-up-checkwindow
   - @mbridak speed up  CheckWindow performance. optimize super_check for improved match extraction
   - Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements

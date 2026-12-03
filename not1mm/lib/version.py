@@ -1,3 +1,3 @@
 """It's the version"""
 
-__version__ = "26.12.2"
+__version__ = "26.12.3"
