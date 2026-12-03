@@ -37,7 +37,7 @@ from not1mm.lib.tci_protocol import (
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("tci_client")
+logger = logging.getLogger(__name__)
 
 RECONNECT_BACKOFF_MS = (1000, 2000, 5000)
 

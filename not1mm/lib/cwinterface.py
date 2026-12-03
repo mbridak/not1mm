@@ -11,7 +11,7 @@ from xmlrpc.client import Error, ServerProxy
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("cwinterface")
+logger = logging.getLogger(__name__)
 
 
 class CW:

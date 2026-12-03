@@ -14,7 +14,7 @@ MASTER_SCP_URL = "https://www.supercheckpartial.com/MASTER.SCP"
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("super_check_partial")
+logger = logging.getLogger(__name__)
 
 
 def prefer_prefix_score(query: str, candidate: str, **kwargs) -> int:

@@ -50,7 +50,7 @@ from not1mm.lib import sections
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW, FIELD_SPECS
 from not1mm.lib.ham_utility import parse_band
 
-logger = logging.getLogger("parse_udc")
+logger = logging.getLogger(__name__)
 
 
 class UdcError(ValueError):
