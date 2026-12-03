@@ -539,9 +539,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cw_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "33cm", "CW"
         )
-        self.cw_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode("23cm", "CW")
-        self.cw_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode("6cm", "CW")
-        self.cw_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode("3cm", "CW")
+        self.cw_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "23cm", "CW"
+        )
+        self.cw_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "6cm", "CW"
+        )
+        self.cw_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "3cm", "CW"
+        )
 
         self.ssb_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "160m", "SSB"
@@ -588,9 +594,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ssb_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "33cm", "SSB"
         )
-        self.ssb_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode("23cm", "SSB")
-        self.ssb_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode("6cm", "SSB")
-        self.ssb_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode("3cm", "SSB")
+        self.ssb_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "23cm", "SSB"
+        )
+        self.ssb_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "6cm", "SSB"
+        )
+        self.ssb_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "3cm", "SSB"
+        )
 
         self.rtty_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "160m", "RTTY"
@@ -640,28 +652,72 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rtty_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "33cm", "RTTY"
         )
-        self.rtty_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode("23cm", "RTTY")
-        self.rtty_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode("6cm", "RTTY")
-        self.rtty_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode("3cm", "RTTY")
-        self.fm_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode("160m", "FM")
-        self.fm_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode("80m", "FM")
-        self.fm_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode("60m", "FM")
-        self.fm_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode("40m", "FM")
-        self.fm_band_30.mousePressEvent = lambda x: self.change_to_band_and_mode("30m", "FM")
-        self.fm_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode("20m", "FM")
-        self.fm_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode("17m", "FM")
-        self.fm_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode("15m", "FM")
-        self.fm_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode("12m", "FM")
-        self.fm_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode("10m", "FM")
-        self.fm_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode("6m", "FM")
-        self.fm_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode("4m", "FM")
-        self.fm_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode("2m", "FM")
-        self.fm_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode("1.25m", "FM")
-        self.fm_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode("70cm", "FM")
-        self.fm_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode("33cm", "FM")
-        self.fm_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode("23cm", "FM")
-        self.fm_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode("6cm", "FM")
-        self.fm_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode("3cm", "FM")
+        self.rtty_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "23cm", "RTTY"
+        )
+        self.rtty_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "6cm", "RTTY"
+        )
+        self.rtty_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "3cm", "RTTY"
+        )
+        self.fm_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "160m", "FM"
+        )
+        self.fm_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "80m", "FM"
+        )
+        self.fm_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "60m", "FM"
+        )
+        self.fm_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "40m", "FM"
+        )
+        self.fm_band_30.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "30m", "FM"
+        )
+        self.fm_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "20m", "FM"
+        )
+        self.fm_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "17m", "FM"
+        )
+        self.fm_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "15m", "FM"
+        )
+        self.fm_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "12m", "FM"
+        )
+        self.fm_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "10m", "FM"
+        )
+        self.fm_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "6m", "FM"
+        )
+        self.fm_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "4m", "FM"
+        )
+        self.fm_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "2m", "FM"
+        )
+        self.fm_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "1.25m", "FM"
+        )
+        self.fm_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "70cm", "FM"
+        )
+        self.fm_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "33cm", "FM"
+        )
+        self.fm_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "23cm", "FM"
+        )
+        self.fm_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "6cm", "FM"
+        )
+        self.fm_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
+            "3cm", "FM"
+        )
 
         self.band_indicators_cw = {
             "160m": self.cw_band_160,
@@ -680,7 +736,9 @@ class MainWindow(QtWidgets.QMainWindow):
             "1.25m": self.cw_band_125,
             "70cm": self.cw_band_70cm,
             "33cm": self.cw_band_33cm,
-            "23cm": self.cw_band_23cm, "6cm": self.cw_band_6cm, "3cm": self.cw_band_3cm,
+            "23cm": self.cw_band_23cm,
+            "6cm": self.cw_band_6cm,
+            "3cm": self.cw_band_3cm,
         }
 
         self.band_indicators_ssb = {
@@ -699,7 +757,9 @@ class MainWindow(QtWidgets.QMainWindow):
             "1.25m": self.ssb_band_125,
             "70cm": self.ssb_band_70cm,
             "33cm": self.ssb_band_33cm,
-            "23cm": self.ssb_band_23cm, "6cm": self.ssb_band_6cm, "3cm": self.ssb_band_3cm,
+            "23cm": self.ssb_band_23cm,
+            "6cm": self.ssb_band_6cm,
+            "3cm": self.ssb_band_3cm,
         }
 
         self.band_indicators_rtty = {
@@ -719,7 +779,9 @@ class MainWindow(QtWidgets.QMainWindow):
             "1.25m": self.rtty_band_125,
             "70cm": self.rtty_band_70cm,
             "33cm": self.rtty_band_33cm,
-            "23cm": self.rtty_band_23cm, "6cm": self.rtty_band_6cm, "3cm": self.rtty_band_3cm,
+            "23cm": self.rtty_band_23cm,
+            "6cm": self.rtty_band_6cm,
+            "3cm": self.rtty_band_3cm,
         }
 
         self.band_indicators_fm = {
@@ -2581,7 +2643,11 @@ class MainWindow(QtWidgets.QMainWindow):
             "RTTY": (self.Band_Mode_Frame_RTTY,),
             "PSK": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
-            "SSB+CW+FM": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB, self.Band_Mode_Frame_FM),
+            "SSB+CW+FM": (
+                self.Band_Mode_Frame_CW,
+                self.Band_Mode_Frame_SSB,
+                self.Band_Mode_Frame_FM,
+            ),
             "BOTH": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
             "DIGITAL": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW+DIGITAL": (
@@ -3155,6 +3221,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.wire_fields()
         # The widget the ESM state machine last saw has just been deleted.
         self.current_widget_object = None
+        # Refocus to input field for ESM.
+        self.current_widget_object = QApplication.instance().focusObject()
         if self.current_palette is not None:
             self.fields.apply_palette(self.current_palette)
 
