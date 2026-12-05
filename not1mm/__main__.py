@@ -4837,7 +4837,13 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        info = contact_info.build(self, self.contest, callsign)
+        info = contact_info.build(
+            self,
+            self.contest,
+            callsign,
+            band=self.contact.get("Band", 0.0),
+            mode=self.radio_state.get("mode", ""),
+        )
         if not info.prefix:
             return
 

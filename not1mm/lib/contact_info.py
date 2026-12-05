@@ -15,7 +15,8 @@ one taken from the centre of the DXCC entity.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 import logging
 
 from not1mm.lib.ham_utility import (
@@ -25,6 +26,7 @@ from not1mm.lib.ham_utility import (
     distance,
     distance_with_latlon,
     get_logged_band,
+    parse_band,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,7 +60,10 @@ class ContactInfo:
     beam: float | None = None
     distance: float | None = None
     is_dupe: bool = False
+    is_invalid: bool = False
+    status: str = ""
     mults: tuple[MultInfo, ...] = ()
+    prefill: Mapping[str, str] = field(default_factory=dict)
 
 
 def usable_grid(grid) -> str:
@@ -147,6 +152,7 @@ def _recall_call_history(parent, call, contact) -> None:
     _fill(contact, "CQZone", _as_int(result.get("CqZone")))
     _fill(contact, "ITUZone", _as_int(result.get("ITUZone")))
     _fill(contact, "NR", result.get("Exch1", ""))
+    _fill(contact, "Exchange1", result.get("Exch1", ""))
     _fill(contact, "MiscText", result.get("Misc", ""))
 
 
@@ -186,10 +192,16 @@ def recall(parent, call, zone_type="CQ", band=None, mode=None) -> dict:
 
 
 def current_band_mode(parent, band=None, mode=None):
-    """Fill in the band and mode from the rig when the caller has none."""
+    """Fill in the band and mode from the rig when the caller has none.
+
+    A band given by the caller is canonicalised: ``"20m"`` and ``"14.0"`` both
+    become the MHz value ``DXLOG.Band`` stores.
+    """
     radio = getattr(parent, "radio_state", {}) or {}
-    if band is None:
+    if band in (None, "", 0):
         band = float(get_logged_band(str(radio.get("vfoa", 0.0))))
+    else:
+        band = parse_band(band) or band
     if mode is None:
         mode = radio.get("mode", "")
     return band, mode
@@ -198,20 +210,38 @@ def current_band_mode(parent, band=None, mode=None):
 def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactInfo:
     """Assemble a :class:`ContactInfo` for *call*.
 
-    *contest* supplies the recall, the dupe answer and the multipliers.  With
-    no contest at all there is still the country and the bearing.
+    *contest* supplies the recall, the prefill hook, the dupe/validity answers
+    and the multipliers.  With no contest at all there is still the country
+    and the bearing.
     """
-    if contest is None:
-        fields = contact if contact is not None else recall(parent, call)
+    if contact is not None:
+        fields = contact
     else:
-        fields = (
-            contact
-            if contact is not None
-            else contest.prefill_contact(call, band, mode)
-        )
+        zone_type = "CQ" if contest is None else contest.ZoneType
+        fields = recall(parent, call, zone_type, band, mode)
+    # The caller's dict may be a logged contact or a bandmap spot; never write
+    # the resolved band and mode back into it.
+    fields = dict(fields)
+    # An explicit band/mode wins, then the contact/spot, then the rig.
+    if band is None:
+        band = fields.get("Band")
+    if mode is None:
+        mode = fields.get("Mode")
+    band, mode = current_band_mode(parent, band, mode)
     fields.setdefault("Call", call)
-    if band is None or mode is None:
-        band, mode = current_band_mode(parent, band, mode)
+    fields["Band"] = band
+    fields["Mode"] = mode
+    prefill = {}
+    if contest is not None:
+        prefill = contest.prefill_contact(call, band, mode, fields) or {}
+        fields.update(prefill)
+    if contest is None:
+        is_dupe, is_invalid, status = False, False, ""
+    else:
+        is_dupe = contest.is_dupe(call, band, mode)
+        is_invalid, status = contest.check_validity(
+            call, band, mode, fields, is_dupe=is_dupe
+        )
     grid = fields.get("GridSquare", "")
     beam, kilometers = bearing_to(
         parent.station.get("GridSquare", ""),
@@ -230,8 +260,11 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
         grid=usable_grid(grid),
         beam=beam,
         distance=kilometers,
-        is_dupe=False if contest is None else contest.is_dupe(call, band, mode),
+        is_dupe=is_dupe,
+        is_invalid=is_invalid,
+        status=status,
         mults=() if contest is None else contest.contact_mults(fields),
+        prefill=prefill,
     )
-    logger.debug(info)
+    logger.debug(f"call={call} band={band} mode={mode} {str(info)}")
     return info

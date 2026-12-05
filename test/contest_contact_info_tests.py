@@ -85,6 +85,33 @@ def test_contact_info_knows_a_dupe(headless, monkeypatch):
     assert info.is_dupe is True
 
 
+def test_a_worked_multiplier_is_not_new_on_that_band(headless, monkeypatch):
+    """The multiplier query gets the band, and a band name is accepted."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("OK2ABC", band="80m", mode="CW")
+    assert info.is_dupe is True
+    assert info.mults[0].value == "C"
+    assert info.mults[0].is_new is False
+
+
+def test_an_unworked_multiplier_is_new(headless, monkeypatch):
+    """A different last letter is a new multiplier on the same band."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("OK2XYZ", band="80m", mode="CW")
+    assert info.mults[0].value == "Z"
+    assert info.mults[0].is_new is True
+
+
+def test_a_contact_dict_supplies_the_band_and_mode(headless, monkeypatch):
+    """A spot's Band/Mode are used, without being written back into it."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    spot = {"Call": "OK2ABC", "Band": "80m", "Mode": "CW"}
+    info = contact_info.build(harness, harness.contest, "OK2ABC", contact=spot)
+    assert info.is_dupe is True
+    assert info.mults[0].is_new is False
+    assert spot == {"Call": "OK2ABC", "Band": "80m", "Mode": "CW"}
+
+
 def test_zone_follows_the_zone_type(headless, monkeypatch):
     """ZoneType picks which zone the contest exchanges (UDC)."""
     iaru = loaded("iaru_hf/K6GTE", headless, monkeypatch).contest
@@ -117,6 +144,18 @@ def test_call_history_supplies_a_grid(headless, monkeypatch):
     assert info.beam is not None
 
 
+def test_call_history_supplies_nr_and_exchange1(headless, monkeypatch):
+    """The call-history Exch1 value is available under both exchange names."""
+    harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch, use_call_history=True)
+    harness.database.exec_sql_insert(
+        "CALLHISTORY",
+        {"Call": "K5ABC", "Exch1": "5"},
+    )
+    fields = contact_info.recall(harness, "K5ABC", "CQ", 14.0, "CW")
+    assert fields["NR"] == "5"
+    assert fields["Exchange1"] == "5"
+
+
 def test_build_without_a_contest(headless, monkeypatch):
     """With no contest loaded there is still the country and the bearing."""
     harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch)
@@ -125,3 +164,85 @@ def test_build_without_a_contest(headless, monkeypatch):
     assert info.beam is not None
     assert info.is_dupe is False
     assert info.mults == ()
+
+
+def test_new_contact_info_fields_default_to_empty(headless, monkeypatch):
+    """Validity and prefill start empty until a contest supplies them."""
+    contest = loaded("randomgram/K6GTE", headless, monkeypatch).contest
+    info = contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.is_dupe is False
+    assert info.is_invalid is False
+    assert info.status == ""
+    assert info.prefill == {}
+
+
+def test_the_base_validity_hook_is_empty(headless, monkeypatch):
+    contest = loaded("randomgram/K6GTE", headless, monkeypatch).contest
+    assert contest.check_validity("K5ABC", 14.0, "CW", {}) == (False, "")
+
+
+def test_the_base_prefill_is_empty_without_an_exchange(headless, monkeypatch):
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = ""
+    harness.contest.DefaultContestExchange = ""
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {}
+
+
+def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch):
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = "5NN #"
+    seen = {}
+
+    def process_macro(macro, cut=True):
+        seen["macro"] = macro
+        seen["cut"] = cut
+        return "5NN 001"
+
+    monkeypatch.setattr(harness, "process_macro", process_macro)
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {
+        "SentNr": "5NN 001"
+    }
+    assert seen == {"macro": "5NN #", "cut": False}
+
+
+def test_the_base_prefill_uses_the_contest_default(headless, monkeypatch):
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = ""
+    harness.contest.DefaultContestExchange = "599"
+    monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "599"}
+
+
+def test_build_collects_the_base_prefill(headless, monkeypatch):
+    """build() carries the base sent-exchange value in ContactInfo.prefill."""
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = "5NN #"
+    monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: "5NN 001")
+    info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.prefill == {"SentNr": "5NN 001"}
+
+
+def test_build_runs_prefill_then_validity(headless, monkeypatch):
+    """The hook sees recalled fields, and validity sees the merged prefill."""
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    contest = harness.contest
+    seen = {}
+
+    def prefill(call, band, mode, fields):
+        seen["prefix"] = fields.get("CountryPrefix")
+        return {"SNT": "599"}
+
+    def validity(call, band, mode, fields, is_dupe=False):
+        seen["snt"] = fields.get("SNT")
+        seen["is_dupe"] = is_dupe
+        return True, "not allowed"
+
+    monkeypatch.setattr(contest, "prefill_contact", prefill)
+    monkeypatch.setattr(contest, "check_validity", validity)
+    info = contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert seen["prefix"] == "K"
+    assert seen["snt"] == "599"
+    assert seen["is_dupe"] is False
+    assert info.prefill == {"SNT": "599"}
+    assert info.is_invalid is True
+    assert info.status == "not allowed"

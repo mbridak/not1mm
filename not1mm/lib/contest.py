@@ -253,7 +253,9 @@ MULTIPLIER_BANDS = {
     1: _band_set("160m", "80m", "40m", "20m", "15m", "10m"),
     2: _band_set("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"),
     3: _band_set("160m", "80m", "40m", "20m", "15m", "10m", "6m", "2m"),
-    4: _band_set("6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm", "6cm", "3cm"),
+    4: _band_set(
+        "6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm", "6cm", "3cm"
+    ),
 }
 _CONTINENT_CODES = frozenset({"AF", "AS", "EU", "NA", "SA", "OC", "AN"})
 
@@ -770,18 +772,43 @@ class ContestBase:
             self.specific_contest_check_dupe,
         )
 
+    def check_validity(
+        self, call: str, band, mode: str, fields, is_dupe: bool = False
+    ) -> tuple[bool, str]:
+        """Whether this contact is allowed, and why not.
+
+        A separate question from :meth:`is_dupe`: a call may be workable but
+        already logged, or new but invalid for this contest.  ``is_dupe`` is
+        passed in so a rule that needs it does not repeat the query.
+        """
+        return False, ""
+
     def specific_contest_check_dupe(self, call: str) -> dict:
         """The DupeType-5 hook: a contest that dupe-checks its own way."""
         return {"isdupe": False}
 
     # -- what is known about a call -----------------------------------------
-    def prefill_contact(self, call, band=None, mode=None) -> dict:
-        """The best-known contact fields for *call*, to prefill or to score.
+    def prefill_contact(
+        self, call, band=None, mode=None, fields=None
+    ) -> dict[str, str]:
+        """Return entry-box values to offer for *call*.
 
-        Recalled from a previous QSO in this contest, the call history file and
-        cty.dat; the caller decides what to write into the entry fields.
+        Keys are contact columns (``SentNr``, ``SNT``, ``RCV``, ``NR``,
+        ``Exchange1``, ...).  *fields* is the recalled contact row.  A contest
+        returns the complete set of columns it manages; an empty string clears
+        a box.
         """
-        return contact_info.recall(self.parent, call, self.ZoneType, band, mode)
+        parent = self.parent
+        settings = getattr(parent, "contest_settings", {}) or {}
+        setting = str(settings.get("SentExchange", "") or "")
+        macro = setting or self.DefaultContestExchange
+        if not macro:
+            return {}
+        process = getattr(parent, "process_macro", None)
+        if not callable(process):
+            return {}
+        exchange = str(process(macro, cut=False) or "")
+        return {"SentNr": exchange} if exchange else {}
 
     def contact_mults(self, contact) -> tuple:
         """What each declared multiplier is worth for *contact*."""
