@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+import pytest
+from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QUrl
 
 from not1mm.clusterwindow import (
@@ -10,13 +12,14 @@ from not1mm.clusterwindow import (
     parse_spot_href,
     spot_href,
 )
+from not1mm.lib.spots import Spots
 
 
 def test_parse_cluster_spot_reads_the_line():
     spot = parse_cluster_spot("DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z")
     assert spot["spotter"] == "K1ABC:"
     assert spot["freq"] == 14020.0
-    assert spot["dx"] == "DL2XYZ"
+    assert spot["callsign"] == "DL2XYZ"
     assert spot["comment"] == "CW 599"
     assert spot["ts"]
 
@@ -61,3 +64,78 @@ def test_spot_clicked_ignores_other_links():
     window = SimpleNamespace(message=SimpleNamespace(emit=emitted.append))
     ClusterWindow._spot_clicked(window, QUrl("https://example.com/"))
     assert emitted == []
+
+
+@pytest.fixture(scope="module")
+def app():
+    instance = QtWidgets.QApplication.instance()
+    return instance or QtWidgets.QApplication([])
+
+
+def _window(store):
+    return ClusterWindow(QtGui.QAction("Cluster", None), store, dark=True)
+
+
+def test_level_menu_contains_only_spot_levels(app, monkeypatch):
+    window = _window(Spots())
+    monkeypatch.setitem(window.pref, "cluster_spots_level", 0)
+    saved = []
+    monkeypatch.setattr(
+        "not1mm.clusterwindow.Preferences.save", lambda: saved.append(True)
+    )
+    menu = window._build_spot_level_menu()
+    labels = [action.text() for action in menu.actions()]
+    assert labels == [
+        "Show new mults",
+        "Show new QSOs",
+        "Include dupes",
+        "Show all spots",
+    ]
+    checked = [action.text() for action in menu.actions() if action.isChecked()]
+    assert checked == ["Show all spots"]
+
+    action = next(
+        action for action in menu.actions() if action.text() == "Show new mults"
+    )
+    action.trigger()
+    assert window.pref["cluster_spots_level"] == 3
+    assert saved == [True]
+
+
+def test_filtered_spot_line_is_still_stored(app, monkeypatch):
+    store = Spots()
+    window = _window(store)
+    monkeypatch.setitem(window.pref, "cluster_spots_level", 3)
+    lines = [b"DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z"]
+    window.test_for_data = lambda: bool(lines)
+    window.socket = SimpleNamespace(readLine=lambda: lines.pop(0))
+
+    window.cluster_receive()
+
+    assert window.clusterOutput.toPlainText() == ""
+    assert [spot["callsign"] for spot in store.getspots()] == ["DL2XYZ"]
+
+
+def test_level_change_affects_only_new_lines(app, monkeypatch):
+    store = Spots()
+    window = _window(store)
+    monkeypatch.setitem(window.pref, "cluster_spots_level", 3)
+    lines = [b"DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z"]
+    window.test_for_data = lambda: bool(lines)
+    window.socket = SimpleNamespace(readLine=lambda: lines.pop(0))
+    window.cluster_receive()
+    assert window.clusterOutput.toPlainText() == ""
+
+    window.pref["cluster_spots_level"] = 0
+    lines.append(b"DX de K1ABC: 14025.0 DL3XYZ CW 599 1235Z")
+    window.cluster_receive()
+    text = window.clusterOutput.toPlainText()
+    assert "DL3XYZ" in text
+    assert "DL2XYZ" not in text
+
+
+def test_non_spot_lines_are_always_appended(app, monkeypatch):
+    window = _window(Spots())
+    monkeypatch.setitem(window.pref, "cluster_spots_level", 3)
+    window.append_message("hello")
+    assert window.clusterOutput.toPlainText() == "hello"

@@ -26,6 +26,33 @@ AGE_RUN_INTERVAL = 60_000  # housekeeping runs once a minute
 AGE_RUN_GRACE = 250  # land just after the clock minute, not on it
 CLEAR_FREQ = 0.1  # 100 Hz
 
+SPOTS_LEVEL = {
+    4: "Show only marked",
+    3: "Show new mults",
+    2: "Show new QSOs",
+    1: "Include dupes",  # excludes invalid
+    0: "Show all spots",
+}
+
+
+def spot_matches_level(spot: dict | None, level: int) -> bool:
+    """Whether a spot is shown at the given visibility *level*."""
+    if spot is None:
+        return True
+    if level == 4:
+        return bool(spot.get("IsMarked"))
+    if level == 3:
+        return bool(
+            spot.get("IsMultiplier1")
+            or spot.get("IsMultiplier2")
+            or spot.get("IsMultiplier3")
+        )
+    if level == 2:
+        return not spot.get("IsDupe") and not spot.get("IsInvalid")
+    if level == 1:
+        return not spot.get("IsInvalid")
+    return True
+
 
 def millis_until_next_minute(now=None) -> int:
     """Milliseconds from *now* to just after the next clock minute.
@@ -52,7 +79,7 @@ _SPOT_MODE_TOKENS = (
     "PSK31",
     "PSK63",
     "PSK",
-    "RTTY",
+    "RTT",  # RBN spots report "RTT 25dB Q:9+ Z:14"
 )
 
 
@@ -112,7 +139,7 @@ class Spots(QObject):
             "callsign VARCHAR(15) NOT NULL, "
             "ts DATETIME NOT NULL, "
             "freq DOUBLE NOT NULL, "  # in kHz
-            "band DOUBLE, "  # in MHz, the canonical DXLOG.Band value
+            "band DOUBLE NOT NULL, "  # in MHz, the canonical DXLOG.Band value
             "mode VARCHAR(6), "
             "spotter VARCHAR(15) NOT NULL, "
             "comment VARCHAR(45), "
@@ -179,14 +206,20 @@ class Spots(QObject):
     def ingest(self, spot: dict) -> dict:
         """Take a raw cluster spot: enrich it, store it, notify the view.
 
-        The cluster window passes the fields it parsed from a ``DX de`` line;
-        the spot still carries ``dx`` rather than ``callsign``.  Enrichment is
-        skipped when there is no contest to answer for the call.  Returns the
-        enriched spot so the caller can tell how it was scored.
+        The cluster window passes the fields it parsed from a ``DX de`` line.
+        Enrichment is skipped when there is no contest to answer for the call.
+        Beacons are never valid contacts. Returns the enriched spot so the
+        caller can tell how it was scored.
         """
         spot = dict(spot)
-        spot["callsign"] = spot.get("dx") or spot.get("callsign", "")
         self.enrich(spot)
+        if spot.get("callsign", "").endswith("/B") or spot.get(
+            "comment", ""
+        ).startswith(("BCN", "DXF")):
+            spot["IsInvalid"] = 1
+            spot["IsMultiplier1"] = 0
+            spot["IsMultiplier2"] = 0
+            spot["IsMultiplier3"] = 0
         self.addspot(
             spot,
             clear_freq=self.settings.get("bandmap_spots_clear_freq", False),
@@ -210,7 +243,7 @@ class Spots(QObject):
         if main is None or contest is None:
             return
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
-        call = spot.get("dx") or spot.get("callsign", "")
+        call = spot.get("callsign", "")
         context = {"Call": call, "TS": now}
         info = contact_info.build(
             main, contest, call, band=band, mode=mode, context=context
@@ -648,7 +681,7 @@ class Spots(QObject):
         except sqlite3.OperationalError:
             return ()
 
-    def getspotsinband(self, start: float, end: float) -> list:
+    def getspotsinband(self, start: float, end: float, level: int = 0) -> list:
         """
         Returns spots in a list of dicts where the spotted frequency
         is in the range defined, in ascending order of frequency and callsign.
@@ -664,8 +697,20 @@ class Spots(QObject):
         -------
         A list of dicts.
         """
+        predicate = ""
+        if level == 4:
+            predicate = "false"
+        elif level == 3:
+            predicate = "IsMultiplier1 = 1 or IsMultiplier2 = 1 or IsMultiplier3 = 1"
+        elif level == 2:
+            predicate = "IsDupe = 0 and IsInvalid = 0"
+        elif level == 1:
+            predicate = "IsInvalid = 0"
+        else:
+            predicate = "true"
         self.cursor.execute(
             "select rowid, * from spots where freq >= ? and freq <= ? "
+            f"and (IsMarked = 1 or ({predicate})) "  # always show marked spots
             "order by freq ASC, callsign ASC;",
             (start, end),
         )
