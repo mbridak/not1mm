@@ -73,9 +73,6 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
         self.mark_multipliers()
 
-    def prefill(self):
-        """Nothing to fill: the sent exchange is a fixed setting."""
-
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""
         cmd = {"cmd": "UPDATELOG"}

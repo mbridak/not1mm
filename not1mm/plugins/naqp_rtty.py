@@ -141,9 +141,6 @@ class Contest(ContestBase):
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def prefill(self):
-        """Nothing to prefill: NameText is the received name, not a serial."""
-
     def cabrillo_qso_line(self, contact):
         """The NAQP line: the operator's name/location, then the received pair."""
         the_date_and_time = contact.get("TS", "")

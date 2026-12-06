@@ -65,9 +65,6 @@ class Contest(ContestBase):
         parent.contact["Name"] = parent.fields.NameText.text()
         parent.contact["Comment"] = parent.fields.CommentText.text()
 
-    def prefill(self):
-        """Nothing to prefill: NameText is the received name."""
-
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""
 

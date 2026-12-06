@@ -48,17 +48,6 @@ def test_a_duplicate_scores_nothing(source):
     assert load_contest(source, ctx).points() == 0
 
 
-class _Field:
-    def __init__(self, text=""):
-        self._text = text
-
-    def text(self):
-        return self._text
-
-    def setText(self, text):  # noqa: N802
-        self._text = text
-
-
 @pytest.mark.parametrize(
     "mode,expected",
     [
@@ -74,26 +63,18 @@ class _Field:
     ],
 )
 def test_rst_prefill_uses_the_live_mode(mode, expected):
-    ctx = SimpleNamespace(
-        radio_state={"mode": mode},
-        fields=SimpleNamespace(SNTText=_Field(), RCVText=_Field()),
-    )
-    load_contest("qso_party_rst", ctx).prefill()
-    assert ctx.fields.SNTText.text() == expected
-    assert ctx.fields.RCVText.text() == expected
+    ctx = SimpleNamespace(radio_state={"mode": mode})
+    prefill = load_contest("qso_party_rst", ctx).prefill_contact("", None, None, {})
+    assert prefill == {"SNT": expected, "RCV": expected}
 
 
 def test_rst_prefill_needs_a_mode():
-    ctx = SimpleNamespace(
-        radio_state={"mode": ""},
-        fields=SimpleNamespace(SNTText=_Field(), RCVText=_Field()),
-    )
-    load_contest("qso_party_rst", ctx).prefill()
-    assert ctx.fields.SNTText.text() == ""
-    assert ctx.fields.RCVText.text() == ""
+    ctx = SimpleNamespace(radio_state={"mode": ""})
+    prefill = load_contest("qso_party_rst", ctx).prefill_contact("", None, None, {})
+    assert prefill == {}
 
 
-def test_sn_prefill_fills_the_serial():
-    ctx = SimpleNamespace(current_sn=7, fields=SimpleNamespace(SntNrText=_Field()))
-    load_contest("qso_party_sn", ctx).prefill()
-    assert ctx.fields.SntNrText.text() == "007"
+def test_sn_prefill_offers_the_serial():
+    ctx = SimpleNamespace(current_sn=7)
+    prefill = load_contest("qso_party_sn", ctx).prefill_contact("", None, None, {})
+    assert prefill == {"SentNr": "007"}

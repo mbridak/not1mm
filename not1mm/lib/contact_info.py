@@ -239,7 +239,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
         is_dupe, is_invalid, status = False, False, ""
     else:
         is_dupe = contest.is_dupe(call, band, mode)
-        is_invalid, status = contest.check_validity(
+        is_invalid, status = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )
     grid = fields.get("GridSquare", "")

@@ -162,10 +162,9 @@ class Contest(ContestBase):
             serial_nr = "001"
         return serial_nr
 
-    def prefill(self):
-        """Fill our half of the exchange: a district code or the next serial."""
-        if len(self.parent.fields.SntNrText.text()) == 0:
-            self.parent.fields.SntNrText.setText(self.my_sent_exchange())
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer our half of the exchange: a district code or the next serial."""
+        return {"SentNr": self.my_sent_exchange()}
 
     def set_contact_vars(self):
         """The reports, our exchange, and the received district or serial."""

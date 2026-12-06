@@ -29,17 +29,6 @@ class _Database:
         return {"qsos": self.qsos}
 
 
-class _Field:
-    def __init__(self):
-        self._text = ""
-
-    def text(self):
-        return self._text
-
-    def setText(self, text):  # noqa: N802
-        self._text = text
-
-
 def _contest(**parent):
     return load_contest("randomgram", SimpleNamespace(**parent))
 
@@ -70,11 +59,10 @@ def test_calc_score_of_an_empty_log_is_zero():
 
 def _prefilled(monkeypatch, groups, qsos):
     monkeypatch.setattr(randomgram, "rgGroups", groups)
-    parent = SimpleNamespace(
-        fields=SimpleNamespace(SntNrText=_Field()), database=_Database(qsos=qsos)
-    )
-    load_contest("randomgram", parent).prefill()
-    return parent.fields.SntNrText.text()
+    parent = SimpleNamespace(database=_Database(qsos=qsos))
+    return load_contest("randomgram", parent).prefill_contact("", None, None, {})[
+        "SentNr"
+    ]
 
 
 def test_prefill_strips_the_newline(monkeypatch):

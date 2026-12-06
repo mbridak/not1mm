@@ -79,18 +79,16 @@ class Contest(ContestBase):
         parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
         self.mark_multipliers()
 
-    def prefill(self):
-        """Fill the reports from the live mode: RS on phone, RST elsewhere."""
-        parent = self.parent
-        qso_mode = str(parent.radio_state.get("mode", "") or "").upper()
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the reports from the live mode: RS on phone, RST elsewhere."""
+        qso_mode = str(self.parent.radio_state.get("mode", "") or "").upper()
         if qso_mode in ("LSB", "USB", "SSB", "FM", "AM"):
             report = "59"
         elif qso_mode:
             report = "599"
         else:
-            return
-        parent.fields.SNTText.setText(report)
-        parent.fields.RCVText.setText(report)
+            return {}
+        return {"SNT": report, "RCV": report}
 
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""

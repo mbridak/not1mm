@@ -107,23 +107,22 @@ class Contest(ContestBase):
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
 
-    def prefill(self):
-        """The operator's licence class followed by the next serial."""
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the operator's licence class followed by the next serial."""
         parent = self.parent
-        if parent.fields.SntNrText.text():
-            return
         setting = str(parent.contest_settings.get("SentExchange", "") or "").strip()
         if not setting:
-            return
+            return {}
+        process = getattr(parent, "process_macro", None)
+        if not callable(process):
+            return {}
         if setting in ("#", "001"):
             exchange = (
-                f"{parent.station.get('LicenseClass', '')}"
-                f"{parent.process_macro('#', cut=False)}"
+                f"{parent.station.get('LicenseClass', '')}{process('#', cut=False)}"
             )
         else:
-            exchange = parent.process_macro(setting, cut=False)
-        if exchange:
-            parent.fields.SntNrText.setText(exchange)
+            exchange = process(setting, cut=False)
+        return {"SentNr": exchange} if exchange else {}
 
     def calc_score(self):
         """The QSO points plus the operator's own seniority, times multipliers."""

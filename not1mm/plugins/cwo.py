@@ -78,14 +78,9 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
                 parent.contact["NR"] = parts[0]
         self.mark_multipliers()
 
-    def prefill(self):
-        """Fill the sent serial, if the operator has not typed one."""
-        parent = self.parent
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def cabrillo_qso_line(self, contact):
         """The CWO line: serial, the operator's first name, then number and name."""

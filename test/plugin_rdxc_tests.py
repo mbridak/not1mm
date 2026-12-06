@@ -6,7 +6,6 @@ Reference:
 
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -343,29 +342,20 @@ def test_calc_score_multiplies_points_by_mults(k6gte):
     assert k6gte.contest.calc_score() == 871
 
 
-def test_prefill_sets_zero_padded_serial():
+def test_prefill_offers_zero_padded_serial():
     ctx = _make_ctx()
     ctx.current_sn = 12
-    ctx.fields = SimpleNamespace(SntNrText=FakeLineEdit(""))
-    load_contest("rdxc", ctx).prefill()
-    assert ctx.fields.SntNrText.text() == "012"
+    assert load_contest("rdxc", ctx).prefill_contact("K1ABC", 14.0, "CW", {}) == {
+        "SentNr": "012"
+    }
 
 
-def test_prefill_sets_001_when_there_is_no_serial():
+def test_prefill_offers_001_when_there_is_no_serial():
     ctx = _make_ctx()
     ctx.current_sn = None
-    ctx.fields = SimpleNamespace(SntNrText=FakeLineEdit(""))
-    load_contest("rdxc", ctx).prefill()
-    assert ctx.fields.SntNrText.text() == "001"
-
-
-def test_prefill_keeps_existing_value():
-    ctx = _make_ctx()
-    ctx.current_sn = 12
-    ctx.fields = SimpleNamespace(SntNrText=MagicMock())
-    ctx.fields.SntNrText.text.return_value = "005"
-    load_contest("rdxc", ctx).prefill()
-    ctx.fields.SntNrText.setText.assert_not_called()
+    assert load_contest("rdxc", ctx).prefill_contact("K1ABC", 14.0, "CW", {}) == {
+        "SentNr": "001"
+    }
 
 
 def test_qso_line_format():

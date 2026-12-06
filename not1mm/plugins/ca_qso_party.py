@@ -345,14 +345,9 @@ input each county separated by a '/'.
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def prefill(self):
-        """Fill the sent serial, if the operator has not typed one."""
-        parent = self.parent
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def cabrillo_qso_lines(self, contact):
         """One line per county pair, for a contact on a county line."""

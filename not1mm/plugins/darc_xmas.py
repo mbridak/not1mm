@@ -92,20 +92,11 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         self.mark_multipliers()
 
-    def prefill(self):
-        """Fill the sent exchange, then recall the station's last DOK."""
-        parent = self.parent
-        super().prefill()
-        if parent.fields.RcvNrText.text():
-            return
-        call = parent.callsign.text().upper()
-        result = parent.database.exec_sql(
-            "select NR from dxlog where Call = ? and ContestName = ? "
-            "order by ts desc;",
-            (call, self.CabrilloName),
-        )
-        if result and isinstance(result.get("NR", ""), str):
-            parent.fields.RcvNrText.setText(str(result.get("NR", "")))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the sent exchange and the station's last DOK."""
+        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill["NR"] = str(fields.get("NR", "") or "")
+        return prefill
 
     def populate_history_info_line(self):
         """Show the call history entry for the callsign being typed."""

@@ -115,9 +115,6 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
         parent.contact["NR"] = parent.fields.Exchange1Text.text()
 
-    def prefill(self):
-        """Nothing to fill: the sent exchange is a fixed setting."""
-
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""
 

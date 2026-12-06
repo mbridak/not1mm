@@ -68,24 +68,12 @@ class Contest(ContestBase):
         ).upper()
         self.mark_multipliers()
 
-    def prefill(self):
-        """Nothing to fill: the sent exchange is a fixed setting."""
-
-    def predupe(self):
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Recall the name and number from an earlier CWT QSO."""
-        parent = self.parent
-        if parent.fields.NameText.text() == "" and parent.fields.RcvNrText.text() == "":
-            call = parent.callsign.text().upper()
-            result = parent.database.exec_sql(
-                "select NR from dxlog where Call = ? and ContestName = 'CWOPS-CWT' "
-                "order by TS desc;",
-                (call,),
-            )
-            if result:
-                parts = str(result.get("NR", "")).upper().split()
-                if len(parts) == 2:
-                    parent.fields.NameText.setText(parts[0])
-                    parent.fields.RcvNrText.setText(parts[1])
+        parts = str(fields.get("NR", "") or "").upper().split()
+        if len(parts) != 2:
+            return {"Name": "", "NR": ""}
+        return {"Name": parts[0], "NR": parts[1]}
 
     def ft8_handler(self, the_packet: dict):
         """Process a logged QSO packet from WSJT-X or FlDigi."""

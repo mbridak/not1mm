@@ -103,19 +103,19 @@ class Contest(ContestBase):
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
 
-    def prefill(self):
-        """The next serial followed by the operator's region."""
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial followed by the operator's region."""
         parent = self.parent
-        if parent.fields.SntNrText.text():
-            return
         setting = str(parent.contest_settings.get("SentExchange", "") or "").strip()
         if not setting:
-            return
-        exchange = parent.process_macro(setting, cut=False)
+            return {}
+        process = getattr(parent, "process_macro", None)
+        if not callable(process):
+            return {}
+        exchange = process(setting, cut=False)
         if setting in ("#", "001"):
             exchange = f"{exchange} {parent.station.get('State', '')}".strip()
-        if exchange:
-            parent.fields.SntNrText.setText(exchange)
+        return {"SentNr": exchange} if exchange else {}
 
     def recalculate_mults(self):
         """Fill the call prefixes the multiplier and the ES filter read.

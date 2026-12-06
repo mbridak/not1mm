@@ -103,20 +103,11 @@ class Contest(ContestBase):
         if rcvd_grid:
             parent.contact["Exchange1"] = rcvd_grid
 
-    def prefill(self):
-        """Fill the sent exchange, then recall the station's last DOK."""
-        parent = self.parent
-        super().prefill()
-        if parent.fields.RcvNrText.text():
-            return
-        call = parent.callsign.text().upper()
-        result = parent.database.exec_sql(
-            "select NR from dxlog where Call = ? and ContestName = ? "
-            "order by ts desc;",
-            (call, self.CabrilloName),
-        )
-        if result and isinstance(result.get("NR", ""), str):
-            parent.fields.RcvNrText.setText(str(result.get("NR", "")))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the sent exchange and the station's last DOK."""
+        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill["NR"] = str(fields.get("NR", "") or "")
+        return prefill
 
     def cabrillo_mode(self, mode):
         """FM is a phone mode in this contest's Cabrillo log."""

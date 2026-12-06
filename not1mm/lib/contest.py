@@ -772,7 +772,7 @@ class ContestBase:
             self.specific_contest_check_dupe,
         )
 
-    def check_validity(
+    def contact_is_invalid(
         self, call: str, band, mode: str, fields, is_dupe: bool = False
     ) -> tuple[bool, str]:
         """Whether this contact is allowed, and why not.
@@ -788,6 +788,13 @@ class ContestBase:
         return {"isdupe": False}
 
     # -- what is known about a call -----------------------------------------
+    def sent_serial(self) -> str:
+        """The next serial for the sent exchange, zero-padded to three digits."""
+        serial = str(self.parent.current_sn).zfill(3)
+        if serial in ("None", "REQUESTED"):
+            return "001"
+        return serial
+
     def prefill_contact(
         self, call, band=None, mode=None, fields=None
     ) -> dict[str, str]:

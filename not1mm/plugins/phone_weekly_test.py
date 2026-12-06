@@ -73,9 +73,6 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
         self.mark_multipliers()
 
-    def prefill(self):
-        """NameText is the *received* name, so the sent exchange is the setup's."""
-
     def points(self):
         """One point, but only when one end of the contact is in North America."""
         parent = self.parent

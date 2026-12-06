@@ -140,16 +140,12 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 1
 
-    def prefill(self):
-        """Fill SentNR with next serial number.
-
-        Single Op runs the serial consecutively across all bands. Multi Op
-        (multi-multi per the rules) restarts at 001 on each band.
-        """
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial; multi-op restarts at 001 on each band."""
         parent = self.parent
         operator_category = parent.contest_settings.get("OperatorCategory", "")
         if operator_category == "SINGLE-OP":
-            serial_nr = str(parent.current_sn).zfill(3)
+            serial_nr = self.sent_serial()
         else:
             result = parent.database.exec_sql(
                 "select max(SentNR) + 1 as serial_nr from DXLOG "
@@ -157,10 +153,9 @@ class Contest(ContestBase):
                 (parent.pref.get("contest", "1"), _band_from_contact(parent.contact)),
             )
             serial_nr = str(result.get("serial_nr", "1")).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+            if serial_nr == "None":
+                serial_nr = "001"
+        return {"SentNr": serial_nr}
 
     def points(self):
         """All valid VK/ZL contacts are worth one point.

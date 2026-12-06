@@ -96,13 +96,9 @@ class Contest(ContestBase):
         if parent.contact.get("CountryPrefix", ""):
             self.mark_multipliers()
 
-    def prefill(self):
-        """Fill SentNR"""
-        serial_nr = str(self.parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(self.parent.fields.SntNrText.text()) == 0:
-            self.parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def points(self):
         """Calc point

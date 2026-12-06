@@ -377,14 +377,9 @@ S&P  F5:      {MYCALL}
         QTimer.singleShot(0, lambda: self._after_log(was_run, freq_khz))
 
     # -- logging -------------------------------------------------------------
-    def prefill(self):
-        """Fill the sent serial, the Sprint's only sent-exchange field."""
-        parent = self.parent
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr in ("None", "REQUESTED"):
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def points(self):
         """1 point for a valid QSO; a non-NA operator scores only NA contacts."""

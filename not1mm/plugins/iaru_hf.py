@@ -95,11 +95,10 @@ class Contest(ContestBase):
         parent.contact["ZN"] = parent.fields.Exchange1Text.text()
         parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
 
-    def prefill(self):
-        """Fill ITU Zone"""
-        parent = self.parent
-        if len(parent.fields.Exchange1Text.text()) == 0:
-            parent.fields.Exchange1Text.setText(str(parent.contact.get("ZN", "")))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the recalled zone in the received-exchange box."""
+        zone = fields.get("ZN")
+        return {"Exchange1": str(zone) if zone else ""}
 
     def points(self):
         """

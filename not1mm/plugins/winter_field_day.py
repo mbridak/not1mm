@@ -120,9 +120,6 @@ class Contest(ContestBase):
         parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
         parent.contact["Sect"] = parent.fields.SectText.text().upper()
 
-    def prefill(self):
-        """Nothing to prefill: Exchange1Text is the class, not the sent exchange."""
-
     def cabrillo_mode(self, mode: str) -> str:
         """CW, PH or DG, as the sponsor spells them."""
         if mode in ("CW-U", "CW-L", "CW-R", "CWR"):

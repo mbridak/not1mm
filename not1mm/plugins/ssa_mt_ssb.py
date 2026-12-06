@@ -184,24 +184,9 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
 
-    def predupe(self):
-        """Pre-fill locator from call history on each callsign keystroke"""
-        parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
-        if result:
-            name = result.get("Name", "") or ""
-            loc = result.get("Loc1", "") or ""
-            info = ", ".join(x for x in [result.get("Call", ""), name, loc] if x)
-            parent.history_info.setText(info)
-            parent.fields.Exchange1Text.setText(loc)
-        else:
-            parent.fields.Exchange1Text.setText("")
-            parent.history_info.setText("")
-
-    def prefill(self):
-        """Pre-fill sent RST"""
-        if len(self.parent.fields.SNTText.text()) == 0:
-            self.parent.fields.SNTText.setText("59")
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the received locator and the sent report."""
+        return {"SNT": "59", "Exchange1": str(fields.get("GridSquare", "") or "")}
 
     def mult_sql(self, slot):
         """The locator square is the first four characters of the exchange."""

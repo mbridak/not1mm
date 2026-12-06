@@ -168,7 +168,7 @@ def test_build_without_a_contest(headless, monkeypatch):
 
 def test_new_contact_info_fields_default_to_empty(headless, monkeypatch):
     """Validity and prefill start empty until a contest supplies them."""
-    contest = loaded("randomgram/K6GTE", headless, monkeypatch).contest
+    contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
     info = contest.contact_info("K5ABC", band=14.0, mode="CW")
     assert info.is_dupe is False
     assert info.is_invalid is False
@@ -177,19 +177,19 @@ def test_new_contact_info_fields_default_to_empty(headless, monkeypatch):
 
 
 def test_the_base_validity_hook_is_empty(headless, monkeypatch):
-    contest = loaded("randomgram/K6GTE", headless, monkeypatch).contest
-    assert contest.check_validity("K5ABC", 14.0, "CW", {}) == (False, "")
+    contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
+    assert contest.contact_is_invalid("K5ABC", 14.0, "CW", {}) == (False, "")
 
 
 def test_the_base_prefill_is_empty_without_an_exchange(headless, monkeypatch):
-    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = ""
     harness.contest.DefaultContestExchange = ""
     assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {}
 
 
 def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch):
-    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = "5NN #"
     seen = {}
 
@@ -206,7 +206,7 @@ def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch)
 
 
 def test_the_base_prefill_uses_the_contest_default(headless, monkeypatch):
-    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = ""
     harness.contest.DefaultContestExchange = "599"
     monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
@@ -215,7 +215,7 @@ def test_the_base_prefill_uses_the_contest_default(headless, monkeypatch):
 
 def test_build_collects_the_base_prefill(headless, monkeypatch):
     """build() carries the base sent-exchange value in ContactInfo.prefill."""
-    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = "5NN #"
     monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: "5NN 001")
     info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
@@ -238,7 +238,7 @@ def test_build_runs_prefill_then_validity(headless, monkeypatch):
         return True, "not allowed"
 
     monkeypatch.setattr(contest, "prefill_contact", prefill)
-    monkeypatch.setattr(contest, "check_validity", validity)
+    monkeypatch.setattr(contest, "contact_is_invalid", validity)
     info = contest.contact_info("K5ABC", band=14.0, mode="CW")
     assert seen["prefix"] == "K"
     assert seen["snt"] == "599"

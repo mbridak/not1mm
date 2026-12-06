@@ -76,15 +76,10 @@ class Contest(ContestBase):
             )
         parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
 
-    def prefill(self):
-        """Fill the sent exchange: the setup's value, with `#` as the serial."""
-        parent = self.parent
-        exch = str(parent.contest_settings.get("SentExchange", 0))
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(exch.replace("#", serial_nr))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the setup's value, with `#` replaced by the serial."""
+        exch = str(self.parent.contest_settings.get("SentExchange", 0))
+        return {"SentNr": exch.replace("#", self.sent_serial())}
 
     def points(self):
         """Island-to-island 15, island-to-world 5, world-to-island 15, rest 2."""
