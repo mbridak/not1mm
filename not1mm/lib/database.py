@@ -55,7 +55,7 @@ class DataBase:
             "Exchange1": "",
             "RadioNR": "",
             "ContestNR": "",
-            "isMultiplier3": 0,
+            "IsMultiplier3": 0,
             "MiscText": "",
             "IsRunQSO": "",
             "ContactType": "",
@@ -216,7 +216,7 @@ class DataBase:
             "Exchange1 VARCHAR(20) DEFAULT '', "
             "RadioNR TINYINT DEFAULT 1, "
             "ContestNR INTEGER, "
-            "isMultiplier3 INTEGER DEFAULT 0, "
+            "IsMultiplier3 INTEGER DEFAULT 0, "
             "MiscText VARCHAR(20) DEFAULT '', "
             "IsRunQSO TINYINT(1) DEFAULT 0, "
             "ContactType VARCHAR(1) DEFAULT '', "
@@ -234,6 +234,15 @@ class DataBase:
             "PRIMARY KEY (`TS`, `Call`) );"
         )
         self.exec_sql_commit(sql_command)
+
+        # fix column name in old databases
+        columns = {
+            row["name"] for row in self.exec_sql_mult("PRAGMA table_info(DXLOG);")
+        }
+        if "isMultiplier3" in columns:
+            self.exec_sql_commit(
+                "ALTER TABLE DXLOG RENAME COLUMN isMultiplier3 TO IsMultiplier3;"
+            )
 
     def create_callhistory_table(self) -> None:
         """creates the callhistory table"""

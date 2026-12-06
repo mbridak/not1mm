@@ -939,9 +939,9 @@ def imp_adif(self):
         this_contact["ContestNR"] = self.pref.get("contest", "0")
 
         if q.get("ISMULTIPLIER3"):
-            this_contact["isMultiplier3"] = q.get("ISMULTIPLIER3")
+            this_contact["IsMultiplier3"] = q.get("ISMULTIPLIER3")
         elif q.get("APP_N1MM_MULT3"):
-            this_contact["isMultiplier3"] = q.get("APP_N1MM_MULT3")
+            this_contact["IsMultiplier3"] = q.get("APP_N1MM_MULT3")
 
         if q.get("MISCTEXT"):
             this_contact["MiscText"] = q.get("MISCTEXT")
