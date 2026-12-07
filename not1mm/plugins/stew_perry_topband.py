@@ -71,9 +71,6 @@ class Contest(ContestBase):
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
 
-    def prefill(self):
-        """The operator types the grid; the setup has nothing to fill in."""
-
     def recalculate_mults(self):
         """There are no multipliers to mark."""
 

@@ -75,9 +75,6 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def prefill(self):
-        """Nothing to fill: the sent exchange is the fixed contest setting."""
-
     def set_contact_vars(self):
         """The reports, the fixed sent exchange and the received zone."""
         parent = self.parent

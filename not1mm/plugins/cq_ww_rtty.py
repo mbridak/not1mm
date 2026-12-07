@@ -136,12 +136,10 @@ Please make sure you set the Mode to RTTY Above."""
             "zone": self._mult_count(3),
         }
 
-    def prefill(self):
-        """Fill the zone from a call lookup."""
-        parent = self.parent
-        zone = parent.fields.Exchange1Text
-        if len(zone.text()) == 0:
-            zone.setText(str(parent.contact.get("ZN", "")))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the recalled zone in the received-exchange box."""
+        zone = fields.get("ZN")
+        return {"Exchange1": str(zone) if zone else ""}
 
     def set_contact_vars(self):
         """The reports, the zone, the state/VE area and the sent exchange."""

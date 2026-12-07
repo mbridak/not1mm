@@ -66,17 +66,13 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text()
 
-    def prefill(self):
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next group from ``~/rg.txt``, one per logged contact."""
         qso_count = self.show_qso()
         if len(rgGroups) <= qso_count:
-            return
-
-        # The line keeps its newline from readlines(), so strip it before it
-        # goes into the exchange field.
+            return {"SentNr": ""}
         next_group = str(rgGroups[qso_count]).strip()
-        if next_group:
-            self.parent.fields.SntNrText.setText(next_group)
+        return {"SentNr": next_group}
 
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the event wants a list of groups, not a log."""

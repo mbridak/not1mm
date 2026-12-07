@@ -214,3 +214,118 @@ def test_rebuild_keeps_the_callsign_and_the_same_row_keeps_its_text(app, window)
     assert fields.callsign is callsign
     assert fields.names() == ("NameText",)
     assert fields.edit("SntNrText") is None
+
+
+def test_prefill_fills_the_matching_column(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    fields.apply_prefill({"SentNr": "001", "NR": "5"})
+    assert fields.SntNrText.text() == "001"
+    assert fields.RcvNrText.text() == "5"
+    assert fields.field("SntNrText").user_filled is False
+    assert "color: gray" in fields.SntNrText.styleSheet()
+
+
+def test_a_disputed_prefill_is_orange(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    fields.apply_prefill({"SentNr": "001"}, mismatched={"SentNr"})
+    assert "color: orange" in fields.SntNrText.styleSheet()
+
+    fields.field("SntNrText").edit.textEdited.emit("001")
+    assert "color: orange" not in fields.SntNrText.styleSheet()
+
+
+def test_user_edits_are_not_overwritten_by_prefill(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    field = fields.field("SntNrText")
+    fields.SntNrText.setText("007")
+    field.edit.textEdited.emit("007")
+
+    fields.apply_prefill({"SentNr": "001"})
+    assert fields.SntNrText.text() == "007"
+    assert field.user_filled is True
+    assert "color: gray" not in fields.SntNrText.styleSheet()
+
+
+def test_clearing_a_user_box_makes_it_prefillable_again(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    field = fields.field("SntNrText")
+    fields.SntNrText.setText("007")
+    field.edit.textEdited.emit("007")
+    fields.SntNrText.setText("")
+    field.edit.textEdited.emit("")
+
+    fields.apply_prefill({"SentNr": "001"})
+    assert fields.SntNrText.text() == "001"
+    assert field.user_filled is False
+
+
+def test_a_new_call_updates_and_clears_managed_prefills(app, window):
+    """The complete map replaces the old call's values, "" clearing a box."""
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    fields.apply_prefill({"SentNr": "001", "NR": "L16"})
+
+    fields.apply_prefill({"SentNr": "002", "NR": ""})
+    assert fields.SntNrText.text() == "002"
+    assert fields.RcvNrText.text() == ""
+    assert "color: gray" in fields.SntNrText.styleSheet()
+    assert "color: gray" not in fields.RcvNrText.styleSheet()
+
+
+def test_a_new_call_leaves_a_user_filled_box_alone(app, window):
+    """A callsign change updates the empty boxes, not the operator's text."""
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    field = fields.field("SntNrText")
+    fields.SntNrText.setText("007")
+    field.edit.textEdited.emit("007")
+
+    fields.apply_prefill({"SentNr": "002", "NR": "L16"})
+    assert fields.SntNrText.text() == "007"
+    assert fields.RcvNrText.text() == "L16"
+
+
+def test_clear_resets_the_prefill_state(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    fields.apply_prefill({"SentNr": "001"})
+    fields.clear_exchange()
+    fields.apply_prefill({"SentNr": "002"})
+    assert fields.SntNrText.text() == "002"
+
+
+def test_clear_exchange_keeps_reports_but_forgets_ownership(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    report = fields.field("SNTText")
+    fields.SNTText.setText("579")
+    report.edit.textEdited.emit("579")
+    assert report.user_filled is True
+
+    fields.clear_exchange()
+    assert fields.SNTText.text() == "579"
+    assert report.user_filled is False
+
+
+def test_prefill_grey_does_not_clobber_a_plugin_style(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+    fields.SNTText.setStyleSheet("background-color: #5c0000;")
+    fields.apply_prefill({"SNT": "599"})
+    assert "background-color: #5c0000;" in fields.SNTText.styleSheet()
+    assert "color: gray" in fields.SNTText.styleSheet()
+    fields.field("SNTText").edit.textEdited.emit("599")
+    assert fields.SNTText.styleSheet() == "background-color: #5c0000;"

@@ -72,9 +72,6 @@ class Contest(ContestBase):
         parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
         parent.contact["Sect"] = parent.fields.SectText.text().upper()
 
-    def prefill(self):
-        """Nothing to prefill: Exchange1Text is the class, not the sent serial."""
-
     def cabrillo_qso_line(self, contact):
         """The Field Day line: the operator's own exchange, then class/section.
 

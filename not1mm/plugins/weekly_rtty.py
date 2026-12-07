@@ -59,9 +59,6 @@ class Contest(ContestBase):
         )
         self.mark_multipliers()
 
-    def prefill(self):
-        """NameText is the *received* name, so the sent exchange is the setup's."""
-
     def after_recalculate_mults(self):
         """Refresh the log window, as the module's replay did."""
         cmd = {}

@@ -171,18 +171,13 @@ class Contest(ContestBase):
         )
         return {"isdupe": bool(result and result.get("dupe", 0) > 0)}
 
-    def predupe(self):
-        """Put the sent grid (the rover location, or the set exchange) in."""
-        parent = self.parent
-        if parent.RoverLocation:
-            parent.fields.SntNrText.setText(str(parent.RoverLocation))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the sent grid (the rover location, or the set exchange)."""
+        if self.parent.RoverLocation:
+            sent = str(self.parent.RoverLocation)
         else:
-            parent.fields.SntNrText.setText(
-                str(parent.contest_settings.get("SentExchange", "")).upper()
-            )
-
-    def prefill(self):
-        """Nothing to fill: :meth:`predupe` writes the sent grid."""
+            sent = str(self.parent.contest_settings.get("SentExchange", "")).upper()
+        return {"SentNr": sent}
 
     def cabrillo_contest_name(self):
         """The digital weekend has its own Cabrillo contest name."""

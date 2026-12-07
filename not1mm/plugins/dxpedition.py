@@ -54,9 +54,6 @@ class Contest(ContestBase):
         parent.contact["SNT"] = parent.fields.SNTText.text()
         parent.contact["RCV"] = parent.fields.RCVText.text()
 
-    def prefill(self):
-        """Nothing to prefill: this mode sends no exchange."""
-
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""
 

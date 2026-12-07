@@ -140,24 +140,12 @@ def test_set_contact_vars_captures_the_zone():
     assert ctx.contact["SentNr"] == "8"
 
 
-def test_prefill_fills_the_zone_from_the_contact():
-    class Field:
-        def __init__(self, text=""):
-            self._text = text
-
-        def text(self):
-            return self._text
-
-        def setText(self, text):
-            self._text = text
-
-    ctx = SimpleNamespace(
-        contact={"ZN": "28"},
-        fields=SimpleNamespace(Exchange1Text=Field()),
-        contest_settings={"SentExchange": "8"},
+def test_prefill_offers_the_zone_from_the_contact():
+    ctx = SimpleNamespace(contact={"ZN": "28"})
+    prefill = load_contest("iaru_hf", ctx).prefill_contact(
+        "K1ABC", 14.0, "CW", {"ZN": "28"}
     )
-    load_contest("iaru_hf", ctx).prefill()
-    assert ctx.fields.Exchange1Text.text() == "28"
+    assert prefill == {"Exchange1": "28"}
 
 
 # -- the numbers the corpus cases produce --------------------------------------

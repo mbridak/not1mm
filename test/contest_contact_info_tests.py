@@ -8,12 +8,15 @@ multipliers.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from not1mm.lib import contact_info, plugin_common
 from not1mm.lib.contact_info import ContactInfo, MultInfo, bearing_to
+from not1mm.lib.contest import load_contest
 
 from contest_harness import ContestHarness, DummyProgress, discover_cases
 
@@ -41,6 +44,20 @@ def loaded(case_id, headless, monkeypatch, **pref):
     plugin_common.import_adif(harness)
     harness.score_log()
     return harness
+
+
+def _insert_previous_qso(harness, call, **values):
+    """Add a logged contact, so recall has a previous QSO to find."""
+    row = {
+        "TS": "2026-01-03 12:00:00",
+        "Call": call,
+        "Run1Run2": 0,
+        "ContestNR": harness.pref["contest"],
+        "Band": 14.0,
+        "Mode": "CW",
+    }
+    row.update(values)
+    harness.database.exec_sql_insert("dxlog", row)
 
 
 def test_bearing_prefers_a_real_grid():
@@ -85,6 +102,72 @@ def test_contact_info_knows_a_dupe(headless, monkeypatch):
     assert info.is_dupe is True
 
 
+def test_an_unknown_prefix_still_answers_a_call_multiplier(headless, monkeypatch):
+    """A call with no cty match can still have a call-derived multiplier."""
+    contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
+    info = contest.contact_info("BB", band=7.0, mode="CW")
+    assert info.prefix == ""
+    assert info.mults[0].value == "B"
+
+
+def test_a_previous_zone_that_disagrees_with_cty_is_flagged():
+    """A recalled zone that no longer matches the prediction is disputed."""
+    fields = {"_previous": {"ZN": "14"}, "_history": {}, "CQZone": 15}
+    assert contact_info._prefill_mismatches({"Exchange1": "14"}, fields, "CQ") == {
+        "Exchange1"
+    }
+
+
+def test_a_previous_zone_that_matches_cty_is_not_flagged():
+    fields = {"_previous": {"ZN": "14"}, "_history": {}, "CQZone": 14}
+    assert contact_info._prefill_mismatches({"Exchange1": "14"}, fields, "CQ") == set()
+
+
+def test_a_previous_locator_that_disagrees_with_call_history_is_flagged():
+    fields = {
+        "_previous": {"Exchange1": "JO01"},
+        "_history": {"Loc1": "JO02"},
+    }
+    assert contact_info._prefill_mismatches({"Exchange1": "JO01"}, fields, "CQ") == {
+        "Exchange1"
+    }
+
+
+def test_a_previous_nr_that_disagrees_with_call_history_is_flagged():
+    fields = {"_previous": {"NR": "123"}, "_history": {"Exch1": "124"}}
+    assert contact_info._prefill_mismatches({"NR": "123"}, fields, "CQ") == {"NR"}
+
+    fields["_history"]["Exch1"] = "123"
+    assert contact_info._prefill_mismatches({"NR": "123"}, fields, "CQ") == set()
+
+
+def test_a_worked_multiplier_is_not_new_on_that_band(headless, monkeypatch):
+    """The multiplier query gets the band, and a band name is accepted."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("OK2ABC", band="80m", mode="CW")
+    assert info.is_dupe is True
+    assert info.mults[0].value == "C"
+    assert info.mults[0].is_new is False
+
+
+def test_an_unworked_multiplier_is_new(headless, monkeypatch):
+    """A different last letter is a new multiplier on the same band."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("OK2XYZ", band="80m", mode="CW")
+    assert info.mults[0].value == "Z"
+    assert info.mults[0].is_new is True
+
+
+def test_a_contact_dict_supplies_the_band_and_mode(headless, monkeypatch):
+    """A spot's Band/Mode are used, without being written back into it."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    spot = {"Call": "OK2ABC", "Band": "80m", "Mode": "CW"}
+    info = contact_info.build(harness, harness.contest, "OK2ABC", contact=spot)
+    assert info.is_dupe is True
+    assert info.mults[0].is_new is False
+    assert spot == {"Call": "OK2ABC", "Band": "80m", "Mode": "CW"}
+
+
 def test_zone_follows_the_zone_type(headless, monkeypatch):
     """ZoneType picks which zone the contest exchanges (UDC)."""
     iaru = loaded("iaru_hf/K6GTE", headless, monkeypatch).contest
@@ -95,6 +178,24 @@ def test_zone_follows_the_zone_type(headless, monkeypatch):
     cq = loaded("cq_ww_cw/K6GTE", headless, monkeypatch).contest
     info = cq.contact_info("K5ABC", band=14.0, mode="CW")
     assert info.zone == info.cq_zone
+
+
+def test_cq_ww_prefills_its_numeric_zone(headless, monkeypatch):
+    """A numeric CQ zone is the exchange, not a serial to be suppressed."""
+    harness = loaded("cq_ww_cw/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("DL1ABC", band=14.0, mode="CW")
+    assert info.zone == 14
+    assert info.prefill == {"Exchange1": "14"}
+    assert info.mismatched == frozenset()
+
+
+def test_iaru_prefills_its_numeric_itu_zone(headless, monkeypatch):
+    """IARU exchanges the ITU zone, which is also numeric and stable."""
+    harness = loaded("iaru_hf/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("JA1ABC", band=14.0, mode="CW")
+    assert info.zone == info.itu_zone == 45
+    assert info.prefill == {"Exchange1": "45"}
+    assert info.mismatched == frozenset()
 
 
 def test_contest_without_mults_declares_none(headless, monkeypatch):
@@ -117,6 +218,53 @@ def test_call_history_supplies_a_grid(headless, monkeypatch):
     assert info.beam is not None
 
 
+def test_call_history_supplies_nr_and_exchange1(headless, monkeypatch):
+    """The call-history Exch1 value is available under both exchange names."""
+    harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch, use_call_history=True)
+    harness.database.exec_sql_insert(
+        "CALLHISTORY",
+        {"Call": "K5ABC", "Exch1": "5"},
+    )
+    fields = contact_info.recall(harness, "K5ABC", "CQ", 14.0, "CW")
+    assert fields["NR"] == "5"
+    assert fields["Exchange1"] == "5"
+
+
+def test_a_previous_qso_wins_over_call_history(headless, monkeypatch):
+    """The last same-contest QSO is more specific than the history file."""
+    harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch, use_call_history=True)
+    harness.database.exec_sql_insert(
+        "CALLHISTORY", {"Call": "K5ABC", "Sect": "STX", "Exch1": "222"}
+    )
+    _insert_previous_qso(harness, "K5ABC", Sect="NTX", NR=111, Exchange1="111")
+
+    fields = contact_info.recall(harness, "K5ABC", "CQ", 14.0, "CW")
+    assert fields["Sect"] == "NTX"
+    assert str(fields["NR"]) == "111"
+    assert fields["_previous"]["Sect"] == "NTX"
+    assert fields["_history"]["Sect"] == "STX"
+
+
+def test_call_history_is_used_without_a_previous_qso(headless, monkeypatch):
+    harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch, use_call_history=True)
+    harness.database.exec_sql_insert(
+        "CALLHISTORY", {"Call": "K5ABC", "Sect": "STX", "Exch1": "222"}
+    )
+
+    fields = contact_info.recall(harness, "K5ABC", "CQ", 14.0, "CW")
+    assert fields["Sect"] == "STX"
+    assert str(fields["NR"]) == "222"
+    assert fields["_previous"] == {}
+
+
+def test_cty_is_the_last_resort(headless, monkeypatch):
+    harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch, use_call_history=True)
+    fields = contact_info.recall(harness, "K5ABC", "CQ", 14.0, "CW")
+    assert fields["CountryPrefix"] == "K"
+    assert fields["CQZone"] == 4
+    assert fields["_history"] == {}
+
+
 def test_build_without_a_contest(headless, monkeypatch):
     """With no contest loaded there is still the country and the bearing."""
     harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch)
@@ -125,3 +273,222 @@ def test_build_without_a_contest(headless, monkeypatch):
     assert info.beam is not None
     assert info.is_dupe is False
     assert info.mults == ()
+
+
+def test_new_contact_info_fields_default_to_empty(headless, monkeypatch):
+    """Validity and prefill start empty until a contest supplies them."""
+    contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
+    info = contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.is_dupe is False
+    assert info.is_invalid is False
+    assert info.status == ""
+    assert info.prefill == {}
+    assert info.mismatched == frozenset()
+
+
+def test_the_base_validity_hook_is_empty(headless, monkeypatch):
+    contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
+    assert contest.contact_is_invalid("K5ABC", 14.0, "CW", {}) == (False, "")
+
+
+def test_the_base_prefill_is_empty_without_an_exchange(headless, monkeypatch):
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = ""
+    harness.contest.DefaultContestExchange = ""
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {}
+
+
+def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch):
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = "5NN #"
+    seen = {}
+
+    def process_macro(macro, cut=True):
+        seen["macro"] = macro
+        seen["cut"] = cut
+        return "5NN 001"
+
+    monkeypatch.setattr(harness, "process_macro", process_macro)
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {
+        "SentNr": "5NN 001"
+    }
+    assert seen == {"macro": "5NN #", "cut": False}
+
+
+def test_the_base_prefill_uses_the_contest_default(headless, monkeypatch):
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = ""
+    harness.contest.DefaultContestExchange = "599"
+    monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "599"}
+
+
+def test_the_base_prefill_expands_the_next_serial(headless, monkeypatch):
+    """A "#" exchange resolves to the sent serial the logger will use."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = "#"
+    harness.current_sn = 7
+    monkeypatch.setattr(
+        harness,
+        "process_macro",
+        lambda macro, cut=True: macro.replace("#", harness.contest.sent_serial()),
+    )
+    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "007"}
+
+
+def test_a_fixed_exchange_is_offered_unchanged(headless, monkeypatch):
+    """A fixed exchange (CQ 160's state) needs no serial handling."""
+    harness = loaded("cq_160_cw/K6GTE", headless, monkeypatch)
+    monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
+    assert harness.contest.prefill_contact("K5ABC", 1.8, "CW", {}) == {"SentNr": "TX"}
+
+
+def test_build_collects_the_base_prefill(headless, monkeypatch):
+    """build() carries the base sent-exchange value in ContactInfo.prefill."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    harness.contest_settings["SentExchange"] = "5NN #"
+    monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: "5NN 001")
+    info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.prefill == {"SentNr": "5NN 001"}
+
+
+def test_build_runs_prefill_then_validity(headless, monkeypatch):
+    """The hook sees recalled fields, and validity sees the merged prefill."""
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    contest = harness.contest
+    seen = {}
+
+    def prefill(call, band, mode, fields):
+        seen["prefix"] = fields.get("CountryPrefix")
+        return {"SNT": "599"}
+
+    def validity(call, band, mode, fields, is_dupe=False):
+        seen["snt"] = fields.get("SNT")
+        seen["is_dupe"] = is_dupe
+        return True, "not allowed"
+
+    monkeypatch.setattr(contest, "prefill_contact", prefill)
+    monkeypatch.setattr(contest, "contact_is_invalid", validity)
+    info = contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert seen["prefix"] == "K"
+    assert seen["snt"] == "599"
+    assert seen["is_dupe"] is False
+    assert info.prefill == {"SNT": "599"}
+    assert info.is_invalid is True
+    assert info.status == "not allowed"
+
+
+@pytest.mark.parametrize("plugin", ["wag", "darc_xmas", "darc_schwaben"])
+def test_wag_and_darc_offer_a_previous_fixed_code(plugin):
+    """The last DOK/PROV is a stable recall and belongs in the box."""
+    contest = load_contest(
+        plugin,
+        SimpleNamespace(
+            contest_settings={}, process_macro=lambda macro, cut=True: macro
+        ),
+    )
+    assert contest.prefill_contact("DL1ABC", 3.5, "CW", {"NR": "L16"})["NR"] == "L16"
+
+
+@pytest.mark.parametrize("plugin", ["wag", "darc_xmas", "darc_schwaben"])
+def test_wag_and_darc_clear_an_absent_fixed_code(plugin):
+    """The managed key is still present, so an old value is cleared."""
+    contest = load_contest(
+        plugin,
+        SimpleNamespace(
+            contest_settings={}, process_macro=lambda macro, cut=True: macro
+        ),
+    )
+    assert contest.prefill_contact("DL1ABC", 3.5, "CW", {"NR": ""})["NR"] == ""
+
+
+def test_cwt_splits_the_recalled_name_and_number():
+    contest = load_contest("cwt", SimpleNamespace())
+    assert contest.prefill_contact("K1ABC", 7.0, "CW", {"NR": "MIKE 123"}) == {
+        "Name": "MIKE",
+        "NR": "123",
+    }
+
+
+def test_cwt_clears_both_boxes_when_the_recall_is_incomplete():
+    contest = load_contest("cwt", SimpleNamespace())
+    assert contest.prefill_contact("K1ABC", 7.0, "CW", {"NR": "MIKE"}) == {
+        "Name": "",
+        "NR": "",
+    }
+
+
+def test_build_reports_wags_invalid_status(headless, monkeypatch):
+    """A non-DL entrant may only work DL stations."""
+    harness = loaded("wag/K6GTE", headless, monkeypatch)
+    outside = harness.contest.contact_info("K1ABC", band=3.5, mode="CW")
+    assert (outside.is_invalid, outside.status) == (True, "DL stations only!")
+
+    inside = harness.contest.contact_info("DL1ABC", band=3.5, mode="CW")
+    assert (inside.is_invalid, inside.status) == (False, "")
+
+
+def test_mults_are_computed_after_the_prefill(headless, monkeypatch):
+    """A multiplier sees the value the hook merged, not the bare recall."""
+    harness = loaded("randomgram/K6GTE", headless, monkeypatch)
+    contest = harness.contest
+    seen = {}
+
+    monkeypatch.setattr(contest, "prefill_contact", lambda *args: {"NR": "ABC"})
+
+    def contact_mults(fields):
+        seen["nr"] = fields.get("NR")
+        return ()
+
+    monkeypatch.setattr(contest, "contact_mults", contact_mults)
+    contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert seen["nr"] == "ABC"
+
+
+@pytest.mark.parametrize(
+    "case_id", ["john_moyle_field_day/K6GTE", "trans_tasman/VK2ABC"]
+)
+def test_a_multi_op_serial_restarts_on_each_band(case_id, headless, monkeypatch):
+    """Both band-serial contests ask the log for this band's last number."""
+    harness = loaded(case_id, headless, monkeypatch)
+    harness.contest_settings["OperatorCategory"] = "MULTI-OP"
+    contest_nr = harness.pref["contest"]
+    harness.database.exec_sql_commit(
+        "delete from dxlog where ContestNR = ?;", (contest_nr,)
+    )
+    for ts, call, band, sent in (
+        ("2026-01-03 12:00:00", "A1AA", 3.5, 1),
+        ("2026-01-03 12:01:00", "A2AA", 3.5, 2),
+        ("2026-01-03 12:02:00", "A3AA", 7.0, 1),
+    ):
+        harness.database.exec_sql_insert(
+            "dxlog",
+            {
+                "TS": ts,
+                "Call": call,
+                "Run1Run2": 0,
+                "ContestNR": contest_nr,
+                "Band": band,
+                "Mode": "CW",
+                "SentNr": sent,
+            },
+        )
+
+    harness.contact = {"Band": 3.5}
+    assert harness.contest.prefill_contact("K1ABC", 3.5, "CW", {}) == {"SentNr": "003"}
+    harness.contact = {"Band": 7.0}
+    assert harness.contest.prefill_contact("K1ABC", 7.0, "CW", {}) == {"SentNr": "002"}
+    harness.contact = {"Band": 14.0}
+    assert harness.contest.prefill_contact("K1ABC", 14.0, "CW", {}) == {"SentNr": "001"}
+
+
+def test_contact_info_does_not_import_qt():
+    """The data layer stays importable without a QApplication."""
+    source = Path(contact_info.__file__).read_text(encoding="utf-8")
+    roots = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            roots.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            roots.add(node.module.split(".")[0])
+    assert "PyQt6" not in roots

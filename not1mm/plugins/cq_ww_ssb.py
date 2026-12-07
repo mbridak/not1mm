@@ -84,12 +84,10 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def prefill(self):
-        """Fill the zone from a call lookup; the sent exchange is fixed."""
-        parent = self.parent
-        zone = parent.fields.Exchange1Text
-        if len(zone.text()) == 0:
-            zone.setText(str(parent.contact.get("ZN", "")))
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the recalled zone in the received-exchange box."""
+        zone = fields.get("ZN")
+        return {"Exchange1": str(zone) if zone else ""}
 
     def set_contact_vars(self):
         """The reports, the received zone and the fixed sent exchange."""

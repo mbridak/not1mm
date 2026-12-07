@@ -82,14 +82,9 @@ class Contest(ContestBase):
         except (TypeError, ValueError):
             ...
 
-    def prefill(self):
-        """The sent exchange is the running serial, not the setup's text."""
-        parent = self.parent
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if parent.fields.SntNrText.text() == "":
-            parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def points(self):
         """The distance in kilometres times the band and mode multipliers.

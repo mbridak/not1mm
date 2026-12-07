@@ -138,12 +138,12 @@ def test_calc_score_is_points_times_mults(headless, monkeypatch):
 
 
 def test_prefill_sent_exchange(headless, monkeypatch):
-    """The operator's sent exchange wins; the declared default is the fallback.
+    """The configured exchange wins; the declared default is the fallback.
 
     ``process_macro`` is stubbed: the real one lives on the main window and
-    expands the serial and the macros, which the base's ``prefill`` just hands
-    its template to.  The stub also records the ``cut`` flag, since the logged
-    form must not carry CW cut numbers.
+    expands the serial and the macros, which the base hook hands its template
+    to.  The stub also records the ``cut`` flag, since the logged form must not
+    carry CW cut numbers.
     """
     harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     contest = harness.contest
@@ -156,20 +156,12 @@ def test_prefill_sent_exchange(headless, monkeypatch):
 
     harness.process_macro = fake_macro
 
-    harness.fields.SntNrText.setText("")
     harness.contest_settings["SentExchange"] = "MIKE CA"
-    contest.prefill()
-    assert harness.fields.SntNrText.text() == "MIKE CA"
+    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "MIKE CA"}
 
-    harness.fields.SntNrText.setText("")
     harness.contest_settings["SentExchange"] = ""
-    contest.prefill()
-    assert harness.fields.SntNrText.text() == "007"
+    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "007"}
     assert seen["cut"] is False, "the prefill asks for the logged form"
-
-    harness.fields.SntNrText.setText("TYPED")
-    contest.prefill()
-    assert harness.fields.SntNrText.text() == "TYPED", "an operator entry is left alone"
 
 
 def test_fixtures_stay_within_the_declared_bands(headless, monkeypatch):

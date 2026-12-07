@@ -163,14 +163,9 @@ See the Contest Specific Notes section of the manual for more info.
         parent.contact["Call"] = call
         self.mark_multipliers()
 
-    def prefill(self):
-        """Fill the sent serial."""
-        parent = self.parent
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial for the sent-exchange box."""
+        return {"SentNr": self.sent_serial()}
 
     def cabrillo_qso_line(self, contact):
         """The Sweepstakes line: the operator's own exchange, then the received.

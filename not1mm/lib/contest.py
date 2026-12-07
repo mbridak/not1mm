@@ -253,7 +253,9 @@ MULTIPLIER_BANDS = {
     1: _band_set("160m", "80m", "40m", "20m", "15m", "10m"),
     2: _band_set("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"),
     3: _band_set("160m", "80m", "40m", "20m", "15m", "10m", "6m", "2m"),
-    4: _band_set("6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm", "6cm", "3cm"),
+    4: _band_set(
+        "6m", "4m", "2m", "1.25m", "70cm", "33cm", "23cm", "13cm", "9cm", "6cm", "3cm"
+    ),
 }
 _CONTINENT_CODES = frozenset({"AF", "AS", "EU", "NA", "SA", "OC", "AN"})
 
@@ -706,37 +708,6 @@ class ContestBase:
     def reset_label(self):
         """Called after a field is cleared.  Only a few contests need this."""
 
-    def predupe(self):
-        """Called once the callsign has been entered.  Most contests don't."""
-
-    def prefill(self):
-        """Fill the sent exchange, unless the operator has typed one.
-
-        The operator's value in the contest setup wins; a contest that always
-        sends one thing declares :attr:`DefaultContestExchange` as the
-        fallback.  Either goes through :meth:`process_macro`, so "#" is the
-        next serial number and the macros work -- but with ``cut=False``, since
-        the CW cut numbers belong on the air, not in the log.
-        """
-        parent = self.parent
-        fields = getattr(parent, "fields", None)
-        if fields is not None and hasattr(fields, "by_column"):
-            box = fields.by_column("SentNr")
-            target = box.edit if box is not None else None
-        else:
-            # A parent without Fields (an old test harness) still has the
-            # positional name.
-            target = entry_edit(parent, "other_1")
-        if target is None or target.text():
-            return
-        exchange = parent.process_macro(
-            str(parent.contest_settings.get("SentExchange", "") or "")
-            or self.DefaultContestExchange,
-            cut=False,
-        )
-        if exchange:
-            target.setText(exchange)
-
     def report_default(self) -> str:
         """The RST a contest sends when its entry window has no report box.
 
@@ -770,18 +741,50 @@ class ContestBase:
             self.specific_contest_check_dupe,
         )
 
+    def contact_is_invalid(
+        self, call: str, band, mode: str, fields, is_dupe: bool = False
+    ) -> tuple[bool, str]:
+        """Whether this contact is allowed, and why not.
+
+        A separate question from :meth:`is_dupe`: a call may be workable but
+        already logged, or new but invalid for this contest.  ``is_dupe`` is
+        passed in so a rule that needs it does not repeat the query.
+        """
+        return False, ""
+
     def specific_contest_check_dupe(self, call: str) -> dict:
         """The DupeType-5 hook: a contest that dupe-checks its own way."""
         return {"isdupe": False}
 
     # -- what is known about a call -----------------------------------------
-    def prefill_contact(self, call, band=None, mode=None) -> dict:
-        """The best-known contact fields for *call*, to prefill or to score.
+    def sent_serial(self) -> str:
+        """The next serial for the sent exchange, zero-padded to three digits."""
+        serial = str(self.parent.current_sn).zfill(3)
+        if serial in ("None", "REQUESTED"):
+            return "001"
+        return serial
 
-        Recalled from a previous QSO in this contest, the call history file and
-        cty.dat; the caller decides what to write into the entry fields.
+    def prefill_contact(
+        self, call, band=None, mode=None, fields=None
+    ) -> dict[str, str]:
+        """Return entry-box values to offer for *call*.
+
+        Keys are contact columns (``SentNr``, ``SNT``, ``RCV``, ``NR``,
+        ``Exchange1``, ...).  *fields* is the recalled contact row.  A contest
+        returns the complete set of columns it manages; an empty string clears
+        a box.
         """
-        return contact_info.recall(self.parent, call, self.ZoneType, band, mode)
+        parent = self.parent
+        settings = getattr(parent, "contest_settings", {}) or {}
+        setting = str(settings.get("SentExchange", "") or "")
+        macro = setting or self.DefaultContestExchange
+        if not macro:
+            return {}
+        process = getattr(parent, "process_macro", None)
+        if not callable(process):
+            return {}
+        exchange = str(process(macro, cut=False) or "")
+        return {"SentNr": exchange} if exchange else {}
 
     def contact_mults(self, contact) -> tuple:
         """What each declared multiplier is worth for *contact*."""

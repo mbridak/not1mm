@@ -157,44 +157,19 @@ class Contest(ContestBase):
             else:
                 parent.contact["IsMultiplier1"] = 0
 
-    def predupe(self):
-        """Warn when a non-DL station tries to work something that is not DL."""
-        parent = self.parent
-        dxcc = parent.contact.get("CountryPrefix", "")
-        if not self.is_german and dxcc != "DL":
-            logger.debug("DL only in WAG!")
-            parent.dupe_indicator.setText("DL stations only!")
-            parent.dupe_indicator.show()
+    def contact_is_invalid(
+        self, call, band, mode, fields, is_dupe=False
+    ) -> tuple[bool, str]:
+        """Warn when a non-DL station tries to work a non-DL station."""
+        if not self.is_german and str(fields.get("CountryPrefix", "")) != "DL":
+            return True, "DL stations only!"
+        return False, ""
 
-    def prefill(self):
-        """Fill the sent exchange, and the received one from call history."""
-        parent = self.parent
-        sent_exchange_setting = parent.contest_settings.get("SentExchange", "")
-        if sent_exchange_setting.strip() == "#":
-            result = parent.database.get_serial()
-            serial_nr = str(result.get("serial_nr", "1")).zfill(3)
-            if serial_nr == "None":
-                serial_nr = "001"
-            if len(parent.fields.SntNrText.text()) == 0:
-                parent.fields.SntNrText.setText(serial_nr)
-        else:
-            parent.fields.SntNrText.setText(sent_exchange_setting)
-
-        if parent.fields.RcvNrText.text() == "":
-            call = parent.callsign.text().upper()
-            query = (
-                f"select NR from dxlog where Call = '{call}' "
-                f"and ContestName = '{self.CabrilloName}' order by ts desc;"
-            )
-            logger.debug(query)
-            result = parent.database.exec_sql(query)
-            logger.debug("%s", f"{result}")
-            if result and isinstance(result.get("NR", ""), str):
-                parent.fields.RcvNrText.setText(str(result.get("NR", "")))
-
-    def reset_label(self):
-        """Put the dupe indicator back after it was used for a warning."""
-        self.parent.dupe_indicator.setText("Dupe!")
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the sent exchange and the station's last DOK."""
+        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill["NR"] = str(fields.get("NR", "") or "")
+        return prefill
 
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""

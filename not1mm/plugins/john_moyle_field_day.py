@@ -211,12 +211,8 @@ class Contest(ContestBase):
         parent.contact["MiscText"] = str(_block_from_ts(parent.contact.get("TS", "")))
         self.mark_multipliers()
 
-    def prefill(self):
-        """Fill SentNR with the next serial number.
-
-        Single Op and Multi-Single run the serial consecutively across all
-        bands.  Multi Op restarts at 001 on each band.
-        """
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the next serial, per band for multi-op."""
         parent = self.parent
         operator_category = parent.contest_settings.get("OperatorCategory", "")
         if operator_category in ("MULTI-OP", "MULTI-TWO"):
@@ -226,12 +222,11 @@ class Contest(ContestBase):
                 (parent.pref.get("contest", "1"), _band_from_contact(parent.contact)),
             )
             serial_nr = str(result.get("serial_nr", "1")).zfill(3)
+            if serial_nr == "None":
+                serial_nr = "001"
         else:
-            serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        if len(parent.fields.SntNrText.text()) == 0:
-            parent.fields.SntNrText.setText(serial_nr)
+            serial_nr = self.sent_serial()
+        return {"SentNr": serial_nr}
 
     def points(self):
         """Phone is one point and CW two; only an Oceania contact scores.
