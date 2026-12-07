@@ -70,7 +70,7 @@ from PyQt6.QtWidgets import (
 
 import not1mm.actions
 from not1mm import fsutils
-from not1mm.bandmap import BandMapWindow
+from not1mm.bandmap import BandMapWindow, spot_fields
 from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
@@ -99,6 +99,7 @@ from not1mm.lib.ham_utility import (
     fakefreq,
     get_logged_band,
     getband,
+    khz2banddef,
     reciprocal,
 )
 from not1mm.lib.i18n import (
@@ -128,6 +129,24 @@ from not1mm.voice_keying import Voice, has_output_device
 from not1mm.zone_tracker import ZoneWindow
 
 poll_time = datetime.datetime.now(tz=datetime.UTC)
+
+# A cluster comment names the mode when the spot is not a phone spot; the
+# rig's own mode is the fallback, so a dupe check by band+mode still works.
+_SPOT_MODE_TOKENS = (
+    ("FT8", "FT8"),
+    ("FT4", "FT4"),
+    ("RTTY", "RTTY"),
+    ("CW", "CW"),
+)
+
+
+def spot_mode(spot: dict, radio_mode: str) -> str:
+    """The mode to dupe-check a cluster spot against."""
+    comment = spot.get("comment", "") or ""
+    for token, mode in _SPOT_MODE_TOKENS:
+        if token in comment:
+            return mode
+    return spot.get("mode", "") or radio_mode
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -1544,6 +1563,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.check_window.msg_from_main(msg)
 
             if msg.get("cmd", "") == "DX" and self.bandmap_window:
+                self.enrich_spot(msg)
                 self.bandmap_window.msg_from_main(msg)
 
             # '{"cmd": "LOOKUP_RESPONSE", "station": "fredo", "result": {"call": "K6GTE", "aliases": "KM6HQI", "dxcc": "291", "nickname": "Mike", "fname": "Michael C", "name": "Bridak", "addr1": "2854 W Bridgeport Ave", "addr2": "Anaheim", "state": "CA", "zip": "92804", "country": "United States", "lat": "33.825460", "lon": "-117.987510", "grid": "DM13at", "county": "Orange", "ccode": "271", "fips": "06059", "land": "United States", "efdate": "2021-01-13", "expdate": "2027-11-07", "class": "G", "codes": "HVIE", "email": "michael.bridak@gmail.com", "u_views": "3049", "bio": "7232", "biodate": "2023-04-10 17:56:55", "image": "https://cdn-xml.qrz.com/e/k6gte/qsl.png", "imageinfo": "285:545:99376", "moddate": "2021-04-08 21:41:07", "MSA": "5945", "AreaCode": "714", "TimeZone": "Pacific", "GMTOffset": "-8", "DST": "Y", "eqsl": "0", "mqsl": "1", "cqzone": "3", "ituzone": "6", "born": "1967", "lotw": "1", "user": "K6GTE", "geoloc": "geocode", "name_fmt": "Michael C \\"Mike\\" Bridak"}}'
@@ -3038,6 +3058,37 @@ class MainWindow(QtWidgets.QMainWindow):
             if cmd:
                 self.cluster_window.msg_from_main(cmd)
 
+    def enrich_spot(self, spot: dict) -> None:
+        """Tag an arriving cluster spot with its contact_info answers.
+
+        The bandmap colours a spot that is a new multiplier; the contest's
+        contact_info() answers that from the call alone.  The band and mode
+        used for the lookup come from the spot's frequency and comment.
+        """
+        if self.contest is None or not self.bandmap_window:
+            return
+        # msg_from_main drops the spot when the bandmap is not active, so do
+        # not pay for the lookup in that case.
+        if not self.bandmap_window.active:
+            return
+        band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
+        mode = spot_mode(spot, self.radio_state.get("mode", ""))
+        info = contact_info.build(
+            self, self.contest, spot.get("dx", ""), band=band, mode=mode
+        )
+        spot.update(spot_fields(info))
+
+    def clear_bandmap_mults(self) -> None:
+        """Un-green bandmap spots the contact just logged has worked.
+
+        Uses the logged contact, not the last lookup, so an exchange-derived
+        multiplier is the value that was actually written to the log.
+        """
+        if self.contest is None or not self.bandmap_window:
+            return
+        values = [mult.value for mult in self.contest.contact_mults(self.contact)]
+        self.bandmap_window.clear_multipliers(self.contact.get("Band", 0.0), values)
+
     def get_sn(self) -> None:
         """Generate a serial number."""
         # {
@@ -3565,6 +3616,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.send_contact_info()
 
         self.database.log_contact(self.contact)
+        self.clear_bandmap_mults()
         if not self.pref["run_state"]:  # in S&P mode, put the contact into the bandmap
             self.mark_spot(comment=self.current_mode)
 
