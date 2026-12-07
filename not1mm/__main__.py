@@ -376,7 +376,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ft8.set_callback(None)
         self.mscp = SCP(fsutils.APP_DATA_PATH)
         self.next_field = self.fields.last_edit()
-        self.dupe_indicator.hide()
+        self.set_dupe_indicator("")
 
         self.cw_speed.valueChanged.connect(self.cwspeed_spinbox_changed)
 
@@ -1301,14 +1301,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
                     if json_data.get("subject") == "ISDUPE":
                         # TODO
-                        result = json_data.get("isdupe", False)
-                        self.contact_is_dupe = result
-                        if result is not False:
-                            self.dupe_indicator.show()
-                            self.callsign.setStyleSheet("color: red;")
-                        else:
-                            self.dupe_indicator.hide()
-                            self.callsign.setStyleSheet("")
+                        self.contact_is_dupe = bool(json_data.get("isdupe", False))
+                        self._show_contact_status(getattr(self, "_contact_info", None))
 
                     if json_data.get("subject") == "POST":
                         self.remove_confirmed_commands(json_data)
@@ -1497,7 +1491,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.zone_window.msg_from_main(msg)
                 if self.rate_window:
                     self.rate_window.msg_from_main(msg)
-                self.check_dupe(self.callsign.text())
+                self.check_callsign(self.callsign.text())
 
             if msg.get("cmd", "") == "GETCOLUMNS":
                 if hasattr(self.contest, "columns"):
@@ -3355,9 +3349,10 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        self.dupe_indicator.hide()
-        self.callsign.setStyleSheet("")
         self.contact = self.database.empty_contact.copy()
+        self.contact_is_dupe = False
+        self._contact_info = None
+        self.set_dupe_indicator("")
         self.heading_distance.setText("")
         self.history_info.setText("")
         self.dx_entity.setText("")
@@ -4613,11 +4608,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self.log_window.msg_from_main(cmd)
         if self.check_window:
             self.check_window.msg_from_main(cmd)
-        self.dupe_indicator.hide()
-        self.callsign.setStyleSheet("")
-        if len(stripped_text) >= 3:
+        if stripped_text:
             self.check_callsign(stripped_text)
-            self.check_dupe(stripped_text)
+        else:
+            self.contact_is_dupe = False
+            self._contact_info = None
+            self.set_dupe_indicator("")
         if (
             self.contest
             and self.use_call_history
@@ -4668,7 +4664,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if not text:
             return
         self.check_callsign(text)
-        self.check_dupe(text)
         cmd = {}
         cmd["cmd"] = "LOOKUP_CALL"
         cmd["call"] = text
@@ -4677,8 +4672,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.contest:
             if self.use_call_history and hasattr(self.contest, "check_call_history"):
                 self.contest.check_call_history()
-            if "CQ WW" in self.contest.name or "IARU HF" in self.contest.name:
-                self.contest.prefill()
 
     def change_freq(self, stripped_text: str) -> None:
         """
@@ -4818,14 +4811,51 @@ class MainWindow(QtWidgets.QMainWindow):
             self.clearinputs()
             self.read_macros()
 
+    def set_dupe_indicator(
+        self, text: str, is_invalid: bool = False, is_mult: bool = False
+    ) -> None:
+        """Show the dupe/invalid/mult status without moving the layout."""
+        if is_invalid:
+            stylesheet = "color: red;"
+        elif is_mult:
+            stylesheet = "color: green;"
+        else:
+            stylesheet = ""
+        self.dupe_indicator.setText(text)
+        self.dupe_indicator.setStyleSheet(stylesheet)
+        self.callsign.setStyleSheet(stylesheet)
+
+    def _show_contact_status(self, info) -> None:
+        """Paint the status in priority order: invalid, dupe, new mult, blank."""
+        if info is None:
+            self.set_dupe_indicator("")
+            return
+        if info.is_invalid:
+            self.set_dupe_indicator(info.status or "Invalid", is_invalid=True)
+            return
+        if self.contact_is_dupe:
+            self.set_dupe_indicator(info.status or "Dupe", is_invalid=True)
+            return
+        new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
+        if not new_mults:
+            self.set_dupe_indicator("")
+            return
+        if len(new_mults) >= 3:
+            prefix = "Triple Mult"
+        elif len(new_mults) == 2:
+            prefix = "Double Mult"
+        else:
+            prefix = "New Mult"
+        self.set_dupe_indicator(f"{prefix}: {', '.join(new_mults)}", is_mult=True)
+
     def check_callsign(self, callsign: str) -> None:
         """
         Check callsign as it's being entered in the big_cty index.
 
         Everything about the call comes from the contest's contact_info():
         where it is (the country, the zones, a bearing), whether it is a dupe,
-        and whether it is a new multiplier.  With no contest loaded there is
-        still the country and the bearing.
+        whether it is valid, and whether it is a new multiplier.  With no
+        contest loaded there is still the country and the bearing.
 
         Parameters
         ----------
@@ -4837,15 +4867,44 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
+        band = float(get_logged_band(str(self.radio_state.get("vfoa", 0.0))))
+        mode = self.radio_state.get("mode", "")
         info = contact_info.build(
             self,
             self.contest,
             callsign,
-            band=self.contact.get("Band", 0.0),
-            mode=self.radio_state.get("mode", ""),
+            band=band,
+            mode=mode,
         )
-        if not info.prefix:
-            return
+        self._contact_info = info
+        self.contact_is_dupe = info.is_dupe
+
+        self.fields.apply_prefill(info.prefill, info.mismatched)
+
+        self.contact["CountryPrefix"] = info.prefix
+        self.contact["ZN"] = info.zone
+        self.contact["Continent"] = info.continent
+
+        if info.prefix:
+            self.dx_entity.setText(
+                f"{info.prefix}: {info.continent}/{info.entity} "
+                f"cq:{info.cq_zone} itu:{info.itu_zone}"
+            )
+
+            if self.dxcc_window:
+                cmd = {}
+                cmd["cmd"] = "SCROLLTODXCC"
+                cmd["dxcc"] = info.prefix
+                self.dxcc_window.msg_from_main(cmd)
+
+            if self.zone_window:
+                cmd = {}
+                cmd["cmd"] = "SCROLLTOZone"
+                cmd["cq"] = info.cq_zone
+                cmd["itu"] = info.itu_zone
+                self.zone_window.msg_from_main(cmd)
+        else:
+            self.dx_entity.setText("")
 
         if info.beam is not None and info.distance is not None:
             self.heading_distance.setText(
@@ -4854,50 +4913,8 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             if self.rotator_window is not None:
                 self.rotator_window.set_requested_azimuth(float(info.beam))
-
-        self.contact["CountryPrefix"] = info.prefix
-        self.contact["ZN"] = info.zone
-        self.contact["Continent"] = info.continent
-        self.dx_entity.setText(
-            f"{info.prefix}: {info.continent}/{info.entity} "
-            f"cq:{info.cq_zone} itu:{info.itu_zone}"
-        )
-
-        if self.dxcc_window:
-            cmd = {}
-            cmd["cmd"] = "SCROLLTODXCC"
-            cmd["dxcc"] = info.prefix
-            self.dxcc_window.msg_from_main(cmd)
-
-        if self.zone_window:
-            cmd = {}
-            cmd["cmd"] = "SCROLLTOZone"
-            cmd["cq"] = info.cq_zone
-            cmd["itu"] = info.itu_zone
-            self.zone_window.msg_from_main(cmd)
-
-        if (
-            len(callsign) > 2
-            and self.contest
-            and "CQ WW" not in self.contest.name
-            and "IARU HF" not in self.contest.name
-        ):
-            self.contest.prefill()
-
-    def check_dupe(self, call: str) -> bool:
-        # TODO multi multi
-        """Checks if a callsign is a dupe on current band/mode."""
-
-        if self.contest is None:
-            self.show_message_box("You have no contest loaded.")
-            return False
-        self.contest.predupe()
-        band = float(get_logged_band(str(self.radio_state.get("vfoa", 0.0))))
-        mode = self.radio_state.get("mode", "")
-        debugline = (
-            f"Call: {call} Band: {band} Mode: {mode} Dupetype: {self.contest.dupe_type}"
-        )
-        logger.debug("%s", debugline)
+        else:
+            self.heading_distance.setText("")
 
         if (
             self.pref.get("useserver", False) is True
@@ -4909,27 +4926,15 @@ class MainWindow(QtWidgets.QMainWindow):
             cmd["cmd"] = "ISDUPE"
             cmd["Operator"] = self.pref.get("current_op", "")
             cmd["NetBiosName"] = socket.gethostname()
-            cmd["Call"] = call
+            cmd["Call"] = callsign
             cmd["Band"] = band
             cmd["Mode"] = mode
             try:
                 self.server_channel.send_as_json(cmd)
             except OSError as err:
                 logger.warning("%s", err)
-        else:
-            # The contest answers it: it knows its own dupe rule (UDC DupeType).
-            result = {"isdupe": self.contest.is_dupe(call, band, mode)}
 
-            debugline = f"{result}"
-            logger.debug("%s", debugline)
-
-            self.contact_is_dupe = result.get("isdupe", False)
-            if bool(result.get("isdupe", False)) is not False:
-                self.dupe_indicator.show()
-                self.callsign.setStyleSheet("color: red;")
-            else:
-                self.dupe_indicator.hide()
-                self.callsign.setStyleSheet("")
+        self._show_contact_status(info)
 
     def setmode(self, mode: str) -> None:
         """Call when the mode changes."""
@@ -4939,8 +4944,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
                     self.set_rst("599")
                     self.read_macros()
-                    if self.contest.name == "ICWC Medium Speed Test":
-                        self.contest.prefill()
+                    if (
+                        self.contest.name == "ICWC Medium Speed Test"
+                        and self.callsign.text()
+                    ):
+                        self.check_callsign(self.callsign.text())
                 self.show_CW_macros()
             return
 

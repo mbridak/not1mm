@@ -186,7 +186,10 @@ class Contest(ContestBase):
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the received locator and the sent report."""
-        return {"SNT": "59", "Exchange1": str(fields.get("GridSquare", "") or "")}
+        previous = fields.get("_previous") or {}
+        history = fields.get("_history") or {}
+        locator = previous.get("Exchange1") or history.get("Loc1") or ""
+        return {"SNT": "59", "Exchange1": str(locator)}
 
     def mult_sql(self, slot):
         """The locator square is the first four characters of the exchange."""

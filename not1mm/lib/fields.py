@@ -185,6 +185,11 @@ class EntryField:
         self.box = box
         self.spec = box.spec
         self.name = self.spec.name
+        self.user_filled = False
+        self._prefilled = False
+        self._mismatch = False
+        self._upper = True
+        self._base_style = "text-transform: uppercase;"
         self.frame = QtWidgets.QFrame(parent)
         self.frame.setObjectName(f"{self.name}Frame")
         layout = QtWidgets.QVBoxLayout(self.frame)
@@ -212,7 +217,8 @@ class EntryField:
                     self.spec.context, self.spec.description
                 )
             )
-        self.edit.setStyleSheet("text-transform: uppercase;")
+        self._apply_style()
+        self.edit.textEdited.connect(self._edited)
         layout.addWidget(self.label)
         layout.addWidget(self.edit)
         self.set_label(box.label)
@@ -242,13 +248,64 @@ class EntryField:
     def apply_palette(self, palette) -> None:
         self.edit.setPalette(palette)
 
-    def set_upper(self, upper: bool = True) -> None:
-        self.edit.setStyleSheet(
-            "text-transform: uppercase;" if upper else "text-transform: none;"
+    def _apply_style(self) -> None:
+        """Apply the box's forced case, keeping the current style as the base."""
+        self._base_style = (
+            "text-transform: uppercase;" if self._upper else "text-transform: none;"
         )
+        self._apply_prefill_style()
+
+    def _apply_prefill_style(self) -> None:
+        """Colour a non-user prefill: orange for a disputed exchange, else grey."""
+        if self._prefilled and not self.user_filled and self.edit.text().strip():
+            colour = "orange" if self._mismatch else "gray"
+            self.edit.setStyleSheet(self._base_style + f" color: {colour};")
+        else:
+            self.edit.setStyleSheet(self._base_style)
+
+    def _edited(self, text: str) -> None:
+        """Record whether the operator has taken ownership of this box.
+
+        Empty text is deliberately not owned, so clearing a prefilled value
+        makes the box eligible for prefill again.
+        """
+        current = self.edit.styleSheet()
+        if "color: gray;" not in current and "color: orange;" not in current:
+            self._base_style = current or self._base_style
+        self.user_filled = bool(text.strip())
+        self._prefilled = False
+        self._mismatch = False
+        self._apply_prefill_style()
+
+    def set_prefill(self, text: str, mismatch: bool = False) -> None:
+        """Offer *text* to the box unless the operator has filled it."""
+        if self.user_filled:
+            return
+        # A contest may have applied its own style since the last prefill.
+        current = self.edit.styleSheet()
+        if "color: gray;" not in current and "color: orange;" not in current:
+            self._base_style = current or self._base_style
+        self.edit.setText(text)
+        self._prefilled = bool(str(text).strip())
+        self._mismatch = mismatch
+        self._apply_prefill_style()
+
+    def set_upper(self, upper: bool = True) -> None:
+        self._upper = upper
+        self._apply_style()
 
     def clear(self) -> None:
         self.edit.clear()
+        self.user_filled = False
+        self._prefilled = False
+        self._mismatch = False
+        self._apply_prefill_style()
+
+    def reset_prefill(self) -> None:
+        """Start a new QSO with no box owned by the operator or prefill."""
+        self.user_filled = False
+        self._prefilled = False
+        self._apply_prefill_style()
 
 
 class Fields:
@@ -430,6 +487,17 @@ class Fields:
                 return field
         return None
 
+    def apply_prefill(self, values, mismatched=()) -> None:
+        """Offer contact-column *values* to the matching entry boxes."""
+        mismatched = frozenset(mismatched or ())
+        for column, value in (values or {}).items():
+            field = self.by_column(column)
+            if field is not None:
+                field.set_prefill(
+                    "" if value is None else str(value),
+                    mismatch=column in mismatched,
+                )
+
     # -- presentation ------------------------------------------------------
     def apply_font(self, family: str, label_point: int = 13, edit_point: int = 20):
         """Use one font for the call box and every exchange box."""
@@ -454,3 +522,7 @@ class Fields:
         for field in self._boxes.values():
             if field.name not in ("SNTText", "RCVText"):
                 field.clear()
+            else:
+                # The new QSO's reports may be set programmatically; they are
+                # no longer the previous QSO's operator-owned text.
+                field.reset_prefill()

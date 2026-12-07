@@ -64,6 +64,7 @@ class ContactInfo:
     status: str = ""
     mults: tuple[MultInfo, ...] = ()
     prefill: Mapping[str, str] = field(default_factory=dict)
+    mismatched: frozenset[str] = frozenset()
 
 
 def usable_grid(grid) -> str:
@@ -114,6 +115,72 @@ def _zone_of(contact, zone_type) -> int:
     return _as_int(contact.get("CQZone")) or _as_int(contact.get("ITUZone"))
 
 
+def _norm(value) -> str:
+    """Compare exchanges without case or surrounding whitespace."""
+    return str(value or "").strip().upper()
+
+
+def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
+    """Columns whose recalled exchange disagrees with the database prediction."""
+    previous = fields.get("_previous") or {}
+    history = fields.get("_history") or {}
+    if not previous or not prefill:
+        return frozenset()
+
+    mismatched = set()
+    predicted_zone = _zone_of(fields, zone_type)
+    zone_prediction = str(predicted_zone) if predicted_zone else ""
+    prev_zone = previous.get("ZN")
+    prev_exchange = previous.get("Exchange1")
+    prev_nr = previous.get("NR")
+    prev_grid = previous.get("GridSquare")
+    prev_sect = previous.get("Sect")
+    prev_name = previous.get("Name")
+
+    for column, value in prefill.items():
+        value = _norm(value)
+        if not value:
+            continue
+        if column == "Exchange1":
+            if any(
+                value == _norm(item) for item in (prev_exchange, prev_zone, prev_nr)
+            ):
+                predictions = [
+                    zone_prediction,
+                    history.get("Exch1"),
+                    history.get("Loc1"),
+                ]
+                predictions = [_norm(item) for item in predictions if item]
+                if predictions and value not in predictions:
+                    mismatched.add(column)
+        elif column == "NR":
+            if prev_nr and value == _norm(prev_nr):
+                predicted = history.get("Exch1")
+                if predicted and value != _norm(predicted):
+                    mismatched.add(column)
+        elif column == "Sect":
+            if prev_sect and value == _norm(prev_sect):
+                predictions = [
+                    _norm(item)
+                    for item in (history.get("Sect"), history.get("State"))
+                    if item
+                ]
+                if predictions and value not in predictions:
+                    mismatched.add(column)
+        elif column == "GridSquare":
+            if prev_grid and value == _norm(prev_grid):
+                predicted = history.get("Loc1")
+                if predicted and value != _norm(predicted):
+                    mismatched.add(column)
+        elif column == "Name":
+            if prev_name and value == _norm(prev_name):
+                predicted = history.get("Name")
+                if predicted and value != _norm(predicted):
+                    mismatched.add(column)
+
+    return frozenset(mismatched)
+
+
 def _recall_from_call(call, contact) -> None:
     """What the callsign itself tells us, before any lookup."""
     _fill(contact, "WPXPrefix", calculate_wpx_prefix(call))
@@ -138,13 +205,13 @@ def _recall_cty(parent, call, contact) -> None:
         contact["_entity"] = item.get("entity", "")
 
 
-def _recall_call_history(parent, call, contact) -> None:
+def _recall_call_history(parent, call, contact) -> dict:
     """Grid, section, zone and exchange for a known call."""
     if not parent.pref.get("use_call_history", False):
-        return
-    result = parent.database.fetch_call_history(call)
+        return {}
+    result = parent.database.fetch_call_history(call) or {}
     if not result:
-        return
+        return {}
     _fill(contact, "GridSquare", result.get("Loc1", ""))
     _fill(contact, "Sect", result.get("Sect", ""))
     _fill(contact, "State", result.get("State", ""))
@@ -154,13 +221,14 @@ def _recall_call_history(parent, call, contact) -> None:
     _fill(contact, "NR", result.get("Exch1", ""))
     _fill(contact, "Exchange1", result.get("Exch1", ""))
     _fill(contact, "MiscText", result.get("Misc", ""))
+    return result
 
 
-def _recall_previous_qso(parent, call, contact) -> None:
+def _recall_previous_qso(parent, call, contact) -> dict:
     """Whatever this contest already logged for the same station."""
-    result = parent.database.fetch_previous_qso(call)
+    result = parent.database.fetch_previous_qso(call) or {}
     if not result:
-        return
+        return {}
     for key in (
         "GridSquare",
         "Sect",
@@ -172,6 +240,7 @@ def _recall_previous_qso(parent, call, contact) -> None:
         "ZN",
     ):
         _fill(contact, key, result.get(key))
+    return result
 
 
 def recall(parent, call, zone_type="CQ", band=None, mode=None) -> dict:
@@ -179,12 +248,13 @@ def recall(parent, call, zone_type="CQ", band=None, mode=None) -> dict:
 
     In order of authority: a previous QSO in this contest, the call history
     file, then cty.dat.  Returns a contact-shaped dict, plus the private
-    ``_lat``/``_lon``/``_entity`` the bearing and the display need.
+    ``_lat``/``_lon``/``_entity`` the bearing and the display need, and the
+    raw previous/call-history rows used to flag a conflicting exchange.
     """
     contact = {"Call": call}
     _recall_from_call(call, contact)
-    _recall_previous_qso(parent, call, contact)
-    _recall_call_history(parent, call, contact)
+    contact["_previous"] = _recall_previous_qso(parent, call, contact)
+    contact["_history"] = _recall_call_history(parent, call, contact)
     _recall_cty(parent, call, contact)
     if contact.get("ZN") in (None, ""):
         contact["ZN"] = _zone_of(contact, zone_type)
@@ -214,10 +284,10 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
     and the multipliers.  With no contest at all there is still the country
     and the bearing.
     """
+    zone_type = "CQ" if contest is None else contest.ZoneType
     if contact is not None:
         fields = contact
     else:
-        zone_type = "CQ" if contest is None else contest.ZoneType
         fields = recall(parent, call, zone_type, band, mode)
     # The caller's dict may be a logged contact or a bandmap spot; never write
     # the resolved band and mode back into it.
@@ -235,6 +305,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
     if contest is not None:
         prefill = contest.prefill_contact(call, band, mode, fields) or {}
         fields.update(prefill)
+    mismatched = _prefill_mismatches(prefill, fields, zone_type)
     if contest is None:
         is_dupe, is_invalid, status = False, False, ""
     else:
@@ -265,6 +336,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
         status=status,
         mults=() if contest is None else contest.contact_mults(fields),
         prefill=prefill,
+        mismatched=mismatched,
     )
     logger.debug(f"call={call} band={band} mode={mode} {str(info)}")
     return info

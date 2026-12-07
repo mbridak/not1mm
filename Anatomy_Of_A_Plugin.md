@@ -280,19 +280,18 @@ implementation uses `PointsRules` when the contest declares them, else
 countries, zones, power, etc., so a contest whose rules do not fit overrides
 it (and must return 0 for a dupe).
 
-`predupe()` is called when the callsign is entered and checked. The CWT plugin
-uses this to query the DB for a matching callsign, allowing it to automatically
-populate the contact Name and CWOp #/State/DX fields.
+`prefill_contact(call, band, mode, fields)` returns the entry-box values this
+contest can offer for a call. The keys are contact columns (`SentNr`, `SNT`,
+`RCV`, `NR`, `Exchange1`, ...), not widget names. `fields` is the recalled
+contact row from a previous QSO, the call-history file and `cty.dat`. Return
+the complete set of columns the contest manages; an empty string clears a
+prefilled box. The base implementation expands `SentExchange` or
+`DefaultContestExchange` into `SentNr`; a contest with a running serial or a
+derived received exchange overrides it.
 
-`prefill()` is called as the callsign is typed (once it has three characters)
-and on a mode change. The base fills the sent exchange from the contest setup,
-or `DefaultContestExchange` when that is empty, unless the operator has already
-typed one; a contest with derived sent data overrides it.
-
-`prefill_contact(call)` returns what is known about a call — its location and
-its multiplier values — recalled from a previous QSO, the call history file and
-`cty.dat`. The callsign box uses it for everything it shows while a call is
-typed.
+The operator's own edits win: a non-empty box the operator has typed into is
+never overwritten. If the operator clears a prefilled box, it becomes eligible
+for prefill again.
 
 `populate_history_info_line()` and `check_call_history()` show and apply the
 call history file's data for the typed call.
@@ -340,22 +339,24 @@ info.grid        # the grid the bearing came from; "" = the entity centre
 info.beam        # degrees, or None
 info.distance    # km, or None
 info.is_dupe     # as the contest's DupeType sees it
+info.is_invalid  # this contact is not allowed by the contest rules
+info.status      # the contest's message for an invalid/dupe answer
 info.mults       # tuple of MultInfo(name, type, value, is_new)
+info.prefill     # contact-column values to offer the entry boxes
+info.mismatched  # prefilled columns whose recalled exchange disagrees with
+                 # the call-history/cty prediction; the UI colours them orange
 ```
 
 `MultInfo.value` is the multiplier key the call is worth, and `is_new` says
 whether it is already in the log. A call-derived key answers from the callsign
 alone; an exchange-derived one stays `None` until the exchange is known.
 
-When you need the raw contact fields rather than the summary — to prefill a box,
-for example — `self.prefill_contact(call, band, mode)` returns the recalled
-dict (`GridSquare`, `Sect`, `State`, `NR`, `Exchange1`, `MiscText`, `Name`,
-`ZN`, plus the private `_lat`/`_lon`/`_entity` the bearing uses). Values already
-set in the dict are never overwritten, so the most authoritative source wins.
-
-The pieces are also usable on their own: `contact_info.recall()` returns the
-dict without the dupe and multiplier answers, and `contact_info.bearing_to()`
-takes a grid or a latitude/longitude.
+The recalled dict itself (`GridSquare`, `Sect`, `State`, `NR`, `Exchange1`,
+`MiscText`, `Name`, `ZN`, plus the private `_lat`/`_lon`/`_entity` the bearing
+uses) is what `prefill_contact()` receives as `fields`. Values already set in
+the dict are never overwritten, so the most authoritative source wins.
+`contact_info.recall()` returns that dict without the dupe and multiplier
+answers, and `contact_info.bearing_to()` takes a grid or a latitude/longitude.
 
 If you only need the `cty.dat` entry, ask for it directly:
 

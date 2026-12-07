@@ -407,7 +407,7 @@ class ContestHarness:
         return stub
 
     def _is_dupe(self, contact) -> bool:
-        """Mirror MainWindow.check_dupe: the contest answers the dupe question."""
+        """Mirror MainWindow's dupe question: the contest answers it."""
         return self.contest.is_dupe(
             contact.get("Call", ""),
             contact.get("Band"),

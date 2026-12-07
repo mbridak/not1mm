@@ -708,37 +708,6 @@ class ContestBase:
     def reset_label(self):
         """Called after a field is cleared.  Only a few contests need this."""
 
-    def predupe(self):
-        """Called once the callsign has been entered.  Most contests don't."""
-
-    def prefill(self):
-        """Fill the sent exchange, unless the operator has typed one.
-
-        The operator's value in the contest setup wins; a contest that always
-        sends one thing declares :attr:`DefaultContestExchange` as the
-        fallback.  Either goes through :meth:`process_macro`, so "#" is the
-        next serial number and the macros work -- but with ``cut=False``, since
-        the CW cut numbers belong on the air, not in the log.
-        """
-        parent = self.parent
-        fields = getattr(parent, "fields", None)
-        if fields is not None and hasattr(fields, "by_column"):
-            box = fields.by_column("SentNr")
-            target = box.edit if box is not None else None
-        else:
-            # A parent without Fields (an old test harness) still has the
-            # positional name.
-            target = entry_edit(parent, "other_1")
-        if target is None or target.text():
-            return
-        exchange = parent.process_macro(
-            str(parent.contest_settings.get("SentExchange", "") or "")
-            or self.DefaultContestExchange,
-            cut=False,
-        )
-        if exchange:
-            target.setText(exchange)
-
     def report_default(self) -> str:
         """The RST a contest sends when its entry window has no report box.
 

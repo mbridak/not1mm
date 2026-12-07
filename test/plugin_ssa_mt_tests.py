@@ -188,6 +188,22 @@ def test_the_rst_bounds_follow_the_mode(plugin, rst, valid):
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
+def test_prefill_uses_the_received_exchange_not_the_sent_grid(plugin):
+    """SSA stores the sent grid in GridSquare, so the recall must use Exchange1."""
+    contest = load_contest(plugin, SimpleNamespace())
+    prefill = contest.prefill_contact(
+        "SM3ABC",
+        3.5,
+        "CW",
+        {
+            "_previous": {"GridSquare": "JO89", "Exchange1": "JP75"},
+            "_history": {"Loc1": "JP75"},
+        },
+    )
+    assert prefill["Exchange1"] == "JP75"
+
+
+@pytest.mark.parametrize("plugin", PLUGINS)
 def test_the_locator_check(plugin):
     """A locator is six characters, from a Swedish contest square, and letters."""
     module = __import__(f"not1mm.plugins.{plugin}", fromlist=["_check_locator"])
