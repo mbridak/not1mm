@@ -1,5 +1,12 @@
 # Changelog
 
+- [2026-12-07] Merge pull request #761 from df7cb/multis
+  - @mbridak Fixes #762
+  - Mark new multipliers in the bandmap
+  - Apply the prefill data to the entry window and cover it with tests
+  - Move the contest prefill hooks onto prefill_contact
+- [2026-12-05] Gather the contact data into ContactInfo before the contest rules
+- [2026-12-06] Spell IsMultiplier3 consistently with other fields
 - [2026-12-03] Merge branch 'master' of http://github.com/mbridak/not1mm
   - @mbridak Fix ESM not working as expected Fixes #759 Refactor mousePressEvent assignmen...
 - [2026-12-02] Merge pull request #760 from df7cb/debug
@@ -3107,9 +3114,3 @@
   - Add some dots.
   - Renamed dotindicators. center alignment for bands.
   - Add default window size. and others.
-- [2023-02-09] trim
-  - remove
-  - hide crap
-  - Relative reference to images.
-  - Add pyc files.
-  - first commit
