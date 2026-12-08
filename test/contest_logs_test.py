@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from PyQt6 import QtWidgets
+
 import not1mm
 from not1mm.lib import plugin_common
 
@@ -41,6 +43,12 @@ def headless(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", staticmethod(lambda: tmp_path))
     monkeypatch.setattr(
         plugin_common, "get_export_filename", lambda _, name, __: str(tmp_path / name)
+    )
+    # fd_srr picks an output *directory* for its per-band EDI files.
+    monkeypatch.setattr(
+        QtWidgets.QFileDialog,
+        "getExistingDirectory",
+        staticmethod(lambda *args, **kwargs: str(tmp_path)),
     )
     return tmp_path
 

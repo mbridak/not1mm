@@ -1,41 +1,56 @@
-import os
-from collections import defaultdict
-"""NAC VHF
+"""SRR Field Day on VHF (Полевой день на УКВ)
 
-Find rules at: https://www.darc.de/der-club/referate/conteste/ukw/
+Rules: https://srr.ru/wp-content/uploads/2026/06/Reglament_CHR_PD_UKV_2026.pdf
+Contest calendar: https://contest.srr.ru/vhf
+REG1TEST EDI sample (another SRR-family contest, used as a format reference):
+https://hamradiors.org/wp-content/uploads/2026/08/VHF-CUP-SRRS-2026-rules-eng.pdf
 
-The Nordic Activity Contest on 50 MHz and above, once per contest.  A contact
-scores one point per kilometre between the two stations, multiplied by the
-GHz factor of the band on 2.3 GHz and above, and 500 points more for the first
-contact in each large (four-character) square.  The multiplier display is the
-number of large squares worked, but the score is the sum of the points, so it
-is not multiplied by them.  The log is EDI.
+145 MHz and above, once per band, CW and phone (SSB/FM).  The exchange is
+RS(T), a serial starting at 001 on each band, and the 6-character locator.
+A contact scores one point per kilometre, scaled by the band factor: 145 MHz
+1, 435 MHz 2, 1.3 GHz 4, 5.7 GHz and above 6.  The log is EDI, one file per
+band.
 
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
+
+import os
+from collections import defaultdict
+from decimal import Decimal
 
 from PyQt6 import QtWidgets
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
-from decimal import Decimal
 from not1mm.lib.ham_utility import distance, khz2banddef
-from not1mm.lib.plugin_common import gen_edi
 
-# GHz multiplier for the microwave section (2.3 GHz and above)
-# Keys match the not1mm BandCategory dropdown values (new_contest.ui).
-GHZ_MULT = {
-    "2.3G": 2,
-    "3.4G": 3,
-    "5.7G": 4,
-    "10G": 5,
-    "24G": 6,
-    "47G": 7,
+# Points per kilometre, by band name (rules 9).  The 2026 rules list 145 MHz,
+# 435 MHz, 1.3 GHz, 5.7 GHz, 10 GHz and 24 GHz; 5.7 GHz and above all score 6.
+BAND_MULT = {
+    "2m": 1,
+    "70cm": 2,
+    "23cm": 4,
+    "6cm": 6,
+    "3cm": 6,
+    "1.25cm": 6,
 }
 
-BAND_MULT = {"2m": 1, "70cm": 2, "23cm": 4, "13cm": 6, "9cm": 6, "6cm": 6, "3cm": 6}
-def get_band_mult(b): return BAND_MULT.get(str(b or ""), 1)
 
+def band_name(band) -> str:
+    """The band name for a band name or a canonical MHz value."""
+    text = str(band or "")
+    if text in BAND_MULT:
+        return text
+    try:
+        found = khz2banddef(Decimal(text) * 1000)
+    except (ArithmeticError, ValueError):
+        return ""
+    return found.name if found else ""
+
+
+def get_band_mult(band) -> int:
+    """The points per kilometre for *band*, by name or by MHz value."""
+    return BAND_MULT.get(band_name(band), 1)
 
 
 def large_square(grid):
@@ -45,74 +60,21 @@ def large_square(grid):
     return grid[:4].upper()
 
 
-def bandinMHz(band):
-    switch = {
-        "ALL": "ALL",
-        "160M": "1,8 MHz",
-        "80M": "3,5 MHz",
-        "40M": "7 MHz",
-        "20M": "14 MHz",
-        "15M": "21 MHz",
-        "10M": "28 MHz",
-        "6M": "50 MHz",
-        "2M": "144 MHz",
-        "222": "222 MHz",
-        "432": "432 MHz",
-        "902": "902 MHz",
-        "1.2G": "1,3 GHz",
-        "2.3G": "2,3 GHz",
-        "3.4G": "3,4 GHz",
-        "5.7G": "5,7 GHz",
-        "10G": "10 GHz",
-        "24G": "24 GHz",
-        "47G": "47 GHz",
-        "75G": "75 GHz",
-        "119G": "119 GHz",
-        "142G": "142 GHz",
-        "241G": "241 GHz",
-    }
-    # For any band not explicitly mapped (e.g. ALL, LIGHT, VHF-3-BAND,
-    # VHF-FM-ONLY) fall back to the band string itself rather than
-    # emitting a bogus literal.
-    return switch.get(band, band or "ALL")
-
-
-def ghz_multiplier(parent):
-    """Return the GHZ multiplier for the current band (1 for bands <= 1296 MHz)."""
-    return GHZ_MULT.get(str(parent.contest_settings.get("BandCategory", "")), 1)
-
-
-def bonus_for_square(parent):
-    """Return 500 if the current QSO's large square is new in this contest, else 0.
-
-    A large square is 'new' if it does not appear in any already-logged contact.
-    """
-    _grid = parent.contact.get("Exchange1", "").upper()
-    _square = large_square(_grid)
-    if not _square:
-        return 0
-
-    existing = parent.database.exec_sql(
-        "select count(*) as cnt from dxlog where ContestNR = ? and Exchange1 like ?;",
-        (parent.database.current_contest, f"{_square}%"),
-    )
-    if existing and int(existing.get("cnt", 0)) > 0:
-        return 0
-    return LARGE_SQUARE_BONUS
-
-
 class Contest(ContestBase):
-    """NAC VHF."""
+    """SRR Field Day on VHF (Полевой день)."""
 
     DisplayName = "FD-SRR"
     CabrilloName = "FD-SRR"
-    Mode = "ALL"  # CW SSB BOTH RTTY
+    # The contest is mixed CW and phone (SSB/FM); "BOTH" also shows the
+    # CW-speed control, which "ALL" did not.
+    Mode = "BOTH"
     EXCHANGE_HINT = "# + 6char grid"
-    # Rule 4: "Each station counts only once per test."
+    # Rule 9: a station is worked once per band.
     DupeType = 2
     WritesEDI = True
-    # 50 MHz and above; the GHz factor starts at 2.3 GHz (see GHZ_MULT).
-    Bands = (144, 432, 1296, 2300, 5650, 10000)
+    EdiName = "POLEVOY DEN"
+    # Rule 6: 145 MHz, 435 MHz, 1.3 GHz, 5.7 GHz, 10 GHz and 24 GHz.
+    Bands = (144, 432, 1296, 5650, 10000, 24000)
     # The received exchange is "# grid", so a space is part of it; the label
     # follows what was typed (see parse_exchange).
     SpaceKeepsFocus = ("RcvNrText",)
@@ -136,14 +98,26 @@ class Contest(ContestBase):
     def init_contest(self):
         super().init_contest()
         parent = self.parent
+
         def per_band_serial():
             band = str(parent.contact.get("Band", "") or "")
             if not band and parent.radio_state.get("vfoa"):
-                bd = khz2banddef(Decimal(str(parent.radio_state["vfoa"])) / Decimal("1000"))
+                bd = khz2banddef(
+                    Decimal(str(parent.radio_state["vfoa"])) / Decimal("1000")
+                )
                 band = bd.name if bd else ""
-            sql = "select count(*) + 1 as serial_nr from DXLOG where ContestNR = ? and Band = ?;" if band else "select count(*) + 1 as serial_nr from DXLOG where ContestNR = ?;"
-            args = (parent.database.current_contest, band) if band else (parent.database.current_contest,)
+            sql = (
+                "select count(*) + 1 as serial_nr from DXLOG where ContestNR = ? and Band = ?;"
+                if band
+                else "select count(*) + 1 as serial_nr from DXLOG where ContestNR = ?;"
+            )
+            args = (
+                (parent.database.current_contest, band)
+                if band
+                else (parent.database.current_contest,)
+            )
             return parent.database.exec_sql(sql, args) or {"serial_nr": 1}
+
         parent.database.get_serial = per_band_serial
 
     def reset_label(self):
@@ -250,12 +224,44 @@ class Contest(ContestBase):
         if not all_qso:
             parent.show_message_box("The log is empty.")
             return
-        out_dir = QtWidgets.QFileDialog.getExistingDirectory(parent, "Select output folder for EDI files", os.path.expanduser("~"))
+        out_dir = QtWidgets.QFileDialog.getExistingDirectory(
+            parent, "Select output folder for EDI files", os.path.expanduser("~")
+        )
         if not out_dir:
             return
-        b_names = {"2m": "144 MHz", "70cm": "432 MHz", "23cm": "1,3 GHz", "13cm": "2,3 GHz", "6cm": "5,7 GHz", "3cm": "10 GHz"}
-        f_tags = {"2m": "144MHz", "70cm": "432MHz", "23cm": "1.3GHz", "13cm": "2.3GHz", "6cm": "5.7GHz", "3cm": "10GHz"}
-        m_codes = {"SSB": 1, "LSB": 1, "USB": 1, "PH": 1, "CW": 2, "CWL": 2, "CWU": 2, "CW-L": 2, "CW-U": 2, "CWR": 2, "AM": 5, "FM": 6, "FM-N": 6, "NFM": 6, "RTTY": 7}
+        b_names = {
+            "2m": "144 MHz",
+            "70cm": "432 MHz",
+            "23cm": "1,3 GHz",
+            "6cm": "5,7 GHz",
+            "3cm": "10 GHz",
+            "1.25cm": "24 GHz",
+        }
+        f_tags = {
+            "2m": "144MHz",
+            "70cm": "432MHz",
+            "23cm": "1.3GHz",
+            "6cm": "5.7GHz",
+            "3cm": "10GHz",
+            "1.25cm": "24GHz",
+        }
+        m_codes = {
+            "SSB": 1,
+            "LSB": 1,
+            "USB": 1,
+            "PH": 1,
+            "CW": 2,
+            "CWL": 2,
+            "CWU": 2,
+            "CW-L": 2,
+            "CW-U": 2,
+            "CWR": 2,
+            "AM": 5,
+            "FM": 6,
+            "FM-N": 6,
+            "NFM": 6,
+            "RTTY": 7,
+        }
         by_band = defaultdict(list)
         for q in all_qso:
             fv = q.get("Freq", 0)
@@ -265,48 +271,90 @@ class Contest(ContestBase):
         my_grid = str(parent.station.get("GridSquare", "") or "").upper()
         saved = []
         for band, qs in by_band.items():
-            pband, ftag, mult = b_names.get(band, band), f_tags.get(band, band), get_band_mult(band)
+            pband, ftag = b_names.get(band, band), f_tags.get(band, band)
             d1 = qs[0].get("TS", "")[:10].replace("-", "")
             d2 = qs[-1].get("TS", "")[:10].replace("-", "") or d1
             tot_pts, wwls, odx_c, odx_g, odx_km, lines = 0, set(), "", "", -1, []
             for idx, q in enumerate(qs, 1):
                 ts = q.get("TS", "")
-                ds, tm = ts[2:4]+ts[5:7]+ts[8:10], ts[11:13]+ts[14:16]
+                ds, tm = ts[2:4] + ts[5:7] + ts[8:10], ts[11:13] + ts[14:16]
                 mc = m_codes.get(str(q.get("Mode", "")).upper(), 0)
-                digs = "".join(c for c in str(q.get("SentNr", "")).split()[0] if c.isdigit()) if str(q.get("SentNr", "")).strip() else ""
+                digs = (
+                    "".join(
+                        c for c in str(q.get("SentNr", "")).split()[0] if c.isdigit()
+                    )
+                    if str(q.get("SentNr", "")).strip()
+                    else ""
+                )
                 snr = f"{int(digs):03d}" if digs else f"{idx:03d}"
-                try: rnr = f"{int(q.get('NR', 0)):03d}"
-                except: rnr = "000"
+                try:
+                    rnr = f"{int(q.get('NR', 0)):03d}"
+                except:
+                    rnr = "000"
                 tg = str(q.get("Exchange1", "") or "").upper()
                 pts = int(q.get("Points", 0) or 0)
                 tot_pts += pts
                 w4 = large_square(tg)
                 nw = "N" if (w4 and w4 not in wwls) else ""
-                if nw: wwls.add(w4)
+                if nw:
+                    wwls.add(w4)
                 if tg and my_grid:
                     km = int(round(distance(my_grid, tg)))
-                    if km > odx_km: odx_km, odx_c, odx_g = km, q.get("Call", ""), tg
-                lines.append(f"{ds};{tm};{q.get('Call','')};{mc};{q.get('SNT','')};{snr};{q.get('RCV','')};{rnr};;{tg};{pts};;{nw};;")
+                    if km > odx_km:
+                        odx_km, odx_c, odx_g = km, q.get("Call", ""), tg
+                lines.append(
+                    f"{ds};{tm};{q.get('Call','')};{mc};{q.get('SNT','')};{snr};{q.get('RCV','')};{rnr};;{tg};{pts};;{nw};;"
+                )
             fn = os.path.join(out_dir, f"{call_tag}_{ftag}.edi")
             with open(fn, "w", encoding="ascii", errors="ignore", newline="") as fh:
                 w = lambda l: fh.write(l + "\r\n")
-                w("[REG1TEST;1]"); w("TName=POLEVOY DEN"); w(f"TDate={d1};{d2}")
-                w(f"PCall={parent.station.get('Call', '')}"); w(f"PWWLo={my_grid}"); w("PExch=")
-                w(f"PAdr1={parent.station.get('Street1', '')}, {parent.station.get('Zip', '')} {parent.station.get('City', '')}, {parent.station.get('Country', '')}")
-                w("PAdr2="); w(f"PSect={parent.contest_settings.get('OperatorCategory', '') if parent.contest_settings else ''}")
-                w(f"PBand={pband}"); w(f"PClub={parent.station.get('Club', '').upper()}")
-                w(f"RName={parent.station.get('Name', '')}"); w(f"RCall={parent.station.get('Call', '')}")
-                w(f"RAdr1={parent.station.get('Street1', '')}"); w(f"RAdr2={parent.station.get('Street2', '')}")
-                w(f"RPoCo={parent.station.get('Zip', '')}"); w(f"RCity={parent.station.get('City', '')}")
-                w(f"RCoun={parent.station.get('Country', '')}"); w("RPhon="); w(f"RHBBS={parent.station.get('Email', '')}")
-                w("MOpe1="); w("MOpe2="); w(f"STXEq={parent.station.get('STXeq', '')}")
-                w(f"SPowe={parent.contest_settings.get('PowerCategory', '') if parent.contest_settings else ''}")
-                w("SRXEq="); w(f"SAnte={parent.station.get('SAnte', '')}"); w(f"SAntH={parent.station.get('SAntH1', '')}")
-                w(f"CQSOs={len(qs)};{mult}"); w(f"CQSOP={tot_pts}"); w(f"CWWLs={len(wwls)};0;1")
-                w("CWWLB=0"); w("CExcs=0;0;1"); w("CExcB=0"); w("CDXCs=0;0;1"); w("CDXCB=0")
-                w(f"CToSc={tot_pts}"); w(f"CODXC={odx_c};{odx_g};{odx_km}" if odx_km >= 0 else "CODXC=")
-                w("[Remarks]"); w(f"[QSORecords;{len(qs)}]")
-                for l in lines: w(l)
+                w("[REG1TEST;1]")
+                w(f"TName={self.EdiName}")
+                w(f"TDate={d1};{d2}")
+                w(f"PCall={parent.station.get('Call', '')}")
+                w(f"PWWLo={my_grid}")
+                w("PExch=")
+                w(
+                    f"PAdr1={parent.station.get('Street1', '')}, {parent.station.get('Zip', '')} {parent.station.get('City', '')}, {parent.station.get('Country', '')}"
+                )
+                w("PAdr2=")
+                w(
+                    f"PSect={parent.contest_settings.get('OperatorCategory', '') if parent.contest_settings else ''}"
+                )
+                w(f"PBand={pband}")
+                w(f"PClub={parent.station.get('Club', '').upper()}")
+                w(f"RName={parent.station.get('Name', '')}")
+                w(f"RCall={parent.station.get('Call', '')}")
+                w(f"RAdr1={parent.station.get('Street1', '')}")
+                w(f"RAdr2={parent.station.get('Street2', '')}")
+                w(f"RPoCo={parent.station.get('Zip', '')}")
+                w(f"RCity={parent.station.get('City', '')}")
+                w(f"RCoun={parent.station.get('Country', '')}")
+                w("RPhon=")
+                w(f"RHBBS={parent.station.get('Email', '')}")
+                w("MOpe1=")
+                w("MOpe2=")
+                w(f"STXEq={parent.station.get('STXeq', '')}")
+                w(
+                    f"SPowe={parent.contest_settings.get('PowerCategory', '') if parent.contest_settings else ''}"
+                )
+                w("SRXEq=")
+                w(f"SAnte={parent.station.get('SAnte', '')}")
+                w(f"SAntH={parent.station.get('SAntH1', '')}")
+                w(f"CQSOs={len(qs)};1")
+                w(f"CQSOP={tot_pts}")
+                w(f"CWWLs={len(wwls)};0;1")
+                w("CWWLB=0")
+                w("CExcs=0;0;1")
+                w("CExcB=0")
+                w("CDXCs=0;0;1")
+                w("CDXCB=0")
+                w(f"CToSc={tot_pts}")
+                w(f"CODXC={odx_c};{odx_g};{odx_km}" if odx_km >= 0 else "CODXC=")
+                w("[Remarks]")
+                w(f"[QSORecords;{len(qs)}]")
+                for l in lines:
+                    w(l)
             saved.append(f"{os.path.basename(fn)} ({len(qs)} QSO, {tot_pts} pts)")
         parent.show_message_box("EDI logs saved:\n" + "\n".join(saved))
 
