@@ -9,7 +9,7 @@ import logging
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("cat_interface")
+logger = logging.getLogger(__name__)
 
 
 class CAT:

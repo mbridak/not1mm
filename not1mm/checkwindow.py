@@ -10,7 +10,7 @@ import logging
 import queue
 from dataclasses import dataclass
 
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import QTimer, pyqtSignal
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtWidgets import QApplication, QDockWidget, QLabel, QVBoxLayout, QWidget
 from rapidfuzz.distance import Levenshtein
@@ -63,6 +63,18 @@ class CheckWindow(QDockWidget):
         self._udpwatch = None
         self.udp_fifo = queue.Queue()
 
+        # Debounce the per-keystroke list rebuilds so a burst of callsign
+        # edits coalesces into a single refresh instead of one per keystroke.
+        self._pending_spots = None
+        self._refresh_timer = QTimer(self)
+        self._refresh_timer.setSingleShot(True)
+        self._refresh_timer.setInterval(150)
+        self._refresh_timer.timeout.connect(self._refresh)
+
+        # Per-layout pools of label widgets reused across refreshes, so we
+        # never recreate a QLabel (and its QTextDocument) just to show new text.
+        self._label_pools = {}
+
         def invalidate_background_colors_cache_on_mode_change():
             self.background_colors_cache = None
 
@@ -74,26 +86,35 @@ class CheckWindow(QDockWidget):
         """Process messages from the main window."""
 
         if packet.get("cmd", "") == "UPDATELOG":
+            self._refresh_timer.stop()
+            self._pending_spots = None
             self.clear_lists()
             return
 
         if self.active is False:
             return
         if packet.get("cmd", "") == "CALLCHANGED":
-            call = packet.get("call", "")
-            self.call = call
-            self.master_list(call)
-            self.log_list(call)
+            self.call = packet.get("call", "")
+            self._refresh_timer.start()
             return
         if packet.get("cmd", "") == "CHECKSPOTS":
-            call = packet.get("call", "")
-            self.call = call
-            self.populate_layout(self.dxcLayout, [])
-            spots = packet.get("spots", [])
-            self.telnet_list(spots)
+            self.call = packet.get("call", self.call)
+            self._pending_spots = packet.get("spots", [])
+            self._refresh_timer.start()
             return
         if packet.get("cmd", "") == "NEWDB":
             ...
+
+    def _refresh(self):
+        """Rebuild the master, log and telnet match lists from the latest
+        callsign and spots. Called once per debounce window."""
+        call = self.call or ""
+        self.master_list(call)
+        self.log_list(call)
+        spots = self._pending_spots
+        if spots is not None:
+            self.telnet_list(spots)
+            self._pending_spots = None
 
     def setActive(self, mode: bool):
         self.active = bool(mode)
@@ -149,7 +170,6 @@ class CheckWindow(QDockWidget):
         -------
         None
         """
-        self.populate_layout(self.masterLayout, [])
         self.populate_layout(self.masterLayout, self.mscp.super_check(call))
 
     def log_list(self, call: str) -> None:
@@ -165,10 +185,8 @@ class CheckWindow(QDockWidget):
         -------
         None
         """
-        self.populate_layout(self.qsoLayout, [])
-        if call:
-            result = self.database.get_like_calls_and_bands(call)
-            self.populate_layout(self.qsoLayout, result)
+        result = self.database.get_like_calls_and_bands(call) if call else {}
+        self.populate_layout(self.qsoLayout, result)
 
     def telnet_list(self, spots: list) -> None:
         """
@@ -183,20 +201,11 @@ class CheckWindow(QDockWidget):
         -------
         None
         """
-        self.populate_layout(self.dxcLayout, [])
-        if spots:
-            self.populate_layout(
-                self.dxcLayout,
-                filter(lambda x: x, [x.get("callsign", None) for x in spots]),
-            )
+        calls = [x.get("callsign") for x in spots if x.get("callsign")]
+        self.populate_layout(self.dxcLayout, calls)
 
     def populate_layout(self, layout, call_list) -> None:
-        """Apply blackmagic to a layout."""
-        for i in reversed(range(layout.count())):
-            if layout.itemAt(i).widget():
-                layout.itemAt(i).widget().setParent(None)
-            else:
-                layout.removeItem(layout.itemAt(i))
+        """Rebuild a layout from call_list, reusing existing label widgets."""
         background_colors = self.background_colors_for_mode()
         call_items = []
         for call in call_list:
@@ -217,16 +226,29 @@ class CheckWindow(QDockWidget):
                     label_text = f"<span style='background-color: {background_colors.character_match_color};'>{call}</span>"
                 call_items.append((diff_score, label_text, call))
 
-        call_items = sorted(call_items, key=lambda x: x[0])
-        for i in reversed(range(layout.count())):
-            if layout.itemAt(i).widget():
-                layout.itemAt(i).widget().setParent(None)
-            else:
-                layout.removeItem(layout.itemAt(i))
+        call_items.sort(key=lambda x: x[0])
+
+        pool = self._label_pools.setdefault(layout, [])
+
+        # Detach the existing labels and trailing stretch from the layout,
+        # keeping the labels alive in the pool so they can be reused.
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                pool.append(widget)
 
         for _, label_text, call in call_items:
-            label = CallLabel(label_text, call=call, callback=self.item_clicked)
+            if pool:
+                label = pool.pop()
+            else:
+                label = CallLabel(callback=self.item_clicked)
+            label.setText(label_text)
+            label.call = call
+            label.show()
             layout.addWidget(label)
+
         layout.addStretch(0)
 
     def background_colors_for_mode(self) -> "CheckWindow.BackgroundColors":
@@ -255,7 +277,8 @@ class CheckWindow(QDockWidget):
         return self.background_colors_cache
 
     def closeEvent(self, event) -> None:
-        self.action.setChecked(False)
+        if self.parent().main_window_closing is False:
+            self.action.setChecked(False)
         self.checkwindow_closed.emit()
         event.accept()
 

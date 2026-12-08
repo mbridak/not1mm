@@ -19,7 +19,7 @@ from not1mm.lib.tci_protocol import build_command, not1mm_mode_to_tci
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("cat_tci")
+logger = logging.getLogger(__name__)
 
 # Long enough for a local SDR's handshake, short enough not to stall startup.
 READY_TIMEOUT_MS = 1500

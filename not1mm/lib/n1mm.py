@@ -10,7 +10,7 @@ import socket
 # pip3 install -U dicttoxml
 from dicttoxml import dicttoxml
 
-logger = logging.getLogger("n1mmlib")
+logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
@@ -176,7 +176,8 @@ class N1MM:
 
     def send_score(self):
         """Send score"""
-        self._send(self.score_port, self.score_report, "scoreinfo")
+        # self._send(self.score_port, self.score_report, "scoreinfo")
+        self._send(self.score_port, self.score_report, "dynamicresults")
 
     def send_realtime_score(self):
         """Send score"""
@@ -209,6 +210,7 @@ class N1MM:
                 radio_socket = socket.socket(
                     family=socket.AF_INET, type=socket.SOCK_DGRAM
                 )
+                radio_socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
                 logger.debug(
                     "********* %s", f"{ip_address} {int(port)} {bytes_to_send}"
                 )

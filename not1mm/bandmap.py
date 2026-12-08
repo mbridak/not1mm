@@ -29,9 +29,32 @@ logger = logging.getLogger(__name__)
 
 PIXELSPERSTEP = 10
 UPDATE_INTERVAL = 2000
+REDRAW_INTERVAL = 200
 CLEAR_FREQ = 0.1  # 100 Hz
 SAME_FREQ = 0.005  # 5 Hz; spots within this distance of the RX frequency are considered to be on it.
 SPOT_NEAR_PHONE = 0.5  # 500 Hz; phone spots this close to the RX freq are near it.
+
+
+def is_new_mult_spot(spot: dict) -> bool:
+    """Whether a spot is a new multiplier in any of the three slots."""
+    return any(spot.get(f"IsMultiplier{i}") for i in (1, 2, 3))
+
+
+def spot_fields(info) -> dict:
+    """The spots multiplier columns for a :class:`ContactInfo`.
+
+    One ``Multiplier<N>``/``IsMultiplier<N>`` pair per multiplier the contest
+    declares, in its own slot order, plus the dupe and invalid flags.  A
+    multiplier with no value cannot be matched and cleared later, so it is
+    never flagged as new; a slot the contest does not declare is left to the
+    column default.
+    """
+    fields = {"IsDupe": int(info.is_dupe), "IsInvalid": int(info.is_invalid)}
+    for slot, mult in enumerate(info.mults, start=1):
+        value = "" if mult.value is None else str(mult.value)
+        fields[f"Multiplier{slot}"] = value
+        fields[f"IsMultiplier{slot}"] = int(bool(value) and mult.is_new)
+    return fields
 
 
 class Database:
@@ -48,9 +71,18 @@ class Database:
             "callsign VARCHAR(15) NOT NULL, "
             "ts DATETIME NOT NULL, "
             "freq DOUBLE NOT NULL, "  # in kHz
+            "band DOUBLE, "  # in MHz, the canonical DXLOG.Band value
             "mode VARCHAR(6), "
             "spotter VARCHAR(15) NOT NULL, "
-            "comment VARCHAR(45));"
+            "comment VARCHAR(45), "
+            "Multiplier1 VARCHAR(15), "
+            "Multiplier2 VARCHAR(15), "
+            "Multiplier3 VARCHAR(15), "
+            "IsMultiplier1 BOOLEAN DEFAULT 0, "
+            "IsMultiplier2 BOOLEAN DEFAULT 0, "
+            "IsMultiplier3 BOOLEAN DEFAULT 0, "
+            "IsDupe BOOLEAN DEFAULT 0, "
+            "IsInvalid BOOLEAN DEFAULT 0);"
         )
         self.cursor.execute(sql_command)
 
@@ -150,7 +182,10 @@ class Database:
                 )
 
             self.cursor.execute(
-                "INSERT INTO spots(callsign, ts, freq, mode, spotter, comment) VALUES(?, ?, ?, ?, ?, ?)",
+                "INSERT INTO spots(callsign, ts, freq, band, mode, spotter, "
+                "comment, Multiplier1, Multiplier2, Multiplier3, "
+                "IsMultiplier1, IsMultiplier2, IsMultiplier3, IsDupe, IsInvalid) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     spot["callsign"],
                     spot.get(
@@ -158,14 +193,43 @@ class Database:
                         datetime.now(UTC).replace(second=0, microsecond=0, tzinfo=None),
                     ),
                     spot["freq"],
+                    band.band_mhz,
                     spot.get("mode", None),
                     spot.get("spotter", platform.node()),
                     spot.get("comment", ""),
+                    str(spot.get("Multiplier1", "") or ""),
+                    str(spot.get("Multiplier2", "") or ""),
+                    str(spot.get("Multiplier3", "") or ""),
+                    int(bool(spot.get("IsMultiplier1", False))),
+                    int(bool(spot.get("IsMultiplier2", False))),
+                    int(bool(spot.get("IsMultiplier3", False))),
+                    int(bool(spot.get("IsDupe", False))),
+                    int(bool(spot.get("IsInvalid", False))),
                 ),
             )
             self.db.commit()
         except sqlite3.IntegrityError:
             ...
+
+    def clear_multipliers(self, band: float, values) -> bool:
+        """Clear the new-mult flag on spots that match a just-logged contact.
+
+        For each of the three multiplier slots, a spot carrying the same value
+        on the same band is no longer a new multiplier.  Returns whether any
+        row changed, so the caller can skip a redraw.
+        """
+        changed = False
+        for slot, value in enumerate(list(values)[:3], start=1):
+            if value in (None, ""):
+                continue
+            self.cursor.execute(
+                f"update spots set IsMultiplier{slot} = 0 "
+                f"where Multiplier{slot} = ? and band = ?",
+                (str(value), float(band)),
+            )
+            changed = changed or self.cursor.rowcount > 0
+        self.db.commit()
+        return changed
 
     def markspot(self, spot: dict, clear_freq=False) -> None:
         """
@@ -356,6 +420,10 @@ class BandMapScene(QtWidgets.QGraphicsScene):
             action.setChecked(True)
 
         menu.exec(event.screenPos())
+        # Any of the Confirm/Mark/Unmark/Delete actions mutate the spot
+        # database without going through msg_from_main, so schedule a
+        # repaint to reflect the change.
+        self.parent.request_update()
 
 
 class BandMapWindow(QDockWidget):
@@ -385,6 +453,7 @@ class BandMapWindow(QDockWidget):
     bandwidth_mark = []  # noqa: RUF012
     spot_near = ("", False)
     worked_list = {}  # noqa: RUF012
+    dupe_type = 2  # default: work each band
     multicast_interface = None
     text_color = QColor(45, 45, 45)
     worked_color = QColor(128, 128, 128)
@@ -392,10 +461,12 @@ class BandMapWindow(QDockWidget):
     dark_text_color = QColor(205, 214, 244)  # Catppuccin Mocha Text
     dark_worked_color = QColor(108, 112, 134)  # Catppuccin Mocha Overlay0
     dark_marked_color = QColor(249, 226, 175)  # Catppuccin Mocha Yellow
+    dark_mult_color = QColor(166, 227, 161)  # Catppuccin Mocha Green
 
     light_text_color = QColor(76, 79, 105)  # Catppuccin Latte Text
     light_worked_color = QColor(156, 160, 176)  # Catppuccin Latte Overlay0
     light_marked_color = QColor(223, 142, 29)  # Catppuccin Latte Yellow
+    light_mult_color = QColor(64, 160, 43)  # Catppuccin Latte Green
     cluster_expire = pyqtSignal(str)
     message = pyqtSignal(dict)
     bandmapwindow_closed = pyqtSignal()
@@ -434,6 +505,10 @@ class BandMapWindow(QDockWidget):
         self.update_timer = QtCore.QTimer()
         self.update_timer.timeout.connect(self.update_station_timer)
         self.update_timer.start(UPDATE_INTERVAL)
+        self.redraw_timer = QtCore.QTimer()
+        self.redraw_timer.setSingleShot(True)
+        self.redraw_timer.setInterval(REDRAW_INTERVAL)
+        self.redraw_timer.timeout.connect(self.update_stations)
         self.setDarkMode()
         self.update()
         self.request_workedlist()
@@ -552,7 +627,7 @@ class BandMapWindow(QDockWidget):
             self.spots.addspot(
                 spot, clear_freq=self.settings.get("bandmap_spots_clear_freq", False)
             )
-            self.update_stations()
+            self.request_update()
             return
         if packet.get("cmd", "") == "MARKDX":
             dx = packet.get("dx", "")
@@ -569,7 +644,7 @@ class BandMapWindow(QDockWidget):
                 "comment": comment,
             }
             self.spots.addspot(spot, clear_freq=True)
-            self.update_stations()
+            self.request_update()
             return
 
         if packet.get("cmd", "") == "FINDDX":
@@ -586,8 +661,9 @@ class BandMapWindow(QDockWidget):
             return
         if packet.get("cmd", "") == "WORKED":
             self.worked_list = packet.get("worked", {})
+            self.dupe_type = packet.get("dupe_type", 2)
             logger.debug("%s", f"{self.worked_list}")
-            self.update_stations()
+            self.request_update()
             return
         if packet.get("cmd", "") == "CALLCHANGED":
             call = packet.get("call", "")
@@ -646,6 +722,19 @@ class BandMapWindow(QDockWidget):
         cmd["cmd"] = "GETWORKEDLIST"
         self.message.emit(cmd)
 
+    def request_update(self):
+        """Schedule a scene rebuild, coalescing bursts of incoming spots
+        into a single redraw instead of one full rebuild per spot."""
+        self.redraw_timer.start()
+
+    def clear_multipliers(self, band, values) -> None:
+        """Un-green spots that a just-logged contact has made worked.
+
+        *values* are the logged contact's three multiplier keys, in slot order.
+        """
+        if self.spots.clear_multipliers(band, values):
+            self.request_update()
+
     def update_station_timer(self):
         """doc"""
         self.update_stations()
@@ -667,7 +756,10 @@ class BandMapWindow(QDockWidget):
         # self.bandmap_scene.setFont(self.font)
         self.bandmap_scene.setFont(self.thefont)
         step, _digits = self.determine_step_digits()
-        steps = round((self.currentBand.end - self.currentBand.start) / step) + 1
+        span = self.currentBand.end - self.currentBand.start
+        if span / step > 2000:
+            step = max(step, round(span / 2000))
+        steps = round(span / step) + 1
         self.graphicsView.setFixedSize(330, steps * PIXELSPERSTEP + 30)
         self.graphicsView.setScene(self.bandmap_scene)
         # self.graphicsView.setFont(self.font)
@@ -837,8 +929,18 @@ class BandMapWindow(QDockWidget):
                         pen_color = self.dark_marked_color
                     else:
                         pen_color = self.light_marked_color
-                if self.is_dupe(items.get("callsign")):
-                    pen_color = self.worked_color
+                elif is_new_mult_spot(items):
+                    if self.is_it_dark():
+                        pen_color = self.dark_mult_color
+                    else:
+                        pen_color = self.light_mult_color
+                if items.get("callsign") in self.worked_list:
+                    call_bandlist = self.worked_list.get(items.get("callsign"))
+                    if (
+                        self.dupe_type == 1
+                        or self.currentBand.band_mhz in call_bandlist
+                    ):
+                        pen_color = self.worked_color
                 freq_y = (
                     (items.get("freq") - self.currentBand.start) / step
                 ) * PIXELSPERSTEP
@@ -917,10 +1019,12 @@ class BandMapWindow(QDockWidget):
     def clear_spots(self) -> None:
         """Delete all spots from the database."""
         self.spots.delete_spots(0)
+        self.request_update()
 
     def clear_marked(self) -> None:
         """Delete all marked spots."""
         self.spots.delete_marks()
+        self.request_update()
 
     def spot_aging_changed(self) -> None:
         """Called when spot aging spinbox is changed."""
@@ -937,6 +1041,7 @@ class BandMapWindow(QDockWidget):
 
     def closeEvent(self, _event: QtGui.QCloseEvent) -> None:
         """Triggered when instance closes."""
-        self.action.setChecked(False)
+        if self.parent().main_window_closing is False:
+            self.action.setChecked(False)
         self.bandmapwindow_closed.emit()
         _event.accept()

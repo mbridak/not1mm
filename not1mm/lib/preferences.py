@@ -15,7 +15,7 @@ from pathlib import Path
 
 from not1mm import fsutils
 
-logger = logging.getLogger("preferences")
+logger = logging.getLogger(__name__)
 
 
 class Preferences:
@@ -80,6 +80,7 @@ class Preferences:
         "statisticswindow": False,
         "darkmode": True,
         "language": "en_US",
+        "export_dir": "",
     }
 
     @classmethod

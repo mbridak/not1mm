@@ -9,6 +9,7 @@ Purpose: Standalone dock widget for DX cluster traffic.
 import logging
 import re
 from datetime import UTC, datetime
+from typing import Any
 
 from PyQt6 import QtGui, QtNetwork
 from PyQt6.QtCore import pyqtSignal
@@ -32,6 +33,7 @@ class ClusterWindow(QDockWidget):
         self.action = action
         self.parent = parent
 
+        self.clustertype = "unknown"
         self.pref = Preferences.data()
         load_ui(self, fsutils.APP_DATA_PATH / "clusterwindow.ui")
         self.setObjectName("cluster-window")
@@ -131,34 +133,7 @@ class ClusterWindow(QDockWidget):
             logger.debug(f"< {data}")
             self.append_message(data)
 
-            if (
-                "login:" in data.lower()
-                or "call:" in data.lower()
-                or "callsign:" in data.lower()
-            ):
-                login = self.pref.get("cluster_login", "") or self.pref.get(
-                    "current_op", ""
-                )
-                self.cluster_send(login)
-
-            if "password:" in data.lower():
-                self.cluster_send(self.pref.get("cluster_password", ""))
-
-            if "HELLO" in data.upper():
-                self.test_for_data = self.socket.canReadLine
-                self.connectButton.setText("Connected")
-                self.cluster_send(self.pref.get("cluster_filter", ""))
-                self.cluster_send("set dx extension Section")
-                self.cluster_send(
-                    "set dx mode " + self.pref.get("cluster_mode", "OPEN")
-                )
-                self.cluster_send("sh wwv 1")
-                logger.debug(f"callsign login acknowledged {data}")
-
-            if "BEACON" in data:
-                pass
-
-            if "DX de" in data:
+            if data.startswith("DX de"):
                 parts = data.split()
                 spotter = parts[2]
                 freq = parts[3]
@@ -177,13 +152,49 @@ class ClusterWindow(QDockWidget):
                     self.message.emit(spot)
                 except ValueError:
                     logger.debug(f"couldn't parse freq from datablock {data}")
+                continue
+
+            if "ar-cluster" in data.lower():
+                self.clustertype = "ar-cluster"
+            if "dxspider" in data.lower():
+                self.clustertype = "dxspider"
+
+            if (
+                "login:" in data.lower()
+                or "call:" in data.lower()
+                or "callsign:" in data.lower()
+            ):
+                login = self.pref.get("cluster_login", "") or self.pref.get(
+                    "current_op", ""
+                )
+                self.cluster_send(login)
+
+            if "password:" in data.lower():
+                self.cluster_send(self.pref.get("cluster_password", ""))
+
+            if "HELLO" in data.upper():
+                self.test_for_data = self.socket.canReadLine
+                self.connectButton.setText("Connected")
+                self.cluster_send(self.pref.get("cluster_filter", ""))
+                if self.clustertype == "ar-cluster":
+                    self.cluster_send("set dx extension Section")
+                    self.cluster_send(
+                        "set dx mode " + self.pref.get("cluster_mode", "OPEN")
+                    )
+                    self.cluster_send("sh wwv 1")
+                else:
+                    self.cluster_send("show/wwv 1")
+                logger.debug(f"callsign login acknowledged {data}")
+
+            if "BEACON" in data:
+                pass
 
             # wwv data
             if match := re.search(
                 r"(\d{2}-\w{3}-\d{4})\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*?)\s+<(\w+)>",
                 data,
             ):
-                cmd = {}
+                cmd: dict[Any, Any] = {}
                 cmd["cmd"] = "SPACEWEATHER"
                 cmd["date"] = match.group(1)
                 cmd["hour"] = match.group(2)
@@ -211,6 +222,7 @@ class ClusterWindow(QDockWidget):
 
     def closeEvent(self, _event: QtGui.QCloseEvent) -> None:
         """Triggered when instance closes. Cluster connection stays open."""
-        self.action.setChecked(False)
+        if self.parent.main_window_closing is False:
+            self.action.setChecked(False)
         self.clusterwindow_closed.emit()
         _event.accept()

@@ -1,12 +1,14 @@
 """Shared harness for running contest plugins headlessly against a test log.
 
-A contest plugin is a *module*, and its functions take the not1mm main window
-as their ``self``.  ``ContestHarness`` stands in for that main window: it owns a
-real on-disk :class:`~not1mm.lib.database.DataBase`, a real cty.dat lookup, and
-stubs for the handful of widgets ``imp_adif`` / ``cabrillo`` / ``edi`` touch.
-With ``plugin_common.QProgressDialog`` stubbed no ``QApplication`` is needed.
+A contest plugin is a class, and it reaches the not1mm main window through
+``self.parent``.  ``ContestHarness``
+stands in for that main window: it owns a real on-disk
+:class:`~not1mm.lib.database.DataBase`, a real cty.dat lookup, and stubs for the
+handful of widgets ``imp_adif`` / ``cabrillo`` / ``edi`` touch.  With
+``plugin_common.QProgressDialog`` stubbed no ``QApplication`` is needed.
 
-Fixtures live beside the future contest classes::
+The plugin lives in ``not1mm/plugins/<plugin>.py`` and its fixtures in
+``not1mm/contest/<plugin>/``::
 
     not1mm/contest/<plugin>/<case>.adif   # input QSOs
     not1mm/contest/<plugin>/<case>.json   # station + contest settings
@@ -27,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import not1mm
+from not1mm.lib.contest import load_contest
 from not1mm.lib.database import DataBase
 
 # Some contests score from the *local* clock - the Remembrance Day Contest
@@ -72,20 +75,16 @@ def cty_lookup(callsign: str) -> dict | None:
 class DummyProgress:
     """Stand-in for ``QProgressDialog``: no Qt, no event loop."""
 
-    def __init__(self, *args, **kwargs):
-        ...
+    def __init__(self, *args, **kwargs): ...
 
-    def setWindowModality(self, *args):
-        ...
+    def setWindowModality(self, *args): ...
 
-    def setValue(self, *args):
-        ...
+    def setValue(self, *args): ...
 
     def wasCanceled(self):
         return False
 
-    def close(self):
-        ...
+    def close(self): ...
 
 
 class Stub:
@@ -125,9 +124,7 @@ def pin_versions(monkeypatch, pin: str = VERSION_PIN) -> None:
 
     ``__version__`` is bound into each plugin module at import time by
     ``from not1mm.lib.version import __version__``, so patching the source
-    module is not enough.  Some plugins re-export another plugin's functions
-    with ``import *`` (``na_sprint_rtty``), and those functions read their
-    *defining* module's global, so patch every plugin module.
+    module is not enough: every plugin module gets its own copy.
     """
     for name, module in list(sys.modules.items()):
         if not (name == "not1mm.lib.version" or name.startswith("not1mm.plugins.")):
@@ -224,13 +221,135 @@ def discover_cases(root: Path = CONTEST_DIR) -> list[Case]:
     return cases
 
 
+class FakeField:
+    """A Qt-free stand-in for ``not1mm.lib.fields.EntryField``."""
+
+    def __init__(self, box, edit):
+        self.box = box
+        self.spec = box.spec
+        self.name = box.spec.name
+        self.edit = edit
+        self.frame = object()
+        self.label = FakeLineEdit(
+            box.label if box.label is not None else box.spec.label
+        )
+
+    def set_label(self, text):
+        self.label.setText(text or "")
+
+    def set_accessible(self, name): ...
+
+    def clear(self):
+        self.edit.setText("")
+
+
+class FakeFields:
+    """The ``Fields`` API for a headless parent.
+
+    It records the boxes ``ContestBase.interface()`` configures, so the shared
+    harness keeps working without a QApplication.
+    """
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.callsign = parent.callsign
+        self._fields: dict[str, FakeField] = {}
+
+    def configure(self, boxes):
+        names = tuple(box.spec.name for box in boxes)
+        if tuple(self._fields) != names:
+            self._fields = {
+                box.spec.name: FakeField(box, FakeLineEdit()) for box in boxes
+            }
+        else:
+            for box in boxes:
+                self._fields[box.spec.name].box = box
+        return False
+
+    def __iter__(self):
+        return iter(self._fields.values())
+
+    def __getattr__(self, name):
+        if name == "CallSignText":
+            return self.__dict__["callsign"]
+        fields = self.__dict__.get("_fields", {})
+        if name in fields:
+            return fields[name].edit
+        raise AttributeError(name)
+
+    def field(self, name):
+        return self._fields.get(name)
+
+    def edit(self, name, default=None):
+        if name in ("callsign", "CallSignText"):
+            return self.callsign
+        field = self._fields.get(name)
+        return field.edit if field is not None else default
+
+    def names(self):
+        return tuple(self._fields)
+
+    def all_names(self):
+        return tuple(self._fields)
+
+    def display_order(self):
+        return (self.callsign,) + tuple(field.edit for field in self._fields.values())
+
+    def all_order(self):
+        return self.display_order()
+
+    def index(self, edit):
+        try:
+            return self.all_order().index(edit)
+        except ValueError:
+            return None
+
+    def field_for_edit(self, edit):
+        for field in self._fields.values():
+            if field.edit is edit:
+                return field
+        return None
+
+    def last_field(self):
+        for field in reversed(self._fields.values()):
+            return field
+        return None
+
+    def last_edit(self):
+        field = self.last_field()
+        return field.edit if field is not None else self.callsign
+
+    def report_edits(self):
+        return tuple(
+            self._fields[name].edit
+            for name in ("SNTText", "RCVText")
+            if name in self._fields
+        )
+
+    def by_column(self, column):
+        for field in self._fields.values():
+            if field.spec.column == column:
+                return field
+        return None
+
+    def clear_exchange(self):
+        for name, field in self._fields.items():
+            if name not in ("SNTText", "RCVText"):
+                field.edit.setText("")
+
+    def apply_font(self, *args, **kwargs): ...
+
+    def apply_palette(self, palette): ...
+
+    def apply_upper(self): ...
+
+
 class ContestHarness:
     """Just enough of the main window to drive a plugin's import and export."""
 
-    def __init__(self, module, case: Case, tmp_path: Path):
+    def __init__(self, contest_name: str, case: Case, tmp_path: Path, monkeypatch=None):
         config = json.loads(case.config.read_text(encoding="utf-8"))
         self.case = case
-        self.contest = self.plugin = module
         self.pref = {"contest": 1, "run_state": False, **config.get("pref", {})}
         self.database = DataBase(
             str(tmp_path / "contest.db"),
@@ -250,6 +369,8 @@ class ContestHarness:
         self.other_1 = FakeLineEdit()
         self.other_2 = FakeLineEdit()
         self.exch_label = FakeLineEdit()
+        self.fields = FakeFields(self)
+        self.after_fields_rebuilt = lambda: None
         self.contact = {}
         self.contact_is_dupe = 0
         self.dupes = 0
@@ -263,11 +384,19 @@ class ContestHarness:
         self.progress_dialog = None
         self._ready = True
 
+        self.contest = load_contest(contest_name, self)
+
+        # The plugin's module exists from here on, so pin the versions an
+        # exported log would otherwise carry.  It has to happen after the
+        # import: a plugin binds `__version__` into its own namespace with
+        # `from not1mm.lib.version import __version__`, so pinning only
+        # not1mm.lib.version is not enough.
+        if monkeypatch is not None:
+            pin_versions(monkeypatch)
+
         # The app runs init_contest() when a contest is loaded, and some plugins
         # park scoring state there (wag's is_german, for one).
-        init = getattr(module, "init_contest", None)
-        if init is not None:
-            init(self)
+        self.contest.init_contest()
 
     def __getattr__(self, name):
         """Permissive stand-in for the widgets init_contest()/interface() touch."""
@@ -278,25 +407,12 @@ class ContestHarness:
         return stub
 
     def _is_dupe(self, contact) -> bool:
-        """Mirror MainWindow.check_dupe for the contact's band/mode."""
-        dupe_type = getattr(self.plugin, "dupe_type", 4)
-        call = contact.get("Call", "")
-        band = contact.get("Band")
-        mode = contact.get("Mode", "")
-        if dupe_type == 1:
-            result = self.database.check_dupe(call)
-        elif dupe_type == 2:
-            result = self.database.check_dupe_on_band(call, band)
-        elif dupe_type == 3:
-            result = self.database.check_dupe_on_band_mode(call, band, mode)
-        elif dupe_type == 5:
-            result = {"isdupe": False}
-            checker = getattr(self.plugin, "specific_contest_check_dupe", None)
-            if checker is not None:
-                result = checker(self, call)
-        else:  # 4 (no dupe checking) and anything unknown
-            result = {"isdupe": False}
-        return bool(result.get("isdupe", False))
+        """Mirror MainWindow's dupe question: the contest answers it."""
+        return self.contest.is_dupe(
+            contact.get("Call", ""),
+            contact.get("Band"),
+            contact.get("Mode", ""),
+        )
 
     def score_log(self) -> None:
         """Compute Points for every logged contact, the way live logging would.
@@ -322,16 +438,16 @@ class ContestHarness:
             self.contact_is_dupe = 1 if self._is_dupe(contact) else 0
             if self.contact_is_dupe:
                 self.dupes += 1
-            contact["Points"] = self.plugin.points(self)
+            contact["Points"] = self.contest.points()
             self.database.log_contact(contact)
-        self.plugin.recalculate_mults(self)
+        self.contest.recalculate_mults()
 
     def export(self, home: Path) -> Path | None:
         """Score the log, run the plugin's export, return the file written."""
         from not1mm.lib import plugin_common
 
         self.score_log()
-        if hasattr(self.plugin, "edi"):
+        if self.contest.WritesEDI:
             plugin_common.generate_edi(self)
             produced = sorted(home.glob("*.edi"))
         else:

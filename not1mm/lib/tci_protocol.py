@@ -12,7 +12,7 @@ import logging
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("tci_protocol")
+logger = logging.getLogger(__name__)
 
 # TCI modulation names are lowercase and do not match not1mm's conventions.
 # Radio.cw_list / Radio.rtty_list (not1mm/radio.py:36-42) match the output of
@@ -44,6 +44,7 @@ TCI_TO_NOT1MM_MODE = {
 # Plain inversion, no special cases: AetherSDR has a native rtty mode, so
 # not1mm's RTTY maps straight through.
 NOT1MM_TO_TCI_MODE = {v: k for k, v in TCI_TO_NOT1MM_MODE.items()}
+NOT1MM_TO_TCI_MODE["FM"] = "nfm"
 
 
 def parse_frame(frame: str) -> tuple[str, list[str]] | None:

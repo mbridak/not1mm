@@ -14,7 +14,7 @@ MASTER_SCP_URL = "https://www.supercheckpartial.com/MASTER.SCP"
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("super_check_partial")
+logger = logging.getLogger(__name__)
 
 
 def prefer_prefix_score(query: str, candidate: str, **kwargs) -> int:
@@ -79,18 +79,12 @@ class SCP:
     def super_check(self, acall: str) -> list:
 
         if len(acall) > 1:
-            # Compute similarity scores between `acall` and all items in `self.scp`
-            similarity_scores = process.cdist(
-                [acall], self.scp, scorer=prefix_bias_score, workers=-1, score_cutoff=60
+            results = process.extract(
+                acall,
+                self.scp,
+                scorer=prefix_bias_score,
+                limit=20,
+                score_cutoff=60,
             )
-
-            # Sort and retrieve the top 20 matches with their indices
-            top_matches = sorted(enumerate(similarity_scores[0]), key=lambda x: -x[1])[
-                :20
-            ]
-
-            # Extract the corresponding strings from `self.scp`
-            matches = [self.scp[idx] for idx, score in top_matches if score > 0]
-
-            return matches
+            return [match for match, _score, _idx in results]
         return []

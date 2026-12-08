@@ -9,9 +9,16 @@ from pathlib import Path
 
 import adif_io
 from PyQt6.QtCore import QCoreApplication, Qt
-from PyQt6.QtWidgets import QApplication, QDialog, QProgressDialog, QPushButton
+from PyQt6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QFileDialog,
+    QProgressDialog,
+    QPushButton,
+)
 
 from not1mm.lib.ham_utility import get_adif_band, get_not1mm_band
+from not1mm.lib.preferences import Preferences
 from not1mm.lib.version import __version__
 
 logger = logging.getLogger(__name__)
@@ -25,14 +32,14 @@ assert QPushButton
 def online_score_xml(self):
     """generate online xml"""
     # state, country, zone, prefix
-    mults = self.contest.get_mults(self)
+    mults = self.contest.get_mults()
     the_mults = ""
     for thing in mults:
         the_mults += (
             f'<mult band="total" mode="ALL" type="{thing}">{mults.get(thing, 0)}</mult>'
         )
 
-    the_points = self.contest.just_points(self)
+    the_points = self.contest.just_points()
 
     the_date_time = datetime.datetime.now(datetime.UTC).isoformat(" ")[:19]
     assisted = self.contest_settings.get("AssistedCategory", "")
@@ -64,11 +71,11 @@ def online_score_xml(self):
         f"<grid6>{self.station.get('GridSquare', '')}</grid6>"
         "</qth>"
         "<breakdown>"
-        f'<qso band="total" mode="ALL">{self.contest.show_qso(self)}</qso>'
+        f'<qso band="total" mode="ALL">{self.contest.show_qso()}</qso>'
         f"{the_mults}"
         f'<point band="total" mode="ALL">{the_points}</point>'
         "</breakdown>"
-        f"<score>{self.contest.calc_score(self)}</score>"
+        f"<score>{self.contest.calc_score()}</score>"
         f"<timestamp>{the_date_time}</timestamp>"
         "</dynamicresults>"
     )
@@ -100,6 +107,26 @@ def contest_time(self):
     return datetime.datetime.now(datetime.UTC).replace(tzinfo=None)
 
 
+def get_export_filename(self, default_name: str, file_filter: str) -> str | None:
+    """
+    Show a save dialog for a log export file.
+    The dialog starts in the directory of the last export, or in the home
+    directory if that does not exist.
+    Returns the selected path, or None if the user cancels.
+    """
+    export_dir = self.pref.get("export_dir", "")
+    if not export_dir or not Path(export_dir).is_dir():
+        export_dir = str(Path.home())
+    filename, _ = QFileDialog.getSaveFileName(
+        self, "Save Log File", str(Path(export_dir) / default_name), file_filter
+    )
+    if not filename:
+        return None
+    self.pref["export_dir"] = str(Path(filename).parent)
+    Preferences.save()
+    return filename
+
+
 def gen_adif(self, cabrillo_name: str, contest_id=""):
     """
     Creates an ADIF file of the contacts made.
@@ -107,11 +134,13 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
     now = datetime.datetime.now(tz=datetime.UTC)
     date_time = now.strftime("%Y-%m-%d_%H-%M-%S")
     station_callsign = self.station.get("Call", "").upper()
-    filename = (
-        str(Path.home())
-        + "/"
-        + f"{station_callsign.replace('/', '-')}_{cabrillo_name}_{date_time}.adi"
+    filename = get_export_filename(
+        self,
+        f"{station_callsign.replace('/', '-')}_{cabrillo_name}_{date_time}.adi",
+        "ADIF (*.adi *.adif)",
     )
+    if not filename:
+        return
     log = self.database.fetch_all_contacts_asc()
     try:
         with open(filename, "w", encoding="utf-8", newline="") as file_descriptor:
@@ -135,6 +164,9 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                 sentnr = str(contact.get("SentNr", "0"))
                 rcvnr = str(contact.get("NR", "0"))
                 grid = contact.get("GridSquare", "")
+                if cabrillo_name in ("DARC VHF"):
+                    grid = contact.get("Exchange1", "")
+
                 pfx = contact.get("CountryPrefix", "")
                 comment = contact.get("Comment", "")
                 loggeddate = the_date_and_time[:10]
@@ -243,7 +275,7 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
 
                 # STX Context Dependent
                 try:
-                    if cabrillo_name in ("CQP") and len(sentnr) >= 1:
+                    if cabrillo_name in ("CA-QSO-PARTY") and len(sentnr) >= 1:
                         print(
                             f"<STX:{len(sentnr)}>{sentnr}",
                             end="\r\n",
@@ -254,7 +286,7 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
 
                 # SRX, Context Dependent
                 try:
-                    if cabrillo_name in ("CQP") and len(rcvnr) >= 1:
+                    if cabrillo_name in ("CA-QSO-PARTY") and len(rcvnr) >= 1:
                         print(
                             f"<SRX:{len(rcvnr)}>{rcvnr}",
                             end="\r\n",
@@ -264,7 +296,12 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                     ...
 
                 try:
-                    if cabrillo_name in ("WFD", "ARRL-FD", "ARRL-FIELD-DAY", "CQP"):
+                    if cabrillo_name in (
+                        "WFD",
+                        "ARRL-FD",
+                        "ARRL-FIELD-DAY",
+                        "CA-QSO-PARTY",
+                    ):
                         sent = self.contest_settings.get("SentExchange", "").strip("# ")
                         if sent:
                             print(
@@ -318,7 +355,7 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                         "CQ-160-CW",
                         "CQ-160-SSB",
                         "WEEKLY-RTTY",
-                        "CQP",
+                        "CA-QSO-PARTY",
                     ):
                         rcv = f"{contact.get('Exchange1', '')}"
                         if len(rcv) > 1:
@@ -345,6 +382,17 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                                 end="\r\n",
                                 file=file_descriptor,
                             )
+
+                    # ------------DARC-VHF---------
+                    elif cabrillo_name == "DARC VHF":
+                        rcv = f"{str(contact.get('NR', '')).zfill(2)} {contact.get('Exchange1', '')}"
+                        if len(rcv) > 1:
+                            print(
+                                f"<SRX_STRING:{len(rcv)}>{rcv.upper()}",
+                                end="\r\n",
+                                file=file_descriptor,
+                            )
+
                     elif rcvnr != "0":
                         print(
                             f"<SRX_STRING:{len(rcvnr)}>{rcvnr}",
@@ -559,9 +607,11 @@ def gen_edi(
     now = datetime.datetime.now().astimezone()
     date_time = now.strftime("%Y-%m-%d_%H-%M-%S")
     station_call = self.station.get("Call", "").upper().replace("/", "-")
-    filename = (
-        str(Path.home()) + "/" + f"{station_call}_{cabrillo_name}_{date_time}.edi"
+    filename = get_export_filename(
+        self, f"{station_call}_{cabrillo_name}_{date_time}.edi", "EDI (*.edi)"
     )
+    if not filename:
+        return
 
     logger.debug("EDI output: %s", filename)
 
@@ -658,6 +708,8 @@ def _edi_band_table(band_category):
         "2M": "144 MHz",
         "70cm": "432 MHz",
         "23cm": "1,3 GHz",
+        "6cm": "5,7 GHz",
+        "3cm": "10 GHz",
         "2.3G": "2,3 GHz",
         "3.4G": "3,4 GHz",
         "5.7G": "5,7 GHz",
@@ -785,7 +837,11 @@ def imp_adif(self):
             )
             return
 
-        this_contact["ContestName"] = self.contest.name
+        # The Cabrillo name the log carries -- the same one the main window
+        # writes when a contact is logged live (MainWindow.save_contact), so
+        # an imported log is not distinguishable from one logged on the air.
+        # (ContestInstance.ContestName holds the contest's basename instead.)
+        this_contact["ContestName"] = self.contest.cabrillo_name
 
         if q.get("SNT"):
             this_contact["SNT"] = q.get("SNT")
@@ -883,9 +939,9 @@ def imp_adif(self):
         this_contact["ContestNR"] = self.pref.get("contest", "0")
 
         if q.get("ISMULTIPLIER3"):
-            this_contact["isMultiplier3"] = q.get("ISMULTIPLIER3")
+            this_contact["IsMultiplier3"] = q.get("ISMULTIPLIER3")
         elif q.get("APP_N1MM_MULT3"):
-            this_contact["isMultiplier3"] = q.get("APP_N1MM_MULT3")
+            this_contact["IsMultiplier3"] = q.get("APP_N1MM_MULT3")
 
         if q.get("MISCTEXT"):
             this_contact["MiscText"] = q.get("MISCTEXT")
@@ -996,17 +1052,17 @@ def imp_adif(self):
 
     self.progress_dialog.setValue(len(contacts))  # forces close
     # update everything
-    self.contest.recalculate_mults(self)  # compute Points + IsMultiplier1 first
+    self.contest.recalculate_mults()  # compute Points + IsMultiplier1 first
     self.log_window.get_log()  # then refresh log display with correct data
 
     if self.actionStatistics.isChecked():
         self.statistics_window.get_run_and_total_qs()
 
-    score = self.contest.calc_score(self)
+    score = self.contest.calc_score()
     self.score.setText(str(score))
 
-    mults = self.contest.show_mults(self)
-    qsos = self.contest.show_qso(self)
+    mults = self.contest.show_mults()
+    qsos = self.contest.show_qso()
     multstring = f"{qsos}/{mults}"
     self.mults.setText(multstring)
 
@@ -1028,7 +1084,7 @@ def import_adif(mainwindow) -> None:
 def generate_edi(mainwindow) -> None:
     """Export the current contest as an EDI file, when the plugin supports it."""
     if hasattr(mainwindow.contest, "edi"):
-        mainwindow.contest.edi(mainwindow)
+        mainwindow.contest.edi()
 
 
 def generate_cabrillo(mainwindow, file_encoding: str) -> None:
@@ -1036,8 +1092,17 @@ def generate_cabrillo(mainwindow, file_encoding: str) -> None:
     if mainwindow.contest is None:
         mainwindow.show_message_box("You have no contest defined.")
         return
+    date_time = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    call = mainwindow.station.get("Call", "").upper().replace("/", "-")
+    filename = get_export_filename(
+        mainwindow,
+        f"{call}_{mainwindow.contest.cabrillo_name}_{date_time}.log",
+        "Cabrillo (*.log)",
+    )
+    if not filename:
+        return
     try:
-        mainwindow.contest.cabrillo(mainwindow, file_encoding)
+        mainwindow.contest.cabrillo(filename, file_encoding)
     except Exception as exception:  # noqa: BLE001
         logger.exception("cabrillo: export failed")
         mainwindow.show_message_box(f"Error saving Cabrillo: {exception}")

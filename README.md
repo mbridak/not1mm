@@ -67,6 +67,120 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-03] @mbridak Fix ESM not working as expected Fixes #759 Refactor mousePressEvent assignmen...
+- [2026-12-02] Merge pull request #760 from df7cb/debug
+- [2026-11-23] Add Misc menu item for debug logging in selected modules
+- [2026-12-01] Merge pull request #757 from mbridak/speed-up-checkwindow
+  - @mbridak speed up  CheckWindow performance. optimize super_check for improved match extraction
+  - Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
+  - @mbridak changes from rv6fx, VHF/SHF improvements: Bandmap freeze fix on 6cm/3cm, dedi...
+- [2026-11-28] @mbridak Fixed bandmap not expiring old spots.
+- [2026-11-27] @mbridak Fix spot management in BandMapWindow for improved performance. Fixes 100% CPU...
+- [2026-11-25] Merge pull request #750 from microphonon/CQWW
+  - fix logging bug
+  - @mbridak Update send_score method to use dynamicresults instead of scoreinfo
+  - @mbridak Enable broadcast for radio_socket in N1MM class
+  - @mbridak Fix crash on close with cluster window.
+- [2026-11-23] Merge pull request #749 from df7cb/udc
+  - Label every entry box when FrameText leaves a label out
+  - Use the declared entry boxes in the report and exchange actions
+  - @mbridak Update UDC file support for MacOS in user manual
+  - Merge pull request #748 from df7cb/udc-multis
+  - Check for a loaded contest before reading macros
+  - Drop KHz suffix from Freq column header
+  - Move OK1WC Memorial from a plugin to a shipped UDC
+- [2026-11-22] Accept both UDC band spellings in one reader
+  - Identify a contest by its definition's basename
+  - Score the UDC multiplier rules
+  - Build the Cabrillo QSO line from a CabrilloString
+- [2026-11-21] Read .sec section lists by explicit file name
+  - Score contests from a PointsRules declaration
+- [2026-11-20] Load contests from UDC files, and ship the Silent Key Memorial
+  - Read and validate UDC files, and build a contest from one
+  - Document the class-based plugin and the named entry window
+- [2026-11-19] Fill the declared columns and validate the multiplier mapping
+  - Add optional per-box key-binding contexts
+  - Remove the legacy entry-window layer and make SPACE per-box
+  - Migrate the last entry-window shapes to named fields
+  - Migrate the two-box entry-window contests to named fields
+  - Migrate the three-box contests and derive the lookup/ESM fields
+- [2026-11-18] Drive ESM from UDC's QsoErrorString
+  - Migrate the special all-four contests to named fields
+  - Migrate the standard entry-window contests to named fields
+  - Migrate the pilot contests to named entry fields
+  - Build the entry window from the contest's fields
+- [2026-11-17] Refactor space and tab handling
+- [2026-11-19] @mbridak Fix: Prevents undocked windows from clearing their display flags when the mai...
+  - @mbridak Fix: Segfault on quit when TCI is enabled (VFO window's TCI client is never c...
+  - @mbridak Fix: Ensure check window database is accessible before updating current contest. Fixes #747
+  - @mbridak spider cluster command to show WWV information
+  - @mbridak improve parse DX data and update cluster type handling. Fix DX-Spider Cluster...
+- [2026-11-17] @mbridak Fix: Include soapbox lines in Cabrillo. fixes Cabrillo and filled soapbox lin...
+- [2026-11-14] Merge pull request #745 from df7cb/contest-discovery
+  - Build the contest picker from discovered contests
+- [2026-11-13] Merge pull request #743 from df7cb/contest-refactor
+  - Run black on all files touched
+  - Drop the adapter for unconverted contest modules
+  - Convert the general-logging modes to the contest base class
+  - Convert the UKEI, WIA Remembrance and Winter Field Day contests to the contest base class
+  - Convert the Trans-Tasman contest to the contest base class
+  - Convert the grid-exchange contests to the contest base class
+  - Convert the RSGB contests to the contest base class
+- [2026-11-12] Convert the weekly tests to the contest base class
+  - Convert the John Moyle Field Day contest to the contest base class
+  - Convert the VHF/UHF contests to the contest base class
+  - Convert the REF pair to the contest base class
+  - SSA MT: convert the Manadstest pair to classes
+  - SAC: convert the Scandinavian Activity Contest pair to classes
+  - JIDX: convert the CW and phone contests to classes
+  - IARU: convert the Region 1 Field Day pair and IARU HF to classes
+  - RDXC: convert the Russian DX Contest to a class
+  - RDA: convert the Russian District Award contest to a class
+  - RAEM: convert the Ernst Krenkel Memorial contest to a class
+  - PACC: convert the Dutch PACC contest to a class
+  - NA Sprint: convert the Sprint pair to classes
+  - NAQP: convert the three North American QSO Party contests to classes
+  - Oceania: convert the two Oceania DX contests to classes
+  - EU: convert six assorted European contests to classes
+  - ES: convert the four Estonian contests to classes
+  - EA: convert the three URE contests to classes
+  - DARC: convert the three plugins to classes
+  - CWops sprints: convert the five plugins to classes
+  - CQ WW VHF: convert the plugin to a class
+  - CQ WW: convert the CW, SSB and RTTY plugins to classes
+  - CQ 160: convert the two plugins to classes
+  - RAC Canada Day: convert the plugin to a class
+  - QSO parties: convert the three plugins to classes
+  - ARRL Field Day: convert the plugin to a class
+  - ARRL single-band: convert the three plugins to classes
+  - ARRL VHF: convert the three plugins to classes
+  - ARRL SS: convert the two plugins to classes
+  - ARRL DX: convert the two plugins to classes
+  - contest: write the Cabrillo name as the ADIF CONTEST_ID
+- [2026-11-11] contest: make the entry window's TAB order and space handling declarative
+  - ARI: convert the 40/80 and DX plugins to classes
+  - AGCW QRP: convert the plugin to a class
+  - AADX: convert the two All Asia DX plugins to classes
+  - 10-10: convert the four sprints to classes
+  - contest: declare the sent exchange and expand it through process_macro
+  - contest: answer questions about a call (contact_info)
+  - contest: declare the multipliers and answer the dupe/mult questions
+  - tests: pin versions after the plugin module is imported
+- [2026-11-10] contest: identify a contest by its Cabrillo name
+  - contest: use the Cabrillo names the sponsors actually expect
+- [2026-11-09] contest plugins: share a ContestBase class and convert CQ WPX
+  - Merge pull request #740 from microphonon/ss_bandmap
+  - Merge pull request #723 from DJLax5/issue-445-export-dialog
+  - fix main
+  - Merge branch 'master' into issue-445-export-dialog
+  - bandmap for SS
+  - Delete .github/workflows/python-package.yml
+  - @mbridak Fix: Add support for DARC VHF exchange format in ADIF generation
+  - @mbridak disable socket draining in rigctld_command Fixes #738
+- [2026-11-08] Fixed contests: Now accepts the filename in export
+  - Add: Ask for the log export file name with a save dialog (#445)
+- [2026-11-06] Merge pull request #735 from DJLax5/fix-voice-samplerate
+  - Add audio resampling and play-back at the native sampling rate of the desired output sound devices
 - [2026-11-05] Merge pull request #732 from DJLax5/issue-717-band-memory
   - Removed Preference.save in the update band memory
 - [2026-11-04] Merge branch 'master' of http://github.com/mbridak/not1mm
@@ -113,12 +227,6 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
   - Merge pull request #711 from rxcomm/na-sprint
   - Fix Cabrillo export crash on QSO without exchange (#715)
   - Make SPOT_DX key action use MainWindow.spot_dx (#718)
-- [2026-09-25] This commit adds support for a new contest, the NA Sprint. Rules for the contest are a...
-- [2026-10-30] Merge pull request #709 from microphonon/statistics
-  - add CTY ZN breakdown
-- [2026-10-29] Merge pull request #708 from microphonon/qso_party
-- [2026-10-28] fix qso parties
-  - @mbridak Fix: Enable socket draining and improve logging format in rigctld_command and...
 
 
 See [CHANGELOG.md](CHANGELOG.md) for prior changes.

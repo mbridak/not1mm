@@ -13,7 +13,7 @@ from not1mm.lib.cat_interface import CAT
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
-logger = logging.getLogger("cat_rigctld")
+logger = logging.getLogger(__name__)
 
 
 class RigctldCAT(CAT):
@@ -96,7 +96,7 @@ class RigctldCAT(CAT):
             if not self.online:
                 return ""
             try:
-                self.drain_socket()
+                # self.drain_socket()
                 logger.debug(f">{prefix}{command}")
                 self.rigctrlsocket.send(bytes(prefix + command + "\n", "utf-8"))
                 report = ""
