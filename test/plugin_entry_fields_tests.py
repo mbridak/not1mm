@@ -191,8 +191,9 @@ def test_cq_ww_stores_the_zone_from_its_exchange_box():
         "cq_ww_cw", {"SNTText": "599", "RCVText": "599", "Exchange1Text": "15"}
     )
     assert contact["ZN"] == "15"
-    # The old code also copied the zone into NR; the zone is not a serial.
-    assert "NR" not in contact
+    # NR feeds the log window's "RcvNr" column, and CQ WW's received
+    # exchange is the zone, so it is stored there as well.
+    assert contact["NR"] == "15"
     assert contact["SentNr"] == "03"
 
 
