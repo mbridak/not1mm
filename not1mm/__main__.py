@@ -20,7 +20,6 @@ from json import loads
 from json.decoder import JSONDecodeError
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from shutil import copyfile
 
 import notctyparser
 
@@ -40,6 +39,7 @@ if sys.platform == "darwin":
 from PyQt6 import QtCore, QtGui, QtNetwork, QtWidgets
 from PyQt6.QtCore import (
     PYQT_VERSION_STR,
+    pyqtSlot,
     QT_VERSION_STR,
     QCoreApplication,
     QDir,
@@ -86,7 +86,7 @@ from not1mm.lib.contest import (
 )
 from not1mm.lib.cwinterface import CW
 from not1mm.lib.database import DataBase
-from not1mm.lib.edit_macro import EditMacro
+from not1mm.lib.edit_macro import Macros
 from not1mm.lib.edit_rove import Rove
 from not1mm.lib.edit_station import EditStation
 from not1mm.lib.fields import Fields, binding_contexts
@@ -165,10 +165,8 @@ class MainWindow(QtWidgets.QMainWindow):
     current_mode = ""
     cw = None
     run_state = False
-    fkeys: typing.ClassVar = {}
     about_dialog = None
     settings_dialog = None
-    edit_macro_dialog = None
     edit_keys_dialog = None
     contest_dialog = None
     configuration_dialog = None
@@ -312,6 +310,22 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             self.tray_icon.setVisible(True)
 
+        self.fkey_widgets = {
+            "F1": self.F1,
+            "F2": self.F2,
+            "F3": self.F3,
+            "F4": self.F4,
+            "F5": self.F5,
+            "F6": self.F6,
+            "F7": self.F7,
+            "F8": self.F8,
+            "F9": self.F9,
+            "F10": self.F10,
+            "F11": self.F11,
+            "F12": self.F12,
+        }
+        self.macros = Macros(self)
+
         if sys.platform == "darwin":
             QApplication.setStyle("Fusion")
             def_font_size = 13
@@ -319,18 +333,8 @@ class MainWindow(QtWidgets.QMainWindow):
             QApplication.instance().setFont(
                 QFont(self.fontfamily, 12, QFont.Weight.Thin)
             )
-            self.F1.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F2.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F3.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F4.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F5.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F6.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F7.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F8.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F9.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F10.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F11.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.F12.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
+            for fkey in self.fkey_widgets.values():
+                fkey.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
             self.radioButton_run.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
@@ -445,7 +449,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.actionNew_Database.triggered.connect(self.new_database)
         self.actionOpen_Database.triggered.connect(self.open_database)
 
-        self.actionEdit_Macros.triggered.connect(self.edit_macros)
+        self.actionEdit_Macros.triggered.connect(self.macros.edit_macro_file)
 
         self.actionAbout.triggered.connect(self.show_about_dialog)
         self.actionHotKeys.triggered.connect(
@@ -488,42 +492,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mark.clicked.connect(lambda: self.mark_spot(f"{self.current_mode} MARKED"))
         self.spot_it.clicked.connect(self.spot_dx)
 
-        self.F1.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F1.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F1))
-        self.F1.clicked.connect(lambda x: self.process_function_key(self.F1))
-        self.F2.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F2.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F2))
-        self.F2.clicked.connect(lambda x: self.process_function_key(self.F2))
-        self.F3.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F3.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F3))
-        self.F3.clicked.connect(lambda x: self.process_function_key(self.F3))
-        self.F4.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F4.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F4))
-        self.F4.clicked.connect(lambda x: self.process_function_key(self.F4))
-        self.F5.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F5.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F5))
-        self.F5.clicked.connect(lambda x: self.process_function_key(self.F5))
-        self.F6.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F6.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F6))
-        self.F6.clicked.connect(lambda x: self.process_function_key(self.F6))
-        self.F7.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F7.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F7))
-        self.F7.clicked.connect(lambda x: self.process_function_key(self.F7))
-        self.F8.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F8.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F8))
-        self.F8.clicked.connect(lambda x: self.process_function_key(self.F8))
-        self.F9.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F9.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F9))
-        self.F9.clicked.connect(lambda x: self.process_function_key(self.F9))
-        self.F10.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F10.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F10))
-        self.F10.clicked.connect(lambda x: self.process_function_key(self.F10))
-        self.F11.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F11.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F11))
-        self.F11.clicked.connect(lambda x: self.process_function_key(self.F11))
-        self.F12.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-        self.F12.customContextMenuRequested.connect(lambda x: self.edit_macro(self.F12))
-        self.F12.clicked.connect(lambda x: self.process_function_key(self.F12))
+        for fkey in self.fkey_widgets.values():
+            fkey.clicked.connect(self.process_function_key)
+            fkey.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+            fkey.customContextMenuRequested.connect(
+                lambda _pos, key=fkey: self.macros.edit(key)
+            )
 
         self.cw_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
             "160m", "CW"
@@ -1052,7 +1026,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.show_splash_msg("Loading contest.")
         self.load_contest()
         self.show_splash_msg("Reading macros.")
-        self.read_macros()
+        self.macros.read()
         self.setup_language_menu()
 
         self.show_splash_msg("Restoring window states.")
@@ -2062,7 +2036,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.pref.get("language", "en_US") != self.previous_language:
             install_language(app, self.pref.get("language", "en_US"))
             retranslate_all()
-            self.read_macros()
+            self.macros.read()
             for key, action in self.language_actions.items():
                 action.setChecked(key == self.pref.get("language", "en_US"))
 
@@ -2589,7 +2563,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     cmd["COLUMNS"] = self.contest.columns
                     if self.log_window:
                         self.log_window.msg_from_main(cmd)
-            self.read_macros()
+            self.macros.read()
 
     def check_for_new_cty(self) -> None:
         """
@@ -3836,80 +3810,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if len(contest_count) == 0:
             self.new_contest_dialog()
 
-    def edit_macro(self, function_key: str) -> None:
-        """
-        Show edit macro dialog for function key.
-
-        Parameters
-        ----------
-        function_key : str
-        Function key to edit.
-
-        Returns
-        -------
-        None
-        """
-
-        self.edit_macro_dialog = EditMacro(function_key, fsutils.APP_DATA_PATH)
-
-        if self.current_palette:
-            self.edit_macro_dialog.setPalette(self.current_palette)
-
-        self.edit_macro_dialog.accepted.connect(self.edited_macro)
-        self.edit_macro_dialog.open()
-
-    def edited_macro(self) -> None:
-        """
-        Save edited macro to database.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        self.edit_macro_dialog.function_key.setText(
-            self.edit_macro_dialog.macro_label.text()
-        )
-        self.edit_macro_dialog.function_key.setToolTip(
-            self.edit_macro_dialog.the_macro.text()
-        )
-        self.edit_macro_dialog.close()
-
-        if self.radioButton_run.isChecked():
-            rm = "R"
-        else:
-            rm = "S"
-
-        _, _, new_label = self.edit_macro_dialog.macro_label.text().partition(":")
-        fkey, _, old_label = self.edit_macro_dialog.old_label.partition(":")
-
-        new_label = new_label.strip()
-        old_label = old_label.strip()
-
-        old_string = self.edit_macro_dialog.old_macro
-        new_string = f"{self.edit_macro_dialog.the_macro.text()}"
-
-        macro_file = str(self.get_macro_filename())
-
-        try:
-            with open(macro_file, "r") as file:
-                content = file.read()
-            # Perform the replacement
-            new_content = content.replace(
-                f"{rm}|{fkey}|{old_label}|{old_string}",
-                f"{rm}|{fkey}|{new_label}|{new_string}",
-            )
-
-            # Write the modified content back to the file
-            with open(macro_file, "w") as file:
-                file.write(new_content)
-        except OSError as e:
-            logger.error(f"Failed to update macro file: {macro_file}. Error: {e}")
-
     def format_serial(self, serial: str, cut: bool = True) -> str:
         """
         Pad serial number to desired length (all modes) and do CW cut numbers replacements.
@@ -4136,16 +4036,21 @@ class MainWindow(QtWidgets.QMainWindow):
             # app.processEvents()
             self.rig_control.ptt_off()
 
+    @pyqtSlot()
     def process_function_key(
-        self, function_key: QPushButton, rttysendrx: bool = True
+        self, function_key: QPushButton = None, rttysendrx: bool = True
     ) -> None:
         """
-        Called when a function key is clicked.
+        Called when a function key is clicked. This is marked @pyqtSlot() so
+        when invoked via `fkey.clicked.connect(self.process_function_key)`, it
+        does *not* get "clicked" passed and function_key=None doesn't get
+        overwritten.
 
         Parameters
         ----------
         function_key : QPushButton
         Function key to process.
+        When None, the originating button is determined by self.sender().
 
         rttysendrx : bool
         Should a '^r' be appended.
@@ -4154,6 +4059,9 @@ class MainWindow(QtWidgets.QMainWindow):
         -------
         None
         """
+
+        if function_key is None:
+            function_key = self.sender()
 
         logger.debug("Function Key: %s", function_key.text())
         if function_key is self.F1 and self.pref["run_state"]:
@@ -4226,7 +4134,7 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         self.pref["run_state"] = self.radioButton_run.isChecked()
         Preferences.save()
-        self.read_macros()
+        self.macros.read()
         self.check_esm()
 
     def apply_preferences(self) -> None:
@@ -4430,37 +4338,33 @@ class MainWindow(QtWidgets.QMainWindow):
                 if band_to_show in _indicator:
                     _indicator[band_to_show].show()
 
-        fkey_dict = {
-            "F1": self.F1,
-            "F2": self.F2,
-            "F3": self.F3,
-            "F4": self.F4,
-            "F5": self.F5,
-            "F6": self.F6,
-            "F7": self.F7,
-            "F8": self.F8,
-            "F9": self.F9,
-            "F10": self.F10,
-            "F11": self.F11,
-            "F12": self.F12,
-            "DISABLED": None,
-        }
-
         self.use_call_history = self.pref.get("use_call_history", False)
         if self.use_call_history:
             self.history_info.show()
         else:
             self.history_info.hide()
         self.use_esm = self.pref.get("use_esm", False)
-        self.esm_dict["CQ"] = fkey_dict.get(self.pref.get("esm_cq", "DISABLED"))
-        self.esm_dict["EXCH"] = fkey_dict.get(self.pref.get("esm_exch", "DISABLED"))
-        self.esm_dict["QRZ"] = fkey_dict.get(self.pref.get("esm_qrz", "DISABLED"))
-        self.esm_dict["AGN"] = fkey_dict.get(self.pref.get("esm_agn", "DISABLED"))
-        self.esm_dict["HISCALL"] = fkey_dict.get(
-            self.pref.get("esm_hiscall", "DISABLED")
+        self.esm_dict["CQ"] = self.fkey_widgets.get(
+            self.pref.get("esm_cq", "DISABLED"), None
         )
-        self.esm_dict["MYCALL"] = fkey_dict.get(self.pref.get("esm_mycall", "DISABLED"))
-        self.esm_dict["QSOB4"] = fkey_dict.get(self.pref.get("esm_qsob4", "DISABLED"))
+        self.esm_dict["EXCH"] = self.fkey_widgets.get(
+            self.pref.get("esm_exch", "DISABLED"), None
+        )
+        self.esm_dict["QRZ"] = self.fkey_widgets.get(
+            self.pref.get("esm_qrz", "DISABLED"), None
+        )
+        self.esm_dict["AGN"] = self.fkey_widgets.get(
+            self.pref.get("esm_agn", "DISABLED"), None
+        )
+        self.esm_dict["HISCALL"] = self.fkey_widgets.get(
+            self.pref.get("esm_hiscall", "DISABLED"), None
+        )
+        self.esm_dict["MYCALL"] = self.fkey_widgets.get(
+            self.pref.get("esm_mycall", "DISABLED"), None
+        )
+        self.esm_dict["QSOB4"] = self.fkey_widgets.get(
+            self.pref.get("esm_qsob4", "DISABLED"), None
+        )
 
         self.update_rtc_xml()
 
@@ -4523,20 +4427,7 @@ class MainWindow(QtWidgets.QMainWindow):
         is_phone_mode = self._is_phone_mode()
         hide_for_missing_audio = is_phone_mode and not self.voice_output_available
 
-        for function_key in (
-            self.F1,
-            self.F2,
-            self.F3,
-            self.F4,
-            self.F5,
-            self.F6,
-            self.F7,
-            self.F8,
-            self.F9,
-            self.F10,
-            self.F11,
-            self.F12,
-        ):
+        for function_key in self.fkey_widgets.values():
             function_key.setEnabled(not hide_for_missing_audio)
 
         if self.pref.get("cw_macros") and not hide_for_missing_audio:
@@ -4794,7 +4685,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.set_band_indicator(band)
             self.set_window_title()
             self.clearinputs()
-            self.read_macros()
+            self.macros.read()
             return
         if mode in (
             "DIGI-U",
@@ -4816,7 +4707,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.set_band_indicator(band)
             self.set_window_title()
             self.clearinputs()
-            self.read_macros()
+            self.macros.read()
             return
         if mode in ("FM", "NFM"):
             self.radio_state["mode"] = "FM"
@@ -4827,7 +4718,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.set_band_indicator(band)
             self.set_window_title()
             self.clearinputs()
-            self.read_macros()
+            self.macros.read()
             return
         if mode == "SSB":
             if intended_freq:
@@ -4849,7 +4740,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.set_band_indicator(band)
             self.set_window_title()
             self.clearinputs()
-            self.read_macros()
+            self.macros.read()
             return
         if mode in ["AM", "FM", "LSB", "USB"]:
             if self.rig_control:
@@ -4861,7 +4752,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.set_band_indicator(band)
             self.set_window_title()
             self.clearinputs()
-            self.read_macros()
+            self.macros.read()
 
     def set_dupe_indicator(
         self, text: str, is_invalid: bool = False, is_mult: bool = False
@@ -4995,7 +4886,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.current_mode = "CW"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
                     self.set_rst("599")
-                    self.read_macros()
+                    self.macros.read()
                     if (
                         self.contest.name == "ICWC Medium Speed Test"
                         and self.callsign.text()
@@ -5009,7 +4900,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.current_mode = "FM"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
                     self.set_rst("59")
-                self.read_macros()
+                self.macros.read()
                 self.show_CW_macros()
             return
         if mode in ("LSB", "USB", "SSB", "AM"):
@@ -5017,7 +4908,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.current_mode = "SSB"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
                     self.set_rst("59")
-                self.read_macros()
+                self.macros.read()
                 self.show_CW_macros()
             return
 
@@ -5043,7 +4934,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.current_mode = "RTTY"
             if self.contest and self.contest.name != "QSO_PARTY_SN":
                 self.set_rst("599")
-            self.read_macros()
+            self.macros.read()
             self.show_CW_macros()
 
     # TODO
@@ -5238,157 +5129,6 @@ class MainWindow(QtWidgets.QMainWindow):
             except TypeError as err:
                 logger.debug(f"{err=} {vfo=} {the_dict=}")
 
-    def get_macro_filename(self) -> str:
-        """
-        Have not1mm check in USER_DATA_PATH for the existence of a folder with the contests name.
-        If it exists, check to see if a cw/ssb/rtty macro files exists within it and load them before
-        falling back to the default ones.
-        If user selects menu option to edit the current macro file, make the previous checks, if the
-        specific one does not exist, copy the default to the contest directory and edit that copy.
-        """
-
-        if self.radio_state.get("mode") in ("CW", "CW-U", "CW-L", "CW-R", "CWR"):
-            macro_file = "cwmacros.txt"
-        elif self.radio_state.get("mode") in (
-            "RTTY",
-            "RTTY-R",
-            "LSB-D",
-            "USB-D",
-            "AM-D",
-            "FM-D",
-            "DIGI-U",
-            "DIGI-L",
-            "RTTYR",
-            "PKTLSB",
-            "PKTUSB",
-            "FSK",
-        ):
-            macro_file = "rttymacros.txt"
-        else:
-            macro_file = "ssbmacros.txt"
-
-        # poll_radio() can ask for macros before a contest is loaded.
-        basename = getattr(self.contest, "BaseName", None)
-        if not basename:
-            return ""
-        contest_dir = fsutils.USER_DATA_PATH / basename
-
-        if not contest_dir.exists():
-            os.mkdir(contest_dir)
-
-        if not (fsutils.USER_DATA_PATH / macro_file).exists():
-            try:
-                copyfile(
-                    fsutils.APP_DATA_PATH / macro_file,
-                    fsutils.USER_DATA_PATH / macro_file,
-                )
-            except OSError as err:
-                logger.critical(f"Error {err} copying macro file.")
-                self.show_message_box(
-                    f"Error {err} copying macro file.", blocking=False
-                )
-
-        if not (contest_dir / macro_file).exists():
-            try:
-                copyfile(
-                    fsutils.USER_DATA_PATH / macro_file,
-                    contest_dir / macro_file,
-                )
-            except OSError as err:
-                logger.critical(f"Error {err} copying macro file.")
-                self.show_message_box(
-                    f"Error {err} copying macro file.", blocking=False
-                )
-
-        return contest_dir / macro_file
-
-    def edit_macros(self) -> None:
-        """
-        Calls the default text editor to edit the CW macro file.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        macro_file = self.get_macro_filename()
-
-        try:
-            fsutils.openFileWithOS(macro_file)
-        except (FileNotFoundError, PermissionError, OSError) as err:
-            logger.critical(f"Could not open file {macro_file} {err}")
-            self.show_message_box(
-                f"Could not open file {macro_file} {err}", blocking=False
-            )
-        self.read_macros()
-
-    def read_macros(self) -> None:
-        """
-        Reads in the CW macros, firsts it checks to see if the file exists. If it does not,
-        and this has been packaged with pyinstaller it will copy the default file from the
-        temp directory this is running from... In theory.
-        """
-
-        macro_file = self.get_macro_filename()
-        if not macro_file:
-            return
-        try:
-            with open(macro_file, "r", encoding="utf-8") as file_descriptor:
-                for line in file_descriptor:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    if line.startswith("#"):
-                        continue
-                    mode, fkey, buttonname, cwtext = line.split("|")
-                    if mode.strip().upper() == "R" and self.pref.get("run_state"):
-                        self.fkeys[fkey.strip()] = (buttonname.strip(), cwtext.strip())
-                    if mode.strip().upper() != "R" and not self.pref.get("run_state"):
-                        self.fkeys[fkey.strip()] = (buttonname.strip(), cwtext.strip())
-        except (OSError, ValueError) as err:
-            logger.info("read_cw_macros: %s", err)
-        keys = self.fkeys.keys()
-        if "F1" in keys:
-            self.F1.setText(f"F1: {self.fkeys['F1'][0]}")
-            self.F1.setToolTip(self.fkeys["F1"][1])
-        if "F2" in keys:
-            self.F2.setText(f"F2: {self.fkeys['F2'][0]}")
-            self.F2.setToolTip(self.fkeys["F2"][1])
-        if "F3" in keys:
-            self.F3.setText(f"F3: {self.fkeys['F3'][0]}")
-            self.F3.setToolTip(self.fkeys["F3"][1])
-        if "F4" in keys:
-            self.F4.setText(f"F4: {self.fkeys['F4'][0]}")
-            self.F4.setToolTip(self.fkeys["F4"][1])
-        if "F5" in keys:
-            self.F5.setText(f"F5: {self.fkeys['F5'][0]}")
-            self.F5.setToolTip(self.fkeys["F5"][1])
-        if "F6" in keys:
-            self.F6.setText(f"F6: {self.fkeys['F6'][0]}")
-            self.F6.setToolTip(self.fkeys["F6"][1])
-        if "F7" in keys:
-            self.F7.setText(f"F7: {self.fkeys['F7'][0]}")
-            self.F7.setToolTip(self.fkeys["F7"][1])
-        if "F8" in keys:
-            self.F8.setText(f"F8: {self.fkeys['F8'][0]}")
-            self.F8.setToolTip(self.fkeys["F8"][1])
-        if "F9" in keys:
-            self.F9.setText(f"F9: {self.fkeys['F9'][0]}")
-            self.F9.setToolTip(self.fkeys["F9"][1])
-        if "F10" in keys:
-            self.F10.setText(f"F10: {self.fkeys['F10'][0]}")
-            self.F10.setToolTip(self.fkeys["F10"][1])
-        if "F11" in keys:
-            self.F11.setText(f"F11: {self.fkeys['F11'][0]}")
-            self.F11.setToolTip(self.fkeys["F11"][1])
-        if "F12" in keys:
-            self.F12.setText(f"F12: {self.fkeys['F12'][0]}")
-            self.F12.setToolTip(self.fkeys["F12"][1])
-
     def setup_language_menu(self) -> None:
         """Populate the Language menu with one checkable action per language."""
         self.language_actions = {}
@@ -5414,7 +5154,7 @@ class MainWindow(QtWidgets.QMainWindow):
         Preferences.save()
         install_language(app, code)
         retranslate_all()
-        self.read_macros()
+        self.macros.read()
         self.retranslate_contest_labels()
         for key, action in self.language_actions.items():
             action.setChecked(key == code)
