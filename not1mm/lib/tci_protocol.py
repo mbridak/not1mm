@@ -42,9 +42,9 @@ TCI_TO_NOT1MM_MODE = {
 }
 
 # Plain inversion, no special cases: AetherSDR has a native rtty mode, so
-# not1mm's RTTY maps straight through.
+# not1mm's RTTY maps straight through.  FM and NFM stay distinct so the
+# round trip does not lose the wide "fm" mode.
 NOT1MM_TO_TCI_MODE = {v: k for k, v in TCI_TO_NOT1MM_MODE.items()}
-NOT1MM_TO_TCI_MODE["FM"] = "nfm"
 
 
 def parse_frame(frame: str) -> tuple[str, list[str]] | None:

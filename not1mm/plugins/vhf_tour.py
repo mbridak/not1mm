@@ -1,4 +1,11 @@
-"""VHF/UHF/SHF contest with 1-hour tour periods (VHF-TOUR)"""
+"""VHF/UHF/SHF contest with one-hour tour periods (VHF-TOUR)
+
+The scoring and exchange follow the SRR Field Day rules in
+:mod:`not1mm.plugins.fd_srr`; the difference is that a station may be worked
+once per band in each UTC hour, so every hour is its own tour.  No public
+rules page for this exact format was found; the implemented rule is the one
+in :meth:`Contest.specific_contest_check_dupe`.
+"""
 
 import datetime
 from decimal import Decimal
@@ -11,27 +18,31 @@ class Contest(FdSrrContest):
 
     DisplayName = "VHF-TOUR"
     CabrilloName = "VHF-TOUR"
+    EdiName = "VHF-TOUR"
     # VHF/SHF contest logic
     DupeType = 5
 
-    def specific_contest_check_dupe(self, call: str, band, mode: str) -> bool:
-        """Return True if the callsign has already been worked on this band within the current UTC hour."""
+    def specific_contest_check_dupe(self, call: str) -> dict:
+        """True if the call was worked on this band in the same UTC hour."""
         parent = self.parent
         call_clean = str(call or "").strip().upper()
         if not call_clean:
-            return False
+            return {"isdupe": False}
 
-        band_str = str(band or "")
+        band_str = str(parent.contact.get("Band", "") or "")
         ts = str(parent.contact.get("TS", "") or "")
         if len(ts) < 13:
-            ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            ts = datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
         hour_prefix = ts[:13]
 
         res = parent.database.exec_sql(
-            "select count(*) as cnt from dxlog where ContestNR = ? and Call = ? and Band = ? and TS like ?;",
+            "select count(*) as cnt from dxlog where ContestNR = ? and Call = ? "
+            "and Band = ? and TS like ?;",
             (parent.database.current_contest, call_clean, band_str, f"{hour_prefix}%"),
         )
-        return bool(res and int(res.get("cnt", 0)) > 0)
+        return {"isdupe": bool(res and int(res.get("cnt", 0)) > 0)}
 
     def recalculate_mults(self):
         """Rescore contacts with 1-hour tour periods."""
