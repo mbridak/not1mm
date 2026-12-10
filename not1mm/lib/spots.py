@@ -359,7 +359,7 @@ class Spots(QObject):
     def getspotsinband(self, start: float, end: float) -> list:
         """
         Returns spots in a list of dicts where the spotted frequency
-        is in the range defined, in ascending order.
+        is in the range defined, in ascending order of frequency and callsign.
 
         Parameters
         ----------
@@ -373,32 +373,11 @@ class Spots(QObject):
         A list of dicts.
         """
         self.cursor.execute(
-            "select * from spots where freq >= ? and freq <= ? order by freq ASC;",
+            "select * from spots where freq >= ? and freq <= ? "
+            "order by freq ASC, callsign ASC;",
             (start, end),
         )
         return self.cursor.fetchall()
-
-    def get_next_spot(self, current: float, limit: float) -> dict:
-        """
-        Return a list of dict where freq range is defined by current and limit.
-        The list is sorted by the ascending frequency of the spot.
-
-        Parameters
-        ----------
-        current : float
-        The current frequency.
-        limit : float
-        The limit frequency.
-
-        Returns
-        -------
-        A dict of the spot.
-        """
-        self.cursor.execute(
-            "select * from spots where freq > ? and freq <= ? order by freq ASC;",
-            (current, limit),
-        )
-        return self.cursor.fetchone()
 
     def get_matching_spot(self, dx: str, start: float, end: float) -> dict:
         """
@@ -421,27 +400,6 @@ class Spots(QObject):
         self.cursor.execute(
             "select * from spots where freq >= ? and freq <= ? and callsign like ?;",
             (start, end, f"%{dx}%"),
-        )
-        return self.cursor.fetchone()
-
-    def get_prev_spot(self, current: float, limit: float) -> dict:
-        """
-        Return a list of dict where freq range is defined in descending order.
-
-        Parameters
-        ----------
-        current : float
-        The current frequency.
-        limit : float
-        The limit frequency.
-
-        Returns
-        -------
-        A list of dicts.
-        """
-        self.cursor.execute(
-            "select * from spots where freq < ? and freq >= ? order by freq DESC;",
-            (current, limit),
         )
         return self.cursor.fetchone()
 
