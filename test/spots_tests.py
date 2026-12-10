@@ -1,17 +1,21 @@
-"""The bandmap spots table: the multiplier columns and un-greening a spot.
+"""The spots store: the multiplier columns, ingestion and un-greening.
 
-The bandmap holds spots in its own in-memory SQLite table.  A cluster spot
-arrives tagged with the contact_info() multiplier answers, so the bandmap can
-paint a new multiplier green; logging that contact then clears the flag on the
-spots it has made worked.
+The store owns the in-memory SQLite table.  A cluster spot arrives tagged
+with the contact_info() multiplier answers, so the bandmap can paint a new
+multiplier green; logging that contact then clears the flag on the spots it
+has made worked.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
 import pytest
 
-from not1mm.bandmap import Database, is_new_mult_spot, spot_fields
+from not1mm.lib import spots as spots_module
 from not1mm.lib.contact_info import ContactInfo, MultInfo
+from not1mm.lib.spots import Spots, is_new_mult_spot, spot_fields, spot_mode
 
 
 def _columns(database) -> set:
@@ -20,7 +24,7 @@ def _columns(database) -> set:
 
 
 def test_the_spots_table_carries_the_multiplier_columns():
-    columns = _columns(Database())
+    columns = _columns(Spots())
     assert {
         "band",
         "Multiplier1",
@@ -35,7 +39,7 @@ def test_the_spots_table_carries_the_multiplier_columns():
 
 
 def test_a_tagged_spot_stores_its_multiplier_answers():
-    database = Database()
+    database = Spots()
     database.addspot(
         {
             "callsign": "DL1ABC",
@@ -61,8 +65,8 @@ def test_a_tagged_spot_stores_its_multiplier_answers():
 
 
 def test_an_untagged_spot_defaults_its_multiplier_answers():
-    """The MARKDX and context-menu paths add a spot without any lookup."""
-    database = Database()
+    """The mark and context-menu paths add a spot without any lookup."""
+    database = Spots()
     database.addspot({"callsign": "K5ABC", "freq": 7020.0, "comment": "CQ"})
     spot = database.getspots()[0]
     assert spot["band"] == 7.0
@@ -80,7 +84,7 @@ def test_is_new_mult_spot_reads_any_of_the_three_bits():
 
 
 def test_logging_clears_the_matching_spot():
-    database = Database()
+    database = Spots()
     database.addspot(
         {"callsign": "DL1ABC", "freq": 14020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
@@ -89,7 +93,7 @@ def test_logging_clears_the_matching_spot():
 
 
 def test_logging_leaves_another_bands_spot_alone():
-    database = Database()
+    database = Spots()
     database.addspot(
         {"callsign": "DL1ABC", "freq": 7020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
@@ -98,7 +102,7 @@ def test_logging_leaves_another_bands_spot_alone():
 
 
 def test_logging_leaves_a_different_value_alone():
-    database = Database()
+    database = Spots()
     database.addspot(
         {"callsign": "DL1ABC", "freq": 14020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
@@ -107,7 +111,7 @@ def test_logging_leaves_a_different_value_alone():
 
 
 def test_logging_clears_each_slot_independently():
-    database = Database()
+    database = Spots()
     database.addspot(
         {
             "callsign": "DL1ABC",
@@ -125,7 +129,7 @@ def test_logging_clears_each_slot_independently():
 
 
 def test_an_empty_value_is_ignored():
-    database = Database()
+    database = Spots()
     database.addspot({"callsign": "K5ABC", "freq": 14020.0, "IsMultiplier1": 1})
     assert database.clear_multipliers(14.0, ["", None, ""]) is False
     assert database.getspots()[0]["IsMultiplier1"] == 1
@@ -184,6 +188,129 @@ def test_spot_fields_of_a_contest_without_mults():
     ],
 )
 def test_spot_mode_prefers_the_comment(comment, radio_mode, expected):
-    from not1mm.__main__ import spot_mode
-
     assert spot_mode({"comment": comment}, radio_mode) == expected
+
+
+def _add(store, call, ts, comment=""):
+    store.addspot({"callsign": call, "freq": 14020.0, "ts": ts, "comment": comment})
+
+
+def test_ingest_stores_a_raw_cluster_spot():
+    store = Spots()
+    store.ingest(
+        {
+            "dx": "DL1ABC",
+            "freq": 14020.0,
+            "spotter": "N0AA",
+            "comment": "CW 599",
+            "ts": "2026-12-10 12:00:00",
+        }
+    )
+    spot = store.getspots()[0]
+    assert spot["callsign"] == "DL1ABC"
+    assert spot["band"] == 14.0
+    assert spot["comment"] == "CW 599"
+
+
+def test_ingest_tags_the_contact_info_answers(monkeypatch):
+    main = SimpleNamespace(contest=object(), radio_state={"mode": "USB"})
+    seen = {}
+
+    def fake_build(parent, contest, call, band=None, mode=None):
+        seen.update(parent=parent, contest=contest, call=call, band=band, mode=mode)
+        return ContactInfo(
+            call=call,
+            mults=(MultInfo(name="Country", type="country", value="DL", is_new=True),),
+        )
+
+    monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
+    store = Spots(main)
+    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "comment": "CW", "spotter": "N0AA"})
+
+    assert seen == {
+        "parent": main,
+        "contest": main.contest,
+        "call": "DL1ABC",
+        "band": 14.0,
+        "mode": "CW",
+    }
+    spot = store.getspots()[0]
+    assert spot["Multiplier1"] == "DL"
+    assert spot["IsMultiplier1"] == 1
+    assert spot["IsDupe"] == 0
+    assert spot["IsInvalid"] == 0
+
+
+def test_ingest_without_a_contest_stores_the_spot_untagged():
+    store = Spots(SimpleNamespace(contest=None))
+    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
+    spot = store.getspots()[0]
+    assert spot["callsign"] == "DL1ABC"
+    assert spot["IsMultiplier1"] == 0
+
+
+def test_ingest_emits_changed():
+    store = Spots()
+    seen = []
+    store.changed.connect(lambda: seen.append(True))
+    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
+    assert seen == [True]
+
+
+def test_mark_stores_a_spot_that_does_not_age():
+    store = Spots()
+    store.mark("DL1ABC", 14020.0, "SP")
+    spot = store.getspots()[0]
+    assert spot["callsign"] == "DL1ABC"
+    assert spot["ts"].startswith("2099-")
+    assert spot["comment"] == "SP"
+
+
+def test_contact_logged_clears_the_spot_it_made_worked():
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    contest = SimpleNamespace(
+        contact_mults=lambda contact: [
+            MultInfo(name="Country", type="country", value="DL", is_new=True)
+        ]
+    )
+    store.contact_logged(contest, {"Band": 14.0})
+    assert store.getspots()[0]["IsMultiplier1"] == 0
+
+
+def test_aging_deletes_old_spots_but_keeps_marked_ones():
+    store = Spots()
+    store.set_agetime(1)
+    now = datetime.now(UTC).isoformat(" ")[:19]
+    _add(store, "OLD", "2020-01-01 00:00:00")
+    _add(store, "OLDMARKED", "2020-01-01 00:00:00", "MARKED")
+    _add(store, "NEW", now)
+    store.age()
+    assert {spot["callsign"] for spot in store.getspots()} == {"OLDMARKED", "NEW"}
+
+
+def test_aging_does_nothing_when_disabled():
+    store = Spots()
+    store.set_agetime(0)
+    _add(store, "OLD", "2020-01-01 00:00:00")
+    store.age()
+    assert store.getspots()
+
+
+def test_aging_emits_changed_only_when_it_deletes():
+    store = Spots()
+    store.set_agetime(1)
+    _add(store, "OLD", "2020-01-01 00:00:00")
+    seen = []
+    store.changed.connect(lambda: seen.append(True))
+    store.age()
+    assert seen == [True]
+    store.age()
+    assert seen == [True]
