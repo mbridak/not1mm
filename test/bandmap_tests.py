@@ -1,6 +1,13 @@
+"""The bandmap as a view over the injected spots store."""
+
 from types import MethodType, SimpleNamespace
 
-from not1mm.bandmap import BandMapWindow, Database
+import pytest
+from PyQt6 import QtGui, QtWidgets
+
+from not1mm.bandmap import BandMapWindow
+from not1mm.lib.ham_utility import band2banddef
+from not1mm.lib.spots import Spots
 
 
 def _spot(call, freq):
@@ -52,7 +59,7 @@ def _jump(bandmap, cmd, call=""):
 
 
 def test_jumps_skip_dupes():
-    spots = Database()
+    spots = Spots()
     for call, freq in (("AA1A", 7020.0), ("BB1B", 7021.0), ("CC1C", 7022.0)):
         spots.addspot(_spot(call, freq))
     bandmap = _bandmap(spots, 7019.0, {"BB1B": [7.0]})
@@ -63,14 +70,14 @@ def test_jumps_skip_dupes():
 
 
 def test_dupe_on_another_band_is_not_skipped():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.0))
     bandmap = _bandmap(spots, 7019.0, {"AA1A": [14.0]})
     assert _jump(bandmap, "NEXTSPOT") == "AA1A"
 
 
 def test_jumps_go_through_spots_on_one_frequency():
-    spots = Database()
+    spots = Spots()
     for call in ("CC1C", "AA1A", "BB1B", "DD1D"):
         spots.addspot(_spot(call, 7020.0))
     # BB1B is a dupe on the same frequency, it must not hide CC1C.
@@ -85,7 +92,7 @@ def test_jumps_go_through_spots_on_one_frequency():
 
 
 def test_vfo_one_hz_below_the_spot():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.05))
     spots.addspot(_spot("BB1B", 7020.05))
     # TUNE cuts 7020.05 kHz to 7020049 Hz.
@@ -95,7 +102,7 @@ def test_vfo_one_hz_below_the_spot():
 
 
 def test_manual_tune_onto_spots_passes_them():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.0))
     spots.addspot(_spot("BB1B", 7021.0))
     bandmap = _bandmap(spots, 7020.0, {})
@@ -103,7 +110,7 @@ def test_manual_tune_onto_spots_passes_them():
 
 
 def test_tune_to_spot_tunes_to_a_dupe():
-    bandmap = _bandmap(Database(), 7019.0, {"AA1A": [7.0]})
+    bandmap = _bandmap(Spots(), 7019.0, {"AA1A": [7.0]})
     bandmap.tune_to_spot(_spot("AA1A", 7020.0))
     assert bandmap.tuned == [{"cmd": "TUNE", "freq": 7020.0, "spot": "AA1A"}]
 
@@ -116,7 +123,7 @@ def _near(bandmap, mode="CW"):
 
 
 def test_spot_near_nearest_wins():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.0))
     spots.addspot(_spot("BB1B", 7020.2))
     bandmap = _bandmap(spots, 7020.15, {})
@@ -128,7 +135,7 @@ def test_spot_near_nearest_wins():
 
 
 def test_spot_near_prefers_non_dupe_on_one_freq():
-    spots = Database()
+    spots = Spots()
     for call in ("AA1A", "BB1B", "CC1C"):
         spots.addspot(_spot(call, 7020.0))
     bandmap = _bandmap(spots, 7020.0, {"AA1A": [7.0]})
@@ -138,7 +145,7 @@ def test_spot_near_prefers_non_dupe_on_one_freq():
 
 
 def test_spot_near_sent_on_change_only():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.0))
     bandmap = _bandmap(spots, 7020.0, {})
     assert _near(bandmap) == [("AA1A", False)]
@@ -148,7 +155,7 @@ def test_spot_near_sent_on_change_only():
 
 
 def test_spot_near_tolerance():
-    spots = Database()
+    spots = Spots()
     spots.addspot(_spot("AA1A", 7020.0))
     bandmap = _bandmap(spots, 7020.4, {})
     assert _near(bandmap, "USB") == [("AA1A", False)]  # phone: 0.5 kHz
@@ -157,3 +164,72 @@ def test_spot_near_tolerance():
     assert _near(bandmap, "USB") == []  # still none in 0.5 kHz
     bandmap.bandwidth = 1500
     assert _near(bandmap, "CW") == [("AA1A", False)]  # half the bandwidth
+
+
+@pytest.fixture(scope="module")
+def app():
+    instance = QtWidgets.QApplication.instance()
+    return instance or QtWidgets.QApplication([])
+
+
+def _window(store):
+    return BandMapWindow(QtGui.QAction("Bandmap", None), store)
+
+
+def test_a_store_change_only_marks_the_view_dirty(app):
+    store = Spots()
+    window = _window(store)
+    try:
+        assert window.dirty is False
+        store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "comment": "CW"})
+        assert window.dirty is True
+    finally:
+        window.update_timer.stop()
+
+
+def test_the_refresh_timer_skips_a_clean_view(app, monkeypatch):
+    store = Spots()
+    window = _window(store)
+    calls = []
+    monkeypatch.setattr(window, "update_stations", lambda: calls.append(True))
+    try:
+        window.update_station_timer()
+        assert calls == []
+
+        window.mark_dirty()
+        window.update_station_timer()
+        assert calls == [True]
+    finally:
+        window.update_timer.stop()
+
+
+def test_a_marked_spot_reaches_the_scene_as_marked(app):
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 7020.0,
+            "band": "40m",
+            "comment": "CW",
+            "IsMarked": 1,
+        }
+    )
+    window = _window(store)
+    try:
+        window.currentBand = band2banddef("40m")
+        window.setActive(True)
+        window.show()
+        app.processEvents()
+        window.update_stations()
+        labels = [
+            item
+            for item in window.bandmap_scene.items()
+            if isinstance(item, QtWidgets.QGraphicsTextItem)
+            and item.property("callsign") == "DL1ABC"
+        ]
+        assert len(labels) == 1
+        assert labels[0].property("marked") is True
+        assert labels[0].property("rowid") is not None
+    finally:
+        window.update_timer.stop()
+        window.hide()

@@ -22,16 +22,36 @@ from not1mm.lib.preferences import Preferences
 logger = logging.getLogger(__name__)
 
 
+def parse_cluster_spot(data: str) -> dict | None:
+    """Split a ``DX de ...`` cluster line into a spot dict, or None."""
+    parts = data.split()
+    if len(parts) < 5:
+        return None
+    try:
+        freq = float(parts[3])
+    except ValueError:
+        logger.debug("couldn't parse freq from datablock %s", data)
+        return None
+    return {
+        "ts": datetime.now(UTC).isoformat(" ")[:19],
+        "dx": parts[4],
+        "spotter": parts[2],
+        "comment": " ".join(parts[5:-1]),
+        "freq": freq,
+    }
+
+
 class ClusterWindow(QDockWidget):
     """The Cluster window."""
 
     message = pyqtSignal(dict)
     clusterwindow_closed = pyqtSignal()
 
-    def __init__(self, action, parent):
+    def __init__(self, action, parent, spots):
         super().__init__()
         self.action = action
         self.parent = parent
+        self.spots = spots
 
         self.clustertype = "unknown"
         self.pref = Preferences.data()
@@ -134,24 +154,10 @@ class ClusterWindow(QDockWidget):
             self.append_message(data)
 
             if data.startswith("DX de"):
-                parts = data.split()
-                spotter = parts[2]
-                freq = parts[3]
-                dx = parts[4]
-                _time = parts[-1]
-                comment = " ".join(parts[5:-1])
-                spot = {}
-                spot["cmd"] = "DX"
-                spot["ts"] = datetime.now(UTC).isoformat(" ")[:19]
-                spot["dx"] = dx
-                spot["spotter"] = spotter
-                spot["comment"] = comment
-                logger.debug(f"{spot}")
-                try:
-                    spot["freq"] = float(freq)
-                    self.message.emit(spot)
-                except ValueError:
-                    logger.debug(f"couldn't parse freq from datablock {data}")
+                spot = parse_cluster_spot(data)
+                if spot is not None:
+                    logger.debug(f"{spot}")
+                    self.spots.ingest(spot)
                 continue
 
             if "ar-cluster" in data.lower():

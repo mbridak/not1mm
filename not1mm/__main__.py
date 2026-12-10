@@ -70,7 +70,7 @@ from PyQt6.QtWidgets import (
 
 import not1mm.actions
 from not1mm import fsutils
-from not1mm.bandmap import BandMapWindow, spot_fields
+from not1mm.bandmap import BandMapWindow
 from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
@@ -99,7 +99,6 @@ from not1mm.lib.ham_utility import (
     fakefreq,
     get_logged_band,
     getband,
-    khz2banddef,
     reciprocal,
 )
 from not1mm.lib.i18n import (
@@ -114,6 +113,7 @@ from not1mm.lib.new_contest import NewContest
 from not1mm.lib.preferences import Preferences
 from not1mm.lib.select_contest import SelectContest
 from not1mm.lib.settings import Settings
+from not1mm.lib.spots import Spots
 from not1mm.lib.super_check_partial import SCP
 from not1mm.lib.version import __version__
 from not1mm.lib.versiontest import VersionTest
@@ -129,24 +129,6 @@ from not1mm.voice_keying import Voice, has_output_device
 from not1mm.zone_tracker import ZoneWindow
 
 poll_time = datetime.datetime.now(tz=datetime.UTC)
-
-# A cluster comment names the mode when the spot is not a phone spot; the
-# rig's own mode is the fallback, so a dupe check by band+mode still works.
-_SPOT_MODE_TOKENS = (
-    ("FT8", "FT8"),
-    ("FT4", "FT4"),
-    ("RTTY", "RTTY"),
-    ("CW", "CW"),
-)
-
-
-def spot_mode(spot: dict, radio_mode: str) -> str:
-    """The mode to dupe-check a cluster spot against."""
-    comment = spot.get("comment", "") or ""
-    for token, mode in _SPOT_MODE_TOKENS:
-        if token in comment:
-            return mode
-    return spot.get("mode", "") or radio_mode
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -491,7 +473,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_it.clicked.connect(self.save_contact)
         self.wipe.clicked.connect(self.clearinputs)
         self.esc_stop.clicked.connect(self.stop_all)
-        self.mark.clicked.connect(lambda: self.mark_spot(f"{self.current_mode} MARKED"))
+        self.mark.clicked.connect(
+            lambda: self.mark_spot(self.current_mode, marked=True)
+        )
         self.spot_it.clicked.connect(self.spot_dx)
 
         for fkey in self.fkey_widgets.values():
@@ -906,8 +890,12 @@ class MainWindow(QtWidgets.QMainWindow):
             | QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetMovable
         )
 
+        self.show_splash_msg("Setting up spots.")
+        self.spots = Spots(self)
+        self.spots.start_aging()
+
         self.show_splash_msg("Setting up BandMapWindow.")
-        self.bandmap_window = BandMapWindow(self.actionBandmap)
+        self.bandmap_window = BandMapWindow(self.actionBandmap, self.spots)
         self.bandmap_window.setObjectName("bandmap-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.bandmap_window.setFeatures(dockfeatures)
@@ -1015,7 +1003,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_window.logwindow_closed.connect(self.launch_log_window)
 
         self.show_splash_msg("Setting up ClusterWindow.")
-        self.cluster_window = ClusterWindow(self.actionCluster, parent=self)
+        self.cluster_window = ClusterWindow(
+            self.actionCluster, parent=self, spots=self.spots
+        )
         self.cluster_window.setObjectName("cluster-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.cluster_window.setFeatures(dockfeatures)
@@ -1544,10 +1534,6 @@ class MainWindow(QtWidgets.QMainWindow):
             if msg.get("cmd", "") == "CHECKSPOTS" and self.check_window:
                 msg["call"] = self.callsign.text()
                 self.check_window.msg_from_main(msg)
-
-            if msg.get("cmd", "") == "DX" and self.bandmap_window:
-                self.enrich_spot(msg)
-                self.bandmap_window.msg_from_main(msg)
 
             # '{"cmd": "LOOKUP_RESPONSE", "station": "fredo", "result": {"call": "K6GTE", "aliases": "KM6HQI", "dxcc": "291", "nickname": "Mike", "fname": "Michael C", "name": "Bridak", "addr1": "2854 W Bridgeport Ave", "addr2": "Anaheim", "state": "CA", "zip": "92804", "country": "United States", "lat": "33.825460", "lon": "-117.987510", "grid": "DM13at", "county": "Orange", "ccode": "271", "fips": "06059", "land": "United States", "efdate": "2021-01-13", "expdate": "2027-11-07", "class": "G", "codes": "HVIE", "email": "michael.bridak@gmail.com", "u_views": "3049", "bio": "7232", "biodate": "2023-04-10 17:56:55", "image": "https://cdn-xml.qrz.com/e/k6gte/qsl.png", "imageinfo": "285:545:99376", "moddate": "2021-04-08 21:41:07", "MSA": "5945", "AreaCode": "714", "TimeZone": "Pacific", "GMTOffset": "-8", "DST": "Y", "eqsl": "0", "mqsl": "1", "cqzone": "3", "ituzone": "6", "born": "1967", "lotw": "1", "user": "K6GTE", "geoloc": "geocode", "name_fmt": "Michael C \\"Mike\\" Bridak"}}'
 
@@ -3002,26 +2988,20 @@ class MainWindow(QtWidgets.QMainWindow):
         if not freq or int(freq) == self.cq_freq:
             return
         self.cq_freq = int(freq)
-        if self.bandmap_window:
-            cmd = {}
-            cmd["cmd"] = "MARKDX"
-            cmd["dx"] = "CQ"
-            cmd["freq"] = float(self.cq_freq / 1000)
-            cmd["comment"] = f"CQ {self.current_mode} MARKED"
-            self.bandmap_window.msg_from_main(cmd)
+        self.spots.mark(
+            "CQ",
+            float(self.cq_freq / 1000),
+            f"CQ {self.current_mode}",
+            marked=True,
+            replace=True,
+        )
 
-    def mark_spot(self, comment="") -> None:
-        """Send a command to the bandmap window to mark the current call."""
+    def mark_spot(self, comment="", marked=False) -> None:
+        """Mark the current call in the spots store."""
         freq = self.radio_state.get("vfoa")
         dx = self.callsign.text()
         if freq and dx:
-            cmd = {}
-            cmd["cmd"] = "MARKDX"
-            cmd["dx"] = dx
-            cmd["freq"] = float(int(freq) / 1000)
-            cmd["comment"] = comment
-            if self.bandmap_window:
-                self.bandmap_window.msg_from_main(cmd)
+            self.spots.mark(dx, float(int(freq) / 1000), comment, marked=marked)
 
     def spot_dx(self) -> None:
         """Build a SPOTDX command and send it to the cluster window."""
@@ -3040,37 +3020,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 cmd = None
             if cmd:
                 self.cluster_window.msg_from_main(cmd)
-
-    def enrich_spot(self, spot: dict) -> None:
-        """Tag an arriving cluster spot with its contact_info answers.
-
-        The bandmap colours a spot that is a new multiplier; the contest's
-        contact_info() answers that from the call alone.  The band and mode
-        used for the lookup come from the spot's frequency and comment.
-        """
-        if self.contest is None or not self.bandmap_window:
-            return
-        # msg_from_main drops the spot when the bandmap is not active, so do
-        # not pay for the lookup in that case.
-        if not self.bandmap_window.active:
-            return
-        band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
-        mode = spot_mode(spot, self.radio_state.get("mode", ""))
-        info = contact_info.build(
-            self, self.contest, spot.get("dx", ""), band=band, mode=mode
-        )
-        spot.update(spot_fields(info))
-
-    def clear_bandmap_mults(self) -> None:
-        """Un-green bandmap spots the contact just logged has worked.
-
-        Uses the logged contact, not the last lookup, so an exchange-derived
-        multiplier is the value that was actually written to the log.
-        """
-        if self.contest is None or not self.bandmap_window:
-            return
-        values = [mult.value for mult in self.contest.contact_mults(self.contact)]
-        self.bandmap_window.clear_multipliers(self.contact.get("Band", 0.0), values)
 
     def get_sn(self) -> None:
         """Generate a serial number."""
@@ -3599,7 +3548,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.send_contact_info()
 
         self.database.log_contact(self.contact)
-        self.clear_bandmap_mults()
+        self.spots.contact_logged(self.contest, self.contact)
         if not self.pref["run_state"]:  # in S&P mode, put the contact into the bandmap
             self.mark_spot(comment=self.current_mode)
 
@@ -3947,7 +3896,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.save_contact()
         if "{MARK}" in macro:
             macro = macro.replace("{MARK}", "")
-            self.mark_spot(comment=f"{self.current_mode} MARKED")
+            self.mark_spot(comment=self.current_mode, marked=True)
         if "{SPOT}" in macro:
             macro = macro.replace("{SPOT}", "")
             self.spot_dx()
@@ -4527,8 +4476,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def callsign_changed(self) -> None:
         """
         Called when text in the callsign field has changed.
-        Strip out any spaces and set the text.
-        Check if the field contains a command.
+        Upper-case it, strip out any spaces, and update the dupe state.
+
+        Commands and lookups run when the operator ends the call with SPACE
+        or leaves the field, see callsign_command() and callsign_commit().
 
         Parameters
         ----------
@@ -4551,43 +4502,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.callsign.setText(stripped_text)
         self.callsign.setCursorPosition(position)
 
-        if " " in text:
-            if not stripped_text and self.grab_spot():
-                # Continue as if the operator typed the call and pushed space.
-                stripped_text = self.callsign.text()
-            if stripped_text in ["CW", "RTTY", "SSB", "FM", "AM", "LSB", "USB"]:
-                self.change_mode(stripped_text)
-                return
-            if stripped_text == "OPON":
-                not1mm.actions.OPON(self)
-                self.clearinputs()
-                return
-            if stripped_text == "ROVE":
-                self.get_rover()
-                self.clearinputs()
-                return
-            if stripped_text == "HELP":
-                self.show_help_dialog()
-                self.clearinputs()
-                return
-            if self.is_floatable(stripped_text):
-                self.change_freq(stripped_text)
-                self.clearinputs()
-                return
-            cmd = {}
-            cmd["cmd"] = "LOOKUP_CALL"
-            cmd["call"] = stripped_text
-            if self.lookup_service:
-                self.lookup_service.msg_from_main(cmd)
-            self.next_field.setFocus()
-            if self.contest:
-                if self.use_call_history and hasattr(
-                    self.contest, "check_call_history"
-                ):
-                    self.contest.check_call_history(self)
-                if "CQ WW" in self.contest.name or "IARU HF" in self.contest.name:
-                    self.contest.prefill(self)
-            return
         cmd = {}
         cmd["cmd"] = "CALLCHANGED"
         cmd["call"] = stripped_text
@@ -4614,11 +4528,14 @@ class MainWindow(QtWidgets.QMainWindow):
         """Run the callsign that was just typed, ended by a SPACE.
 
         The callsign box doubles as a command line: a mode, a frequency, or
-        one of the "OPON"/"ROVE"/"HELP" commands.  Anything else is a call,
-        and that just steps into the first exchange field -- looking it up is
-        the focus handler's business, see callsign_commit().
+        one of the "OPON"/"ROVE"/"HELP" commands.  An empty box first takes
+        the spot near the VFO.  Anything else is a call, and that just steps
+        into the first exchange field -- looking it up is the focus handler's
+        business, see callsign_commit().
         """
         stripped_text = self.callsign.text().upper().strip()
+        if not stripped_text and self.grab_spot():
+            stripped_text = self.callsign.text().upper().strip()
         if stripped_text in ["CW", "RTTY", "SSB", "FM", "AM", "LSB", "USB"]:
             self.change_mode(stripped_text)
             return
