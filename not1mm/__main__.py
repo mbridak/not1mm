@@ -4476,8 +4476,10 @@ class MainWindow(QtWidgets.QMainWindow):
     def callsign_changed(self) -> None:
         """
         Called when text in the callsign field has changed.
-        Strip out any spaces and set the text.
-        Check if the field contains a command.
+        Upper-case it, strip out any spaces, and update the dupe state.
+
+        Commands and lookups run when the operator ends the call with SPACE
+        or leaves the field, see callsign_command() and callsign_commit().
 
         Parameters
         ----------
@@ -4500,43 +4502,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.callsign.setText(stripped_text)
         self.callsign.setCursorPosition(position)
 
-        if " " in text:
-            if not stripped_text and self.grab_spot():
-                # Continue as if the operator typed the call and pushed space.
-                stripped_text = self.callsign.text()
-            if stripped_text in ["CW", "RTTY", "SSB", "FM", "AM", "LSB", "USB"]:
-                self.change_mode(stripped_text)
-                return
-            if stripped_text == "OPON":
-                not1mm.actions.OPON(self)
-                self.clearinputs()
-                return
-            if stripped_text == "ROVE":
-                self.get_rover()
-                self.clearinputs()
-                return
-            if stripped_text == "HELP":
-                self.show_help_dialog()
-                self.clearinputs()
-                return
-            if self.is_floatable(stripped_text):
-                self.change_freq(stripped_text)
-                self.clearinputs()
-                return
-            cmd = {}
-            cmd["cmd"] = "LOOKUP_CALL"
-            cmd["call"] = stripped_text
-            if self.lookup_service:
-                self.lookup_service.msg_from_main(cmd)
-            self.next_field.setFocus()
-            if self.contest:
-                if self.use_call_history and hasattr(
-                    self.contest, "check_call_history"
-                ):
-                    self.contest.check_call_history(self)
-                if "CQ WW" in self.contest.name or "IARU HF" in self.contest.name:
-                    self.contest.prefill(self)
-            return
         cmd = {}
         cmd["cmd"] = "CALLCHANGED"
         cmd["call"] = stripped_text
@@ -4563,11 +4528,14 @@ class MainWindow(QtWidgets.QMainWindow):
         """Run the callsign that was just typed, ended by a SPACE.
 
         The callsign box doubles as a command line: a mode, a frequency, or
-        one of the "OPON"/"ROVE"/"HELP" commands.  Anything else is a call,
-        and that just steps into the first exchange field -- looking it up is
-        the focus handler's business, see callsign_commit().
+        one of the "OPON"/"ROVE"/"HELP" commands.  An empty box first takes
+        the spot near the VFO.  Anything else is a call, and that just steps
+        into the first exchange field -- looking it up is the focus handler's
+        business, see callsign_commit().
         """
         stripped_text = self.callsign.text().upper().strip()
+        if not stripped_text and self.grab_spot():
+            stripped_text = self.callsign.text().upper().strip()
         if stripped_text in ["CW", "RTTY", "SSB", "FM", "AM", "LSB", "USB"]:
             self.change_mode(stripped_text)
             return
