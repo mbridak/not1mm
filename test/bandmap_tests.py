@@ -6,6 +6,7 @@ import pytest
 from PyQt6 import QtGui, QtWidgets
 
 from not1mm.bandmap import BandMapWindow
+from not1mm.lib.ham_utility import band2banddef
 from not1mm.lib.spots import Spots
 
 
@@ -200,3 +201,35 @@ def test_the_refresh_timer_skips_a_clean_view(app, monkeypatch):
         assert calls == [True]
     finally:
         window.update_timer.stop()
+
+
+def test_a_marked_spot_reaches_the_scene_as_marked(app):
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 7020.0,
+            "band": "40m",
+            "comment": "CW",
+            "IsMarked": 1,
+        }
+    )
+    window = _window(store)
+    try:
+        window.currentBand = band2banddef("40m")
+        window.setActive(True)
+        window.show()
+        app.processEvents()
+        window.update_stations()
+        labels = [
+            item
+            for item in window.bandmap_scene.items()
+            if isinstance(item, QtWidgets.QGraphicsTextItem)
+            and item.property("callsign") == "DL1ABC"
+        ]
+        assert len(labels) == 1
+        assert labels[0].property("marked") is True
+        assert labels[0].property("rowid") is not None
+    finally:
+        window.update_timer.stop()
+        window.hide()

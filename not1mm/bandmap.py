@@ -52,49 +52,32 @@ class BandMapScene(QtWidgets.QGraphicsScene):
         # QGraphicsPolygonItem, which is not a QObject and has no property()
         # at all, so the menu belongs to the labels alone.
         callsign = None
+        rowid = None
+        marked = False
         if isinstance(item, QtWidgets.QGraphicsTextItem):
             callsign = item.property("callsign")
+            rowid = item.property("rowid")
+            marked = bool(item.property("marked"))
         if callsign:
             freq = item.property("freq")
-            comment = item.toolTip()
 
             menu.addAction(
                 "Confirm",
-                lambda: self.parent.spots.addspot(
-                    {
-                        "callsign": callsign,
-                        "freq": freq,
-                        "comment": comment,
-                    },
-                    True,
-                ),
+                lambda: self.parent.spots.confirm(rowid, callsign, freq),
             )
-            if "MARKED" in comment:
+            if marked:
                 menu.addAction(
                     "Unmark",
-                    lambda: self.parent.spots.addspot(
-                        {
-                            "callsign": callsign,
-                            "freq": freq,
-                            "comment": comment.replace("MARKED", ""),
-                        },
-                        True,
-                    ),
+                    lambda: self.parent.spots.set_marked(rowid, callsign, freq, False),
                 )
             else:
                 menu.addAction(
                     "Mark",
-                    lambda: self.parent.spots.markspot(
-                        {
-                            "callsign": callsign,
-                            "freq": freq,
-                            "comment": comment + " MARKED",
-                        },
-                        True,
-                    ),
+                    lambda: self.parent.spots.set_marked(rowid, callsign, freq, True),
                 )
             menu.addAction(
-                "Delete", lambda: self.parent.spots.delete_spot(callsign, freq)
+                "Delete",
+                lambda: self.parent.spots.delete_spot(rowid, callsign, freq),
             )
             menu.addSeparator()
 
@@ -573,7 +556,7 @@ class BandMapWindow(QDockWidget):
                     flag += "[S]"
 
                 pen_color = self.text_color
-                if "MARKED" in items.get("comment"):
+                if items.get("IsMarked"):
                     setdarkmode = self.is_it_dark()
                     if setdarkmode is True:
                         pen_color = self.dark_marked_color
@@ -617,6 +600,8 @@ class BandMapWindow(QDockWidget):
                 )
                 text.setProperty("callsign", items.get("callsign"))
                 text.setProperty("freq", items.get("freq"))
+                text.setProperty("rowid", items.get("rowid"))
+                text.setProperty("marked", bool(items.get("IsMarked")))
                 text.setToolTip(items.get("comment"))
                 text.setDefaultTextColor(pen_color)
                 min_y = text_y + text.boundingRect().height() / 2

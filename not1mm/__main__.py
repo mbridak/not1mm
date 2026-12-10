@@ -473,7 +473,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_it.clicked.connect(self.save_contact)
         self.wipe.clicked.connect(self.clearinputs)
         self.esc_stop.clicked.connect(self.stop_all)
-        self.mark.clicked.connect(lambda: self.mark_spot(f"{self.current_mode} MARKED"))
+        self.mark.clicked.connect(
+            lambda: self.mark_spot(self.current_mode, marked=True)
+        )
         self.spot_it.clicked.connect(self.spot_dx)
 
         for fkey in self.fkey_widgets.values():
@@ -2987,15 +2989,19 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self.cq_freq = int(freq)
         self.spots.mark(
-            "CQ", float(self.cq_freq / 1000), f"CQ {self.current_mode} MARKED"
+            "CQ",
+            float(self.cq_freq / 1000),
+            f"CQ {self.current_mode}",
+            marked=True,
+            replace=True,
         )
 
-    def mark_spot(self, comment="") -> None:
+    def mark_spot(self, comment="", marked=False) -> None:
         """Mark the current call in the spots store."""
         freq = self.radio_state.get("vfoa")
         dx = self.callsign.text()
         if freq and dx:
-            self.spots.mark(dx, float(int(freq) / 1000), comment)
+            self.spots.mark(dx, float(int(freq) / 1000), comment, marked=marked)
 
     def spot_dx(self) -> None:
         """Build a SPOTDX command and send it to the cluster window."""
@@ -3890,7 +3896,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.save_contact()
         if "{MARK}" in macro:
             macro = macro.replace("{MARK}", "")
-            self.mark_spot(comment=f"{self.current_mode} MARKED")
+            self.mark_spot(comment=self.current_mode, marked=True)
         if "{SPOT}" in macro:
             macro = macro.replace("{SPOT}", "")
             self.spot_dx()

@@ -103,7 +103,7 @@ def SPOT_DX(self) -> None:
 
 def MARK_SPOT(self) -> None:
     """Mark callsign to work later"""
-    self.mark_spot(comment=f"{self.current_mode} MARKED")
+    self.mark_spot(comment=self.current_mode, marked=True)
 
 
 def JUMP_TO_CQ(self) -> None:

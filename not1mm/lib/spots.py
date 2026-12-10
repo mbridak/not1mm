@@ -94,7 +94,8 @@ class Spots(QObject):
             "IsMultiplier2 BOOLEAN DEFAULT 0, "
             "IsMultiplier3 BOOLEAN DEFAULT 0, "
             "IsDupe BOOLEAN DEFAULT 0, "
-            "IsInvalid BOOLEAN DEFAULT 0);"
+            "IsInvalid BOOLEAN DEFAULT 0, "
+            "IsMarked BOOLEAN DEFAULT 0);"
         )
         self.cursor.execute(sql_command)
 
@@ -104,7 +105,6 @@ class Spots(QObject):
         self.cursor.execute(
             "CREATE INDEX spot_call_freq_idx ON spots (callsign, freq);"
         )
-        self.cursor.execute("CREATE INDEX spot_ts_marked_idx ON spots (ts, comment);")
 
         self.db.commit()
 
@@ -157,16 +157,43 @@ class Spots(QObject):
         info = contact_info.build(main, main.contest, call, band=band, mode=mode)
         spot.update(spot_fields(info))
 
-    def mark(self, callsign: str, freq: float, comment: str) -> None:
-        """Add a spot that should not age out (a CQ or the last contact)."""
-        the_utc_time = datetime.now(UTC).isoformat(" ")[:19].split()[1]
+    def mark(
+        self,
+        callsign: str,
+        freq: float,
+        comment: str,
+        marked: bool = False,
+        replace: bool = False,
+    ) -> None:
+        """Add a synthetic spot at the VFO (a CQ or the current call).
+
+        Marked spots use the normal timestamp; the flag, not a future
+        timestamp, keeps them alive.  With *replace*, other spots for the
+        callsign on the band are dropped first so the CQ marker moves with
+        the VFO instead of piling up.  Otherwise an identical callsign and
+        frequency is replaced, so pressing Mark twice does not duplicate it.
+        """
+        if replace:
+            band = khz2banddef(freq, unknown_band=True)
+            self.cursor.execute(
+                "delete from spots where callsign = ? and freq between ? and ?",
+                (callsign, band.start, band.end),
+            )
+        else:
+            delete_q = "delete from spots where callsign = ? and freq = ?"
+            if not marked:
+                # Never touch an existing marked spot.
+                delete_q += " and IsMarked = 0"
+            self.cursor.execute(delete_q, (callsign, freq))
+        self.db.commit()
+
         self.addspot(
             {
-                "ts": "2099-01-01 " + the_utc_time,
                 "callsign": callsign,
                 "freq": freq,
                 "mode": "DX",
                 "comment": comment,
+                "IsMarked": marked,
             },
             clear_freq=True,
         )
@@ -175,12 +202,25 @@ class Spots(QObject):
         """Un-green spots the just-logged contact has made worked.
 
         Uses the logged contact, not the last lookup, so an exchange-derived
-        multiplier is the value that was actually written to the log.
+        multiplier is the value that was actually written to the log.  A mark
+        for the call on the logged band goes away too.
         """
+        self.clear_marks(contact.get("Call", ""), contact.get("Band", 0.0))
         if contest is None:
             return
         values = [mult.value for mult in contest.contact_mults(contact)]
         self.clear_multipliers(contact.get("Band", 0.0), values)
+
+    def clear_marks(self, callsign: str, band: float) -> None:
+        """Remove the marks for a call on one band (it was just worked)."""
+        self.cursor.execute(
+            "delete from spots where IsMarked = 1 and callsign = ? and band = ?",
+            (callsign, float(band or 0.0)),
+        )
+        changed = self.cursor.rowcount > 0
+        self.db.commit()
+        if changed:
+            self.changed.emit()
 
     @staticmethod
     def row_factory(cursor, row):
@@ -248,30 +288,25 @@ class Spots(QObject):
 
         try:
             delete_call_q = (
-                "delete from spots where callsign = ? and freq between ? and ?"
+                "delete from spots where callsign = ? and freq between ? and ? "
+                "and IsMarked = 0"
             )
-            if "MARKED" not in spot.get("comment", ""):
-                # new spot is not MARKED, don't overwrite any MARKED spot
-                delete_call_q += " and comment not like '%MARKED%'"
             self.cursor.execute(
                 delete_call_q, (spot.get("callsign"), band.start, band.end)
             )
 
             if clear_freq:
-                clear_freq_q = "delete from spots where freq between ? and ?"
-                if "MARKED" not in spot.get("comment", ""):
-                    clear_freq_q += " and comment not like '%MARKED%'"
-                clear_freq_q += ";"
                 self.cursor.execute(
-                    clear_freq_q,
+                    "delete from spots where freq between ? and ? and IsMarked = 0",
                     (spot.get("freq") - CLEAR_FREQ, spot.get("freq") + CLEAR_FREQ),
                 )
 
             self.cursor.execute(
                 "INSERT INTO spots(callsign, ts, freq, band, mode, spotter, "
                 "comment, Multiplier1, Multiplier2, Multiplier3, "
-                "IsMultiplier1, IsMultiplier2, IsMultiplier3, IsDupe, IsInvalid) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "IsMultiplier1, IsMultiplier2, IsMultiplier3, IsDupe, IsInvalid, "
+                "IsMarked) "
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     spot["callsign"],
                     spot.get("ts", datetime.now(UTC).isoformat(" ")[:19]),
@@ -288,6 +323,7 @@ class Spots(QObject):
                     int(bool(spot.get("IsMultiplier3", False))),
                     int(bool(spot.get("IsDupe", False))),
                     int(bool(spot.get("IsInvalid", False))),
+                    int(bool(spot.get("IsMarked", False))),
                 ),
             )
             inserted = self.cursor.rowcount > 0
@@ -319,23 +355,49 @@ class Spots(QObject):
             self.changed.emit()
         return changed
 
-    def markspot(self, spot: dict, clear_freq=False) -> None:
+    def set_marked(
+        self,
+        rowid: int,
+        callsign: str,
+        freq: float,
+        marked: bool = True,
+    ) -> None:
+        """Mark or unmark the spot the operator right-clicked.
+
+        The timestamp is left alone: marking only protects the row from
+        aging and from being displaced.  Unmarking returns it to the normal
+        aging rules.
         """
-        Marks a spot that was rightclicked.
-        Changes the time to the future so the marked spot does not get
-        removed with the other normal spots.
-        """
-        the_UTC_time = datetime.now(UTC).isoformat(" ")[:19].split()[1]
-        ts = "2099-01-01 " + the_UTC_time
-        try:
-            self.cursor.execute(
-                f"update spots set ts='{ts}', comment='{spot.get('comment', '')}' where freq='{spot.get('freq', '')}' and callsign='{spot.get('callsign', '')}';"
-            )
-            changed = self.cursor.rowcount > 0
-            self.db.commit()
-        except sqlite3.IntegrityError:
-            changed = False
+        self.cursor.execute(
+            "update spots set IsMarked = ? "
+            "where rowid = ? and callsign = ? and freq = ?",
+            (int(bool(marked)), rowid, callsign, freq),
+        )
+        changed = self.cursor.rowcount > 0
+        self.db.commit()
         if changed:
+            self.changed.emit()
+
+    def confirm(self, rowid: int, callsign: str, freq: float) -> None:
+        """Refresh a spot's timestamp and clear its frequency band.
+
+        Other non-marked spots within ``CLEAR_FREQ`` go away; marked spots,
+        including the confirmed one, are never removed.
+        """
+        now = datetime.now(UTC).isoformat(" ")[:19]
+        self.cursor.execute(
+            "update spots set ts = ? where rowid = ? and callsign = ? and freq = ?",
+            (now, rowid, callsign, freq),
+        )
+        confirmed = self.cursor.rowcount > 0
+        if confirmed:
+            self.cursor.execute(
+                "delete from spots where freq between ? and ? "
+                "and IsMarked = 0 and rowid != ?",
+                (freq - CLEAR_FREQ, freq + CLEAR_FREQ, rowid),
+            )
+        self.db.commit()
+        if confirmed:
             self.changed.emit()
 
     def getspots(self) -> list:
@@ -373,7 +435,7 @@ class Spots(QObject):
         A list of dicts.
         """
         self.cursor.execute(
-            "select * from spots where freq >= ? and freq <= ? "
+            "select rowid, * from spots where freq >= ? and freq <= ? "
             "order by freq ASC, callsign ASC;",
             (start, end),
         )
@@ -403,12 +465,13 @@ class Spots(QObject):
         )
         return self.cursor.fetchone()
 
-    def delete_spot(self, call: str, freq: float) -> None:
+    def delete_spot(self, rowid: int, callsign: str, freq: float) -> None:
         """
-        Delete a spot identified by call and frequency.
+        Delete one spot, identified by rowid and guarded by call and frequency.
         """
         self.cursor.execute(
-            "delete from spots where callsign = ? and freq = ?", (call, freq)
+            "delete from spots where rowid = ? and callsign = ? and freq = ?",
+            (rowid, callsign, freq),
         )
         changed = self.cursor.rowcount > 0
         self.db.commit()
@@ -429,7 +492,7 @@ class Spots(QObject):
         None
         """
         self.cursor.execute(
-            "delete from spots where ts < datetime('now', ?) and comment not like '%MARKED%';",
+            "delete from spots where ts < datetime('now', ?) and IsMarked = 0;",
             (f"-{minutes} minutes",),
         )
         changed = self.cursor.rowcount > 0
@@ -439,7 +502,7 @@ class Spots(QObject):
 
     def delete_marks(self) -> None:
         """Delete marked spots."""
-        self.cursor.execute("delete from spots where ts > datetime('now');")
+        self.cursor.execute("delete from spots where IsMarked = 1;")
         changed = self.cursor.rowcount > 0
         self.db.commit()
         if changed:

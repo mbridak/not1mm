@@ -35,6 +35,7 @@ def test_the_spots_table_carries_the_multiplier_columns():
         "IsMultiplier3",
         "IsDupe",
         "IsInvalid",
+        "IsMarked",
     } <= columns
 
 
@@ -74,6 +75,7 @@ def test_an_untagged_spot_defaults_its_multiplier_answers():
     assert spot["IsMultiplier1"] == 0
     assert spot["IsDupe"] == 0
     assert spot["IsInvalid"] == 0
+    assert spot["IsMarked"] == 0
 
 
 def test_is_new_mult_spot_reads_any_of_the_three_bits():
@@ -191,8 +193,22 @@ def test_spot_mode_prefers_the_comment(comment, radio_mode, expected):
     assert spot_mode({"comment": comment}, radio_mode) == expected
 
 
-def _add(store, call, ts, comment=""):
-    store.addspot({"callsign": call, "freq": 14020.0, "ts": ts, "comment": comment})
+def _add(store, call, ts, comment="", marked=False):
+    store.addspot(
+        {
+            "callsign": call,
+            "freq": 14020.0,
+            "ts": ts,
+            "comment": comment,
+            "IsMarked": marked,
+        }
+    )
+
+
+def _row(store, call):
+    return next(
+        spot for spot in store.getspotsinband(0.0, 30000.0) if spot["callsign"] == call
+    )
 
 
 def test_ingest_stores_a_raw_cluster_spot():
@@ -257,13 +273,116 @@ def test_ingest_emits_changed():
     assert seen == [True]
 
 
-def test_mark_stores_a_spot_that_does_not_age():
+def test_mark_stores_a_normal_timestamp_and_the_flag():
     store = Spots()
-    store.mark("DL1ABC", 14020.0, "SP")
+    store.mark("DL1ABC", 14020.0, "SP", marked=True)
     spot = store.getspots()[0]
     assert spot["callsign"] == "DL1ABC"
-    assert spot["ts"].startswith("2099-")
+    assert not spot["ts"].startswith("2099-")
+    assert spot["IsMarked"] == 1
     assert spot["comment"] == "SP"
+
+
+def test_mark_with_replace_keeps_one_spot_for_the_call():
+    store = Spots()
+    store.mark("CQ", 7020.0, "CQ CW", marked=True, replace=True)
+    store.mark("CQ", 7030.0, "CQ CW", marked=True, replace=True)
+    cq = [spot for spot in store.getspots() if spot["callsign"] == "CQ"]
+    assert len(cq) == 1
+    assert cq[0]["freq"] == 7030.0
+
+
+def test_an_unmarked_spot_does_not_replace_a_marked_one():
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "comment": "marked",
+            "IsMarked": 1,
+        }
+    )
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "comment": "cluster"})
+    spots = store.getspotsinband(0.0, 30000.0)
+    assert len(spots) == 2
+    assert {spot["IsMarked"] for spot in spots} == {0, 1}
+    assert next(spot for spot in spots if spot["IsMarked"])["comment"] == "marked"
+
+
+def test_clear_frequency_keeps_marked_spots():
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "comment": "marked",
+            "IsMarked": 1,
+        }
+    )
+    store.addspot(
+        {"callsign": "DL2ABC", "freq": 14020.05, "comment": "cluster"},
+        clear_freq=True,
+    )
+    calls = {spot["callsign"] for spot in store.getspotsinband(0.0, 30000.0)}
+    assert calls == {"DL1ABC", "DL2ABC"}
+
+
+def test_context_actions_target_one_of_two_identical_rows():
+    store = Spots()
+    store.addspot(
+        {"callsign": "DL1ABC", "freq": 14020.0, "comment": "marked", "IsMarked": 1}
+    )
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "comment": "cluster"})
+    rows = store.getspotsinband(0.0, 30000.0)
+    marked_row = next(spot for spot in rows if spot["IsMarked"])
+
+    store.set_marked(marked_row["rowid"], "DL1ABC", 14020.0, False)
+    assert all(spot["IsMarked"] == 0 for spot in store.getspotsinband(0.0, 30000.0))
+
+    store.delete_spot(marked_row["rowid"], "DL1ABC", 14020.0)
+    rows = store.getspotsinband(0.0, 30000.0)
+    assert len(rows) == 1
+    assert rows[0]["comment"] == "cluster"
+
+
+def test_set_marked_toggles_the_flag():
+    store = Spots()
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0})
+    row = _row(store, "DL1ABC")
+    store.set_marked(row["rowid"], "DL1ABC", 14020.0, True)
+    assert _row(store, "DL1ABC")["IsMarked"] == 1
+    store.set_marked(row["rowid"], "DL1ABC", 14020.0, False)
+    assert _row(store, "DL1ABC")["IsMarked"] == 0
+
+
+def test_confirm_refreshes_the_time_and_keeps_the_mark():
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "ts": "2020-01-01 00:00:00",
+            "IsMarked": 1,
+        }
+    )
+    store.addspot({"callsign": "DL2ABC", "freq": 14020.05})
+    store.addspot({"callsign": "DL3ABC", "freq": 14020.05, "IsMarked": 1})
+    row = _row(store, "DL1ABC")
+    store.confirm(row["rowid"], "DL1ABC", 14020.0)
+
+    spots = {spot["callsign"]: spot for spot in store.getspotsinband(0.0, 30000.0)}
+    assert spots["DL1ABC"]["ts"] != "2020-01-01 00:00:00"
+    assert spots["DL1ABC"]["IsMarked"] == 1
+    assert "DL2ABC" not in spots
+    assert spots["DL3ABC"]["IsMarked"] == 1
+
+
+def test_delete_marks_removes_only_marked_spots():
+    store = Spots()
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "IsMarked": 1})
+    store.addspot({"callsign": "DL2ABC", "freq": 14021.0})
+    store.delete_marks()
+    assert {spot["callsign"] for spot in store.getspots()} == {"DL2ABC"}
 
 
 def test_contact_logged_clears_the_spot_it_made_worked():
@@ -285,12 +404,27 @@ def test_contact_logged_clears_the_spot_it_made_worked():
     assert store.getspots()[0]["IsMultiplier1"] == 0
 
 
+def test_contact_logged_removes_the_mark_on_the_logged_band_only():
+    store = Spots()
+    store.addspot(
+        {"callsign": "DL1ABC", "freq": 7020.0, "comment": "marked", "IsMarked": 1}
+    )
+    store.addspot(
+        {"callsign": "DL1ABC", "freq": 14020.0, "comment": "marked", "IsMarked": 1}
+    )
+    contest = SimpleNamespace(contact_mults=lambda contact: [])
+    store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0})
+    spots = store.getspots()
+    assert len(spots) == 1
+    assert spots[0]["band"] == 14.0
+
+
 def test_aging_deletes_old_spots_but_keeps_marked_ones():
     store = Spots()
     store.set_agetime(1)
     now = datetime.now(UTC).isoformat(" ")[:19]
     _add(store, "OLD", "2020-01-01 00:00:00")
-    _add(store, "OLDMARKED", "2020-01-01 00:00:00", "MARKED")
+    _add(store, "OLDMARKED", "2020-01-01 00:00:00", "old", marked=True)
     _add(store, "NEW", now)
     store.age()
     assert {spot["callsign"] for spot in store.getspots()} == {"OLDMARKED", "NEW"}
