@@ -1,6 +1,20 @@
 # Changelog
 
-- [2026-12-07] Merge pull request #761 from df7cb/multis
+- [2026-12-10] Merge pull request #766 from df7cb/spotslib
+  - Restore the callsign SPACE refactor
+  - Track marked spots in an IsMarked column
+  - Merge origin/master into spotslib
+  - Move the spots store into its own library
+  - Merge pull request #736 from DJLax5/issue-721-grab-spot
+- [2026-12-09] Merge pull request #765 from df7cb/macros
+- [2026-12-10] Refactor macro editing
+- [2026-12-08] Merge pull request #763 from df7cb/test-fixes
+  - Add the missing FD-SRR and VHF-TOUR logs and fix their rules
+  - Keep FM and NFM distinct when translating to TCI
+  - Expect CQ WW's zone in NR as well
+  - Update the 6cm and 3cm band tests to the canonical values
+- [2026-12-07] Merge branch 'master' into issue-721-grab-spot
+  - Merge pull request #761 from df7cb/multis
   - @mbridak Fixes #762
   - Mark new multipliers in the bandmap
   - Apply the prefill data to the entry window and cover it with tests
@@ -122,7 +136,10 @@
 - [2026-11-08] Fixed contests: Now accepts the filename in export
   - Add: Ask for the log export file name with a save dialog (#445)
 - [2026-11-06] Merge pull request #735 from DJLax5/fix-voice-samplerate
+  - Bandmap: Show spots as hints in the callsign field space grabs them
   - Add audio resampling and play-back at the native sampling rate of the desired output sound devices
+  - Bandmap: skip dupes when on action NEXT_SPOT and PREV_SPOT
+  - Bandmap: move the worked check into is_dupe()
 - [2026-11-05] Merge pull request #732 from DJLax5/issue-717-band-memory
   - Removed Preference.save in the update band memory
 - [2026-11-04] Merge branch 'master' of http://github.com/mbridak/not1mm

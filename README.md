@@ -67,6 +67,19 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-10] Merge pull request #766 from df7cb/spotslib
+  - Restore the callsign SPACE refactor
+  - Track marked spots in an IsMarked column
+  - Merge origin/master into spotslib
+  - Move the spots store into its own library
+  - Merge pull request #736 from DJLax5/issue-721-grab-spot
+- [2026-12-09] Merge pull request #765 from df7cb/macros
+- [2026-12-10] Refactor macro editing
+- [2026-12-08] Merge pull request #763 from df7cb/test-fixes
+  - Add the missing FD-SRR and VHF-TOUR logs and fix their rules
+  - Keep FM and NFM distinct when translating to TCI
+  - Expect CQ WW's zone in NR as well
+  - Update the 6cm and 3cm band tests to the canonical values
 - [2026-12-07] Merge pull request #761 from df7cb/multis
   - @mbridak Fixes #762
   - Mark new multipliers in the bandmap
