@@ -258,12 +258,6 @@ input each county separated by a '/'.
         """The mapped exchange, not the column the base would read."""
         return self.multiplier_key(contact.get("Exchange1", ""))
 
-    def cabrillo_mode(self, mode: str) -> str:
-        """Phone is ``PH``; the digital modes keep their own names."""
-        if mode in ("LSB", "USB", "SSB", "FM", "AM"):
-            return "PH"
-        return super().cabrillo_mode(mode)
-
     def points(self):
         """3 points a contact, phone and CW alike.
 

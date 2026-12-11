@@ -484,31 +484,6 @@ S&P  F5:      {MYCALL}
         """The Sprint is one mode: the contest's own, not the setup's."""
         return self.Mode
 
-    def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode codes: RTTY and its relatives are ``RY``."""
-        mode = (mode or "").strip()
-        if mode in ("CW", "CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "SSB", "AM", "FM"):
-            return "PH"
-        if mode in (
-            "RTTY",
-            "RTTY-R",
-            "LSB-D",
-            "USB-D",
-            "AM-D",
-            "FM-D",
-            "DIGI-U",
-            "DIGI-L",
-            "RTTYR",
-            "PKTLSB",
-            "PKTUSB",
-            "FSK",
-            "FSK-R",
-        ):
-            return "RY"
-        return mode
-
     def cabrillo_qso_line(self, contact):
         """The Sprint line: both exchanges, in four parts."""
         parent = self.parent

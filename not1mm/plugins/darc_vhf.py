@@ -14,30 +14,19 @@ from PyQt6 import QtWidgets
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import distance
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import gen_edi
 
-_DIGITAL_MODES = {
-    "FT8",
-    "FT4",
-    "RTTY",
-    "PSK31",
-    "FSK441",
-    "MSK144",
-    "JT65",
-    "JT9",
-    "Q65",
-    "PKTUSB",
-    "PKTLSB",
-}
+_DIGITAL_MODES = {"RTTY", "FT8", "FT4", "PSK", "DIGI"}
 
 
 def _dupe_mode(mode: str) -> str:
     """Group a mode the way the band/mode duplicate check does."""
 
-    mode = str(mode).upper()
-    if mode in ("LSB", "USB", "SSB", "FM", "AM"):
+    mode = normalize_mode(mode)
+    if mode in ("SSB", "AM", "FM"):
         return "PH"
-    if mode.startswith("CW"):
+    if mode == "CW":
         return "CW"
     if mode in _DIGITAL_MODES:
         return "DI"
@@ -115,6 +104,12 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = sn
         parent.contact["Exchange1"] = grid
+
+    def cabrillo_mode(self, mode: str) -> str:
+        """FM is its own mode in this VHF contest."""
+        if normalize_mode(mode) == "FM":
+            return "FM"
+        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The locator is a field of its own in this contest's log."""

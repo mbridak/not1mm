@@ -56,13 +56,7 @@ class Contest(ContestBase):
         parent = self.parent
         if parent.contact_is_dupe:
             return 0
-        if parent.contact.get("Mode", "").upper() not in (
-            "CW",
-            "CW-U",
-            "CW-L",
-            "CW-R",
-            "CWR",
-        ):
+        if parent.contact.get("Mode", "") != "CW":
             return 0
         try:
             seniority = int(str(parent.contact.get("NR", "")).strip()[:2])

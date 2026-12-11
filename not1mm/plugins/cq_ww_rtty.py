@@ -12,24 +12,9 @@ import logging
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 logger = logging.getLogger(__name__)
-
-# The modes the sponsor wants written as RY; the rest of the Cabrillo mode
-# table is the base's.
-RTTY_MODES = (
-    "RTTY",
-    "RTTY-R",
-    "LSB-D",
-    "USB-D",
-    "AM-D",
-    "FM-D",
-    "DIGI-U",
-    "DIGI-L",
-    "RTTYR",
-    "PKTLSB",
-    "PKTUSB",
-)
 
 
 class Contest(ContestBase):
@@ -159,7 +144,7 @@ Please make sure you set the Mode to RTTY Above."""
 
     def cabrillo_mode(self, mode: str) -> str:
         """The digital modes the sponsor spells RY."""
-        if mode.strip() in RTTY_MODES:
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "RY"
         return super().cabrillo_mode(mode)
 

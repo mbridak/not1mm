@@ -46,7 +46,8 @@ def test_a_duplicate_scores_nothing():
         ("RTTY", "DI"),
         ("FT8", "DI"),
         ("FT4", "DI"),
-        ("OTHERMODE", "OTHER"),
+        # Unknown modes become the DIGI catch-all, which is digital.
+        ("OTHERMODE", "DI"),
     ],
 )
 def test_dupe_mode_groups_like_the_band_mode_check(mode, group):

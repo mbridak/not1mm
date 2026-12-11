@@ -14,20 +14,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import get_logged_band
-
-# The digital modes the sponsor's log checker wants written as one Cabrillo
-# mode.  Cabrillo itself knows only CW, PH, FM, RY and DG.
-_DIGITAL_MODES = (
-    "FT4",
-    "FT8",
-    "RTTY",
-    "PSK31",
-    "FSK441",
-    "MSK144",
-    "JT65",
-    "JT9",
-    "Q65",
-)
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 # A station in the Brazilian third call area is worth a second point.
 _PY3_PREFIXES = ("PY3", "PU3", "ZZ3", "PP3", "PX3")
@@ -100,14 +87,10 @@ class Contest(ContestBase):
         """The module never marked a multiplier; the count reads the log."""
 
     def cabrillo_mode(self, mode):
-        """The sponsor's digital modes are all ``DG``; phone is ``PH``."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "AM"):
-            return "PH"
-        if mode in _DIGITAL_MODES:
+        """The sponsor's digital modes are all ``DG``; the rest is the base's."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "DG"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The grid is the exchange: no reports, and the frequency in MHz."""

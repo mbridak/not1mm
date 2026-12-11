@@ -23,7 +23,7 @@ EMAIL: lz1abc@example.com
 QSO:  3505 CW 2026-11-21 1200 LZ1ABC        599 SF     DL1ABC        599 1     
 QSO:  3515 CW 2026-11-21 1202 LZ1ABC        599 SF     W1AW          599 5     
 QSO:  7025 CW 2026-11-21 1204 LZ1ABC        599 SF     JA1ABC        599 45    
-QSO:  3505 SSB 2026-11-21 1206 LZ1ABC        59  SF     LZ2XYZ        59  PD    
+QSO:  3505 PH 2026-11-21 1206 LZ1ABC        59  SF     LZ2XYZ        59  PD    
 QSO:  3505 CW 2026-11-21 1208 LZ1ABC        599 SF     DL1ABC        599 2     
-QSO:  7035 SSB 2026-11-21 1210 LZ1ABC        59  SF     PY1ABC        59  15    
+QSO:  7035 PH 2026-11-21 1210 LZ1ABC        59  SF     PY1ABC        59  15    
 END-OF-LOG:

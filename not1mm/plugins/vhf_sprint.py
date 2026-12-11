@@ -12,6 +12,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import band_mhz_of, distance, get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 
 class Contest(ContestBase):
@@ -93,24 +94,13 @@ class Contest(ContestBase):
         )
 
     def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode codes: the digital modes are ``DG``."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "AM"):
-            return "PH"
-        if mode in (
-            "FT8",
-            "FT4",
-            "RTTY",
-            "PSK31",
-            "FSK441",
-            "MSK144",
-            "JT65",
-            "JT9",
-            "Q65",
-        ):
+        """The sponsor's mode codes: FM is its own mode, digital is ``DG``."""
+        mode = normalize_mode(mode)
+        if mode == "FM":
+            return "FM"
+        if mode in DIGITAL_MODES:
             return "DG"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def recalculate_mults(self):
         """The module never marked its multipliers; the count reads the log."""

@@ -108,6 +108,7 @@ from not1mm.lib.i18n import (
     retranslate_all,
 )
 from not1mm.lib.multicast import Multicast
+from not1mm.lib.modes import adif_mode_pair, normalize_mode
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.new_contest import NewContest
 from not1mm.lib.preferences import Preferences
@@ -155,7 +156,6 @@ class MainWindow(QtWidgets.QMainWindow):
     dbname = fsutils.USER_DATA_PATH, "/ham.db"
     radio_state: typing.ClassVar = {}
     band_memory_key: typing.ClassVar = {}
-    worked_list: typing.ClassVar = {}
     cw_entry_visible = False
     last_focus = None
     oldtext = ""
@@ -1508,16 +1508,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.set_running(False)
                 return
 
-            if msg.get("cmd", "") == "GETWORKEDLIST":
-                result = self.database.get_calls_and_bands()
-                cmd = {}
-                cmd["cmd"] = "WORKED"
-                cmd["worked"] = result
-                cmd["dupe_type"] = getattr(self.contest, "dupe_type", 2)
-                if self.bandmap_window:
-                    self.bandmap_window.msg_from_main(cmd)
-                return
-
             if msg.get("cmd", "") == "SPOTNEAR":
                 # Show the spot near the VFO as gray hint, a dupe with "~".
                 self.spot_near = msg.get("call", "")
@@ -2216,8 +2206,6 @@ class MainWindow(QtWidgets.QMainWindow):
         Preferences.save()
         logger.debug("Selected contest: %s", f"{contest}")
         self.load_contest()
-        self.worked_list = self.database.get_calls_and_bands()
-        self.send_worked_list()
 
     def refill_dropdown(self, target, source) -> None:
         """
@@ -3298,27 +3286,6 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.setWindowTitle(line)
 
-    def send_worked_list(self) -> None:
-        """
-        Send message containing worked contacts and bands
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        cmd = {}
-        cmd["cmd"] = "WORKED"
-        cmd["worked"] = self.worked_list
-        cmd["dupe_type"] = getattr(self.contest, "dupe_type", 2)
-        logger.debug("%s", f"{cmd}")
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-
     def clearinputs(self) -> None:
         """
         Clears the text input fields and sets focus to callsign field.
@@ -3433,37 +3400,16 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self.contact["TS"] = datetime.datetime.now(datetime.UTC).isoformat(" ")[:19]
         self.contact["Call"] = self.callsign.text()
-        if self.contact.get("Mode") not in (
-            "CONTESTI",
-            "DOMINO",
-            "FSQ",
-            "FT8",
-            "FT4",
-            "HELL",
-            "IFKP",
-            "RTTY",
-            "PSK",
-            "PSK31",
-            "FSK441",
-            "MFSK",
-            "MSK144",
-            "MT63",
-            "OLIVIA",
-            "JS8",
-            "JT65",
-            "JT9",
-            "Q65",
-            "SCAMP",
-            "THOR",
-            "THRB",
-        ):
+        mode = normalize_mode(self.contact.get("Mode", ""))
+        if mode not in ("FT8", "FT4", "PSK", "RTTY", "DIGI"):
             self.contact["Freq"] = round(
                 float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
             )
             self.contact["QSXFreq"] = round(
                 float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
             )
-            self.contact["Mode"] = self.radio_state.get("mode", "")
+            mode = normalize_mode(self.radio_state.get("mode", ""))
+        self.contact["Mode"] = mode
         self.contact["Freq"] = round(float(self.radio_state.get("vfoa", 0.0)) / 1000, 2)
         self.contact["QSXFreq"] = round(
             float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
@@ -3486,6 +3432,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contact["IsOriginal"] = 1
         self.contact["ID"] = uuid.uuid4().hex
         self.contest.set_contact_vars()
+        self.contact["Mode"] = normalize_mode(self.contact.get("Mode", ""))
         self.contact["Points"] = self.contest.points()
         debug_output = f"{self.contact}"
         logger.debug(debug_output)
@@ -3501,7 +3448,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.contact_info["txfreq"] = self.n1mm.contact_info["rxfreq"] = (
                     self.n1mm.radio_info["Freq"]
                 )
-                self.n1mm.contact_info["mode"] = self.contact["Mode"]
+                self.n1mm.contact_info["mode"] = adif_mode_pair(self.contact["Mode"])[0]
                 self.n1mm.contact_info["contestname"] = self.contact[
                     "ContestName"
                 ].replace("-", "")
@@ -3567,8 +3514,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.server_channel.send_as_json(self.contact)
             except OSError as err:
                 logger.warning("%s", err)
-        self.worked_list = self.database.get_calls_and_bands()
-        self.send_worked_list()
         self.clearinputs()
         self.update_rtc_xml()
         cmd = {}

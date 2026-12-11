@@ -14,6 +14,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import band_mhz_of, distance
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import gen_edi
 
 
@@ -114,6 +115,12 @@ class Contest(ContestBase):
         )
 
         return max(1, int(kilometers * band_mult * mode_mult))
+
+    def cabrillo_mode(self, mode: str) -> str:
+        """FM is its own mode in this VHF contest."""
+        if normalize_mode(mode) == "FM":
+            return "FM"
+        return super().cabrillo_mode(mode)
 
     def edi(self):
         """Write the EDI log the sponsor wants."""

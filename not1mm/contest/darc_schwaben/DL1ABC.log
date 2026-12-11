@@ -21,13 +21,13 @@ ADDRESS-POSTALCODE: 00000
 ADDRESS-COUNTRY: Germany
 EMAIL: dl1abc@example.com
 QSO: 14025 CW 2026-08-01 0012 DL1ABC        599 A01          OK2ABC        599 P01         
-QSO: 14025 SSB 2026-08-01 0012 DL1ABC        59  A01          DL1ABC        59  B02         
-QSO: 14025 SSB 2026-08-01 0012 DL1ABC        59  A01          OK2ABC        59  P01         
+QSO: 14025 PH 2026-08-01 0012 DL1ABC        59  A01          DL1ABC        59  B02         
+QSO: 14025 PH 2026-08-01 0012 DL1ABC        59  A01          OK2ABC        59  P01         
 QSO:  7030 CW 2026-08-01 0012 DL1ABC        599 A01          OK2ABC        599 P01         
 QSO:  7030 CW 2026-08-01 0012 DL1ABC        599 A01          DL1ABC        599 B02         
 QSO: 14025 CW 2026-08-01 0012 DL1ABC        599 A01          N0AX          599 P01         
 QSO: 21040 CW 2026-08-01 0012 DL1ABC        599 A01          JA1ABC        599 NM          
 QSO:  7030 CW 2026-08-01 0012 DL1ABC        599 A01          W1AW          599 P01         
 QSO: 14025 CW 2026-08-01 0012 DL1ABC        599 A01          OK2ABC        599 P01         
-QSO: 28050 SSB 2026-08-01 0012 DL1ABC        59  A01          PY1ABC        59  C03         
+QSO: 28050 PH 2026-08-01 0012 DL1ABC        59  A01          PY1ABC        59  C03         
 END-OF-LOG:

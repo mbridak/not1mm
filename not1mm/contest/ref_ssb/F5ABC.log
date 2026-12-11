@@ -20,11 +20,11 @@ ADDRESS-STATE-PROVINCE:
 ADDRESS-POSTALCODE: 00000
 ADDRESS-COUNTRY: France
 EMAIL: f5abc@example.com
-QSO:  3505 SSB 2026-01-24 0600 F5ABC         59  75     F6XYZ         59  2A    
-QSO:  3515 SSB 2026-01-24 0602 F5ABC         59  75     DL1ABC        59  1     
-QSO:  7025 SSB 2026-01-24 0604 F5ABC         59  75     K6GTE         59  5     
-QSO:  3505 SSB 2026-01-24 0606 F5ABC         59  75     F6XYZ         59  2A    
-QSO:  7035 SSB 2026-01-24 0608 F5ABC         59  75     F5DEF         59  75    
-QSO:  7045 SSB 2026-01-24 0610 F5ABC         59  75     DL1ABC        59  2     
-QSO:  3525 SSB 2026-01-24 0612 F5ABC         59  75     K6GTE         59  6     
+QSO:  3505 PH 2026-01-24 0600 F5ABC         59  75     F6XYZ         59  2A    
+QSO:  3515 PH 2026-01-24 0602 F5ABC         59  75     DL1ABC        59  1     
+QSO:  7025 PH 2026-01-24 0604 F5ABC         59  75     K6GTE         59  5     
+QSO:  3505 PH 2026-01-24 0606 F5ABC         59  75     F6XYZ         59  2A    
+QSO:  7035 PH 2026-01-24 0608 F5ABC         59  75     F5DEF         59  75    
+QSO:  7045 PH 2026-01-24 0610 F5ABC         59  75     DL1ABC        59  2     
+QSO:  3525 PH 2026-01-24 0612 F5ABC         59  75     K6GTE         59  6     
 END-OF-LOG:

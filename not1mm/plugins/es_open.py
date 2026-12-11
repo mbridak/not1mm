@@ -15,6 +15,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 from not1mm.lib.contest import ContestBase, period_dupe_check
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix
+from not1mm.lib.modes import normalize_mode
 
 
 class Contest(ContestBase):
@@ -67,10 +68,10 @@ class Contest(ContestBase):
             parent.contact.get("Call", "")
         ):
             return 0
-        mode = parent.contact.get("Mode", "").upper()
-        if mode in ("SSB", "USB", "LSB", "FM", "AM", "PH"):
+        mode = normalize_mode(parent.contact.get("Mode", ""))
+        if mode in ("SSB", "AM", "FM"):
             return 1
-        if mode in ("CW", "CW-U", "CW-L", "CW-R", "CWR"):
+        if mode == "CW":
             return 2
         return 0
 

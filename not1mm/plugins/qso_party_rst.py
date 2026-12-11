@@ -31,6 +31,7 @@ Cabrillo name:	QSO_PARTY
 """
 
 from not1mm.lib.contest import ContestBase
+from not1mm.lib.modes import normalize_mode
 
 
 class Contest(ContestBase):
@@ -81,8 +82,8 @@ class Contest(ContestBase):
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the reports from the live mode: RS on phone, RST elsewhere."""
-        qso_mode = str(self.parent.radio_state.get("mode", "") or "").upper()
-        if qso_mode in ("LSB", "USB", "SSB", "FM", "AM"):
+        qso_mode = normalize_mode(self.parent.radio_state.get("mode", ""))
+        if qso_mode in ("SSB", "AM", "FM"):
             report = "59"
         elif qso_mode:
             report = "599"
@@ -95,21 +96,6 @@ class Contest(ContestBase):
         cmd = {"cmd": "UPDATELOG"}
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """Phone is ``PH`` and RTTY is ``RY``.
-
-        The generic template deliberately leaves the digital mode names alone
-        ("dont simplify digital mode names"), so only the two Cabrillo names
-        that must not be spelled any other way are mapped.
-        """
-        if mode in ("LSB", "USB", "SSB", "FM", "AM"):
-            return "PH"
-        if mode == "RTTY":
-            return "RY"
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        return mode
 
     def cabrillo_qso_lines(self, contact):
         """One line per county pair, for a contact on a county line."""

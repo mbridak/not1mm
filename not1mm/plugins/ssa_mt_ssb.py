@@ -11,6 +11,7 @@ Find rules at: https://hfcontest.ssa.se/ssa-mt/regler.html
 #   QSO points: 2 per valid QSO
 
 from not1mm.lib.contest import ContestBase, output_cabrillo_line
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 from not1mm.lib.version import __version__
 
 VALID_LOCATORS = {
@@ -213,20 +214,8 @@ class Contest(ContestBase):
         return {"locator": self.show_mults()}
 
     def cabrillo_mode(self, mode):
-        """The sponsor's mode codes: every digital mode is DG, AM is phone."""
-        if mode in ("LSB", "USB", "AM"):
-            return "PH"
-        if mode in (
-            "FT8",
-            "FT4",
-            "RTTY",
-            "PSK31",
-            "FSK441",
-            "MSK144",
-            "JT65",
-            "JT9",
-            "Q65",
-        ):
+        """The sponsor's mode codes: every digital mode is DG."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "DG"
         return super().cabrillo_mode(mode)
 

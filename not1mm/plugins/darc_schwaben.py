@@ -109,12 +109,6 @@ class Contest(ContestBase):
         prefill["NR"] = str(fields.get("NR", "") or "")
         return prefill
 
-    def cabrillo_mode(self, mode):
-        """FM is a phone mode in this contest's Cabrillo log."""
-        if mode == "FM":
-            return "PH"
-        return super().cabrillo_mode(mode)
-
     def cabrillo_qso_line(self, contact):
         """The exchange written with a locator beside the DOK, 12 wide."""
         the_date_and_time = contact.get("TS", "")

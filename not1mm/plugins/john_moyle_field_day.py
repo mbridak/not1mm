@@ -17,9 +17,10 @@ import datetime
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix, get_logged_band
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import contest_time
 
-_PHONE_MODES = ("LSB", "USB", "SSB", "FM", "AM")
+_PHONE_MODES = ("SSB", "AM", "FM")
 
 # primary_pfx for Australia, New Zealand and Papua New Guinea (cty.json maps
 # VK/VL/VJ/VI/AX -> VK and ZL/ZM/ZK -> ZL).  Only these stations give mults and
@@ -68,9 +69,10 @@ def _band_from_contact(contact: dict) -> str:
 
 def _mode_group(mode: str) -> str:
     """Group a radio mode into PH, CW or OTHER per the JMMFD rules."""
+    mode = normalize_mode(mode)
     if mode in _PHONE_MODES:
         return "PH"
-    if str(mode).startswith("CW"):
+    if mode == "CW":
         return "CW"
     return "OTHER"
 
@@ -180,9 +182,9 @@ class Contest(ContestBase):
             return super().mult_sql(slot)
         return (
             "CASE WHEN CountryPrefix IN ('VK','ZL','P2') AND WPXPrefix <> '' "
-            "AND (Mode IN ('LSB','USB','SSB','FM','AM') OR Mode LIKE 'CW%') "
+            "AND Mode IN ('SSB','AM','FM','CW') "
             "THEN WPXPrefix || ':' || "
-            "CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH' ELSE 'CW' END "
+            "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' ELSE 'CW' END "
             "|| ':' || "
             "CASE WHEN CAST(substr(TS,12,2) AS INTEGER) < 1 THEN 7 "
             "ELSE (CAST(substr(TS,12,2) AS INTEGER) - 1) / 3 END END"
@@ -307,8 +309,8 @@ class Contest(ContestBase):
             and ContestNR = ?
             and TS >= ?
             and TS < ?
-            and CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH'
-                     WHEN Mode like 'CW%' THEN 'CW'
+            and CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
+                     WHEN Mode = 'CW' THEN 'CW'
                      ELSE 'OTHER' END = ?
             ;""",
             (
@@ -323,12 +325,6 @@ class Contest(ContestBase):
         if result:
             return result
         return {"isdupe": False}
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """FM is a phone contact here, as the module wrote it."""
-        if mode == "FM":
-            return "PH"
-        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The JMMFD line: the sponsor's frequency token and padded serials."""

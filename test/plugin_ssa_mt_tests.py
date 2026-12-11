@@ -135,7 +135,7 @@ def test_the_sql_key_is_the_substring(plugin):
         ("RTTY", "DG"),
         ("PSK31", "DG"),
         ("FT8", "DG"),
-        ("SSB", "SSB"),
+        ("SSB", "PH"),
     ],
 )
 def test_the_cabrillo_mode_codes(plugin, mode, expected):

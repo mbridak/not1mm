@@ -98,21 +98,6 @@ input each county separated by a '/'.
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def cabrillo_mode(self, mode: str) -> str:
-        """Phone is ``PH`` and RTTY is ``RY``.
-
-        The generic template deliberately leaves the digital mode names alone
-        ("dont simplify digital mode names"), so only the two Cabrillo names
-        that must not be spelled any other way are mapped.
-        """
-        if mode in ("LSB", "USB", "SSB", "FM", "AM"):
-            return "PH"
-        if mode == "RTTY":
-            return "RY"
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        return mode
-
     def cabrillo_qso_lines(self, contact):
         """One line per county pair, for a contact on a county line."""
         parent = self.parent

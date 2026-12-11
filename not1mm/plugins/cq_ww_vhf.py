@@ -12,25 +12,9 @@ import logging
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 logger = logging.getLogger(__name__)
-
-# The digital modes the sponsor writes as DG.
-DIGITAL_MODES = (
-    "FT8",
-    "FT4",
-    "MSK144",
-    "Q65",
-    "FSK441",
-    "JT65",
-    "JT9",
-    "PSK31",
-    "BPSK31",
-    "PSK63",
-    "BPSK63",
-    "PSK125",
-    "BPSK125",
-)
 
 
 def normalize_grid(text: str) -> str:
@@ -188,11 +172,12 @@ class Contest(ContestBase):
         return category_mode(self.parent.contest_settings.get("ModeCategory", ""))
 
     def cabrillo_mode(self, mode: str) -> str:
-        """The VHF QSO mode codes: CW, PH, FM, RY and DG."""
+        """The VHF QSO mode codes: CW, PH, FM and DG."""
+        mode = normalize_mode(mode)
+        if mode == "FM":
+            return "FM"
         if mode in DIGITAL_MODES:
             return "DG"
-        if mode == "AM":
-            return "PH"
         return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):

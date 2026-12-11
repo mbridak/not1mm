@@ -70,6 +70,7 @@ from not1mm.lib.fields import (
     FIELD_SPECS,
     parse_entry_window_info,
 )
+from not1mm.lib.modes import default_cabrillo_mode, normalize_mode
 from not1mm.lib.plugin_common import gen_adif, get_points
 
 logger = logging.getLogger(__name__)
@@ -329,7 +330,7 @@ def period_dupe_check(
     :func:`plugin_common.contest_time`), so a re-scored or imported log is
     judged against the clock it was logged on rather than the wall clock.
     """
-    mode = parent.radio_state.get("mode", "")
+    mode = normalize_mode(parent.radio_state.get("mode", ""))
     start = datetime.datetime.strptime(
         parent.contest_settings.get("StartDate", ""), "%Y-%m-%d %H:%M:%S"
     )
@@ -737,7 +738,7 @@ class ContestBase:
             self.DupeType,
             call,
             band,
-            mode,
+            normalize_mode(mode),
             self.specific_contest_check_dupe,
         )
 
@@ -794,8 +795,9 @@ class ContestBase:
                 type=self.mult_type_name(slot),
                 value=self.mult_value(slot, contact),
                 is_new=bool(self.is_new_mult(slot, contact)),
+                per=per,
             )
-            for slot, name, key, _ in self._mult_slots()
+            for slot, name, key, per in self._mult_slots()
         )
 
     def contact_info(self, call, band=None, mode=None, contact=None):
@@ -1305,27 +1307,16 @@ class ContestBase:
 
         Cabrillo knows five -- CW, PH, FM, RY and DG
         (https://wwrof.org/cabrillo/cabrillo-qso-data/) -- so RTTY is written
-        ``RY`` and never ``RTTY``.  The PSK sub-codes are a sponsor's, not
-        Cabrillo's: the Russian WW PSK Contest asks for BPSK31/BPSK63/BPSK125
-        as ``PS``/``PM``/``PO``
+        ``RY`` and never ``RTTY``.  FM is normally phone; a VHF/UHF sponsor
+        that scores it as its own mode overrides this.  The PSK sub-codes are
+        a sponsor's, not Cabrillo's: the Russian WW PSK Contest asks for
+        BPSK31/BPSK63/BPSK125 as ``PS``/``PM``/``PO``
         (https://www.rdrclub.ru/index.php/russian-ww-psk-contest/49-rus-ww-psk-rules).
         RSGB counts them differently -- PSK63 is ``PS`` there
         (https://www.rsgbcc.org/hf/rules/2025/rautumn.shtml) -- so a contest
         that follows another sponsor overrides this method.
         """
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB"):
-            return "PH"
-        if mode == "RTTY":
-            return "RY"
-        if mode in ("PSK31", "BPSK31"):
-            return "PS"
-        if mode in ("PSK63", "BPSK63"):
-            return "PM"
-        if mode in ("PSK125", "BPSK125"):
-            return "PO"
-        return mode
+        return default_cabrillo_mode(mode)
 
     def cabrillo_qso_lines(self, contact):
         """The ``QSO:`` lines for one contact.

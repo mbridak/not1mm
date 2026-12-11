@@ -32,8 +32,8 @@ SOURCES = ["qso_party_rst", "qso_party_sn"]
         ("FT4", 2),
         ("RTTY", 2),
         ("PSK31", 2),
-        # anything the docstring does not name scores nothing
-        ("SSTV", 0),
+        # DIGI is the catch-all digital mode, so SSTV counts as digital
+        ("SSTV", 2),
         ("", 0),
     ],
 )

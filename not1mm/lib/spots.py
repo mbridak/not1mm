@@ -16,7 +16,8 @@ from datetime import UTC, datetime
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 from not1mm.lib import contact_info
-from not1mm.lib.ham_utility import band2banddef, khz2banddef
+from not1mm.lib.ham_utility import band2banddef, khz2banddef, mode_from_freq
+from not1mm.lib.modes import logged_mode_clears, normalize_mode
 from not1mm.lib.preferences import Preferences
 
 logger = logging.getLogger(__name__)
@@ -24,23 +25,40 @@ logger = logging.getLogger(__name__)
 AGE_INTERVAL = 2000
 CLEAR_FREQ = 0.1  # 100 Hz
 
-# A cluster comment names the mode when the spot is not a phone spot; the
-# rig's own mode is the fallback, so a dupe check by band+mode still works.
+# Spot comment tokens that can sensibly appear in cluster spots that name the
+# mode.  The token is raw; the stored value is its internal normalized form.
 _SPOT_MODE_TOKENS = (
-    ("FT8", "FT8"),
-    ("FT4", "FT4"),
-    ("RTTY", "RTTY"),
-    ("CW", "CW"),
+    "CW",
+    "USB",
+    "LSB",
+    "SSB",
+    "AM",
+    "FM",
+    "FT8",
+    "FT4",
+    "PSK31",
+    "PSK63",
+    "PSK",
+    "RTTY",
 )
 
 
-def spot_mode(spot: dict, radio_mode: str) -> str:
-    """The mode to dupe-check a cluster spot against."""
-    comment = spot.get("comment", "") or ""
-    for token, mode in _SPOT_MODE_TOKENS:
+def spot_mode(spot: dict, radio_mode: str, freq_khz=None) -> str:
+    """The internal mode of a cluster spot.
+
+    The comment wins, then the band's CW/SSB edges, then the rig's mode.
+    """
+    comment = (spot.get("comment", "") or "").upper()
+    for token in _SPOT_MODE_TOKENS:
         if token in comment:
-            return mode
-    return spot.get("mode", "") or radio_mode
+            return normalize_mode(token)
+    if freq_khz is None:
+        freq_khz = spot.get("freq")
+    if freq_khz is not None:
+        derived = mode_from_freq(freq_khz)
+        if derived:
+            return normalize_mode(derived)
+    return normalize_mode(spot.get("mode", "")) or normalize_mode(radio_mode)
 
 
 def is_new_mult_spot(spot: dict) -> bool:
@@ -105,6 +123,7 @@ class Spots(QObject):
         self.cursor.execute(
             "CREATE INDEX spot_call_freq_idx ON spots (callsign, freq);"
         )
+        self.cursor.execute("CREATE INDEX spot_ts_marked_idx ON spots (ts, IsMarked);")
 
         self.db.commit()
 
@@ -125,6 +144,13 @@ class Spots(QObject):
         if self.agetime:
             self.delete_spots(self.agetime)
 
+    def _radio_mode(self) -> str:
+        """The rig's current raw mode, when there is a main window."""
+        main = self.main_window
+        if main is None:
+            return ""
+        return getattr(main, "radio_state", {}).get("mode", "")
+
     def ingest(self, spot: dict) -> None:
         """Take a raw cluster spot: enrich it, store it, notify the view.
 
@@ -143,18 +169,19 @@ class Spots(QObject):
     def enrich(self, spot: dict) -> None:
         """Tag *spot* with its contact_info answers.
 
-        The bandmap colours a spot that is a new multiplier; the contest's
-        ``contact_info()`` answers that from the call alone.  The band and mode
-        used for the lookup come from the spot's frequency and comment.
+        The spot stores the same internal mode as DXLOG.Mode; enrichment is
+        skipped without a contest, but the mode is still filled in.
         """
+        mode = spot_mode(spot, self._radio_mode(), spot.get("freq"))
+        spot["mode"] = mode
+
         main = self.main_window
-        if main is None or getattr(main, "contest", None) is None:
+        contest = getattr(main, "contest", None) if main is not None else None
+        if main is None or contest is None:
             return
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
-        radio_state = getattr(main, "radio_state", {})
-        mode = spot_mode(spot, radio_state.get("mode", ""))
         call = spot.get("dx") or spot.get("callsign", "")
-        info = contact_info.build(main, main.contest, call, band=band, mode=mode)
+        info = contact_info.build(main, contest, call, band=band, mode=mode)
         spot.update(spot_fields(info))
 
     def mark(
@@ -173,8 +200,8 @@ class Spots(QObject):
         the VFO instead of piling up.  Otherwise an identical callsign and
         frequency is replaced, so pressing Mark twice does not duplicate it.
         """
+        band = khz2banddef(freq, unknown_band=True)
         if replace:
-            band = khz2banddef(freq, unknown_band=True)
             self.cursor.execute(
                 "delete from spots where callsign = ? and freq between ? and ?",
                 (callsign, band.start, band.end),
@@ -187,16 +214,19 @@ class Spots(QObject):
             self.cursor.execute(delete_q, (callsign, freq))
         self.db.commit()
 
-        self.addspot(
-            {
-                "callsign": callsign,
-                "freq": freq,
-                "mode": "DX",
-                "comment": comment,
-                "IsMarked": marked,
-            },
-            clear_freq=True,
-        )
+        mode = normalize_mode(self._radio_mode()) or "DIGI"
+        spot = {
+            "callsign": callsign,
+            "freq": freq,
+            "mode": mode,
+            "comment": comment,
+            "IsMarked": marked,
+        }
+        main = self.main_window
+        contest = getattr(main, "contest", None) if main is not None else None
+        if callsign != "CQ" and contest is not None:
+            spot["IsDupe"] = int(bool(contest.is_dupe(callsign, band.band_mhz, mode)))
+        self.addspot(spot, clear_freq=True)
 
     def contact_logged(self, contest, contact: dict) -> None:
         """Un-green spots the just-logged contact has made worked.
@@ -208,8 +238,8 @@ class Spots(QObject):
         self.clear_marks(contact.get("Call", ""), contact.get("Band", 0.0))
         if contest is None:
             return
-        values = [mult.value for mult in contest.contact_mults(contact)]
-        self.clear_multipliers(contact.get("Band", 0.0), values)
+        self.clear_multipliers(contact, contest.contact_mults(contact))
+        self.refresh_dupes(contest, contact)
 
     def clear_marks(self, callsign: str, band: float) -> None:
         """Remove the marks for a call on one band (it was just worked)."""
@@ -333,27 +363,74 @@ class Spots(QObject):
         if inserted:
             self.changed.emit()
 
-    def clear_multipliers(self, band: float, values) -> bool:
+    def clear_multipliers(self, contact: dict, mults) -> bool:
         """Clear the new-mult flag on spots that match a just-logged contact.
 
-        For each of the three multiplier slots, a spot carrying the same value
-        on the same band is no longer a new multiplier.  Returns whether any
-        row changed, so the caller can skip a redraw.
+        Each slot is cleared over the columns the contest counts it per
+        (``MultInfo.per``): nothing for a global multiplier, Band, Mode, or
+        both.  A specific digital QSO also clears the generic DIGI spots.
+        Returns whether any row changed.
         """
+        band = float(contact.get("Band", 0.0) or 0.0)
+        mode = normalize_mode(contact.get("Mode", ""))
         changed = False
-        for slot, value in enumerate(list(values)[:3], start=1):
-            if value in (None, ""):
+        for slot, mult in enumerate(list(mults)[:3], start=1):
+            if mult.value in (None, ""):
                 continue
+            where = [f"Multiplier{slot} = ?"]
+            params = [str(mult.value)]
+            if "Band" in mult.per:
+                where.append("band = ?")
+                params.append(band)
+            if "Mode" in mult.per:
+                modes = logged_mode_clears(mode)
+                if not modes:
+                    continue
+                where.append(f"mode IN ({', '.join('?' for _ in modes)})")
+                params.extend(modes)
             self.cursor.execute(
                 f"update spots set IsMultiplier{slot} = 0 "
-                f"where Multiplier{slot} = ? and band = ?",
-                (str(value), float(band)),
+                f"where {' and '.join(where)}",
+                tuple(params),
             )
             changed = changed or self.cursor.rowcount > 0
         self.db.commit()
         if changed:
             self.changed.emit()
         return changed
+
+    def refresh_dupes(self, contest, contact: dict) -> None:
+        """Recompute ``IsDupe`` on the spots for the call just logged.
+
+        Types 1-4 can answer for each spot's own band/mode.  A DupeType 5 hook
+        is still entry-contact based -- fixing that needs a spot-aware hook --
+        so for those only the logged band and mode are refreshed.
+        """
+        call = contact.get("Call", "")
+        if not call:
+            return
+        band = float(contact.get("Band", 0.0) or 0.0)
+        mode = normalize_mode(contact.get("Mode", ""))
+        query = "select rowid, * from spots where callsign = ?"
+        params = [call]
+        if getattr(contest, "DupeType", 0) == 5:
+            query += " and band = ? and mode = ?"
+            params.extend([band, mode])
+        self.cursor.execute(query, tuple(params))
+        rows = self.cursor.fetchall()
+        changed = False
+        for row in rows:
+            spot_mode = row.get("mode") or mode
+            is_dupe = int(bool(contest.is_dupe(call, row.get("band"), spot_mode)))
+            if is_dupe != row.get("IsDupe"):
+                self.cursor.execute(
+                    "update spots set IsDupe = ? where rowid = ?",
+                    (is_dupe, row["rowid"]),
+                )
+                changed = True
+        self.db.commit()
+        if changed:
+            self.changed.emit()
 
     def set_marked(
         self,

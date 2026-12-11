@@ -19,6 +19,7 @@ from not1mm import fsutils
 from not1mm.lib.database import DataBase
 from not1mm.lib.edit_contact import EditContact
 from not1mm.lib.i18n import load_ui
+from not1mm.lib.modes import adif_mode_pair
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.preferences import Preferences
 
@@ -366,7 +367,7 @@ class LogWindow(QDockWidget):
             self.n1mm.contact_info["operator"] = self.contact["Operator"]
             self.n1mm.contact_info["mycall"] = self.contact["Operator"]
             self.n1mm.contact_info["band"] = self.contact["Band"]
-            self.n1mm.contact_info["mode"] = self.contact["Mode"]
+            self.n1mm.contact_info["mode"] = adif_mode_pair(self.contact["Mode"])[0]
             self.n1mm.contact_info["stationprefix"] = self.contact["StationPrefix"]
             self.n1mm.contact_info["continent"] = self.contact["Continent"]
             self.n1mm.contact_info["gridsquare"] = self.contact["GridSquare"]
@@ -481,7 +482,7 @@ class LogWindow(QDockWidget):
             self.n1mm.contact_info["mycall"] = self.contact["Operator"]
             # self.n1mm.contact_info[""] = self.contact[""]
             self.n1mm.contact_info["band"] = self.contact["Band"]
-            self.n1mm.contact_info["mode"] = self.contact["Mode"]
+            self.n1mm.contact_info["mode"] = adif_mode_pair(self.contact["Mode"])[0]
             self.n1mm.contact_info["stationprefix"] = self.contact["StationPrefix"]
             self.n1mm.contact_info["continent"] = self.contact["Continent"]
             self.n1mm.contact_info["gridsquare"] = self.contact["GridSquare"]

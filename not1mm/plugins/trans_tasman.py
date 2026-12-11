@@ -18,9 +18,10 @@ import datetime
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix, get_logged_band
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import contest_time
 
-_PHONE_MODES = ("LSB", "USB", "SSB", "FM", "AM")
+_PHONE_MODES = ("SSB", "AM", "FM")
 
 # Prefixes used by stations operating within Australia or New Zealand and
 # their external territories (eg VK9, VK0, ZK, ZM). cty.json maps the entities
@@ -44,9 +45,10 @@ def _mode_group(mode: str) -> str:
 
     SSB, CW and Digital (RTTY/PSK) are the three allowed mode classes.
     """
+    mode = normalize_mode(mode)
     if mode in _PHONE_MODES:
         return "PH"
-    if str(mode).startswith("CW"):
+    if mode == "CW":
         return "CW"
     return "DIGI"
 
@@ -222,8 +224,8 @@ class Contest(ContestBase):
             and ContestNR = ?
             and TS >= ?
             and TS < ?
-            and CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH'
-                     WHEN Mode like 'CW%' THEN 'CW'
+            and CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
+                     WHEN Mode = 'CW' THEN 'CW'
                      ELSE 'DIGI' END = ?
             ;"""
 
@@ -320,23 +322,6 @@ class Contest(ContestBase):
             )
             seen_mult.add(mult_key)
             parent.database.change_contact(contact)
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode groups: phone is written ``PH``, digital as Cabrillo says.
-
-        The module grouped SSB, AM and FM with the phone modes -- and anything
-        that was not CW, RTTY or PSK as well.  The base knows only
-        ``LSB``/``USB`` as phone, and it is the base that writes RTTY ``RY``
-        (the standing rule) and the PSK sub-codes ``PS``/``PM``/``PO``, so both
-        are spelled out here.
-        """
-        if mode.startswith("CW"):
-            return "CW"
-        if mode.startswith("RTTY"):
-            return "RY"
-        if mode.startswith(("PSK", "BPSK")):
-            return super().cabrillo_mode(mode)
-        return "PH"
 
     def cabrillo_qso_line(self, contact):
         """The serials are printed three digits wide, from the integer column."""

@@ -120,8 +120,6 @@ class BandMapWindow(QDockWidget):
     bandwidth = 0
     bandwidth_mark = []  # noqa: RUF012
     spot_near = ("", False)
-    worked_list = {}  # noqa: RUF012
-    dupe_type = 2  # default: work each band
     multicast_interface = None
     text_color = QColor(45, 45, 45)
     worked_color = QColor(128, 128, 128)
@@ -177,15 +175,9 @@ class BandMapWindow(QDockWidget):
         self.update_timer.start(UPDATE_INTERVAL)
         self.setDarkMode()
         self.update()
-        self.request_workedlist()
 
     def setActive(self, mode: bool):
         self.active = bool(mode)
-        self.request_workedlist()
-
-    def is_dupe(self, call: str) -> bool:
-        """Return True if the call is worked on the current band."""
-        return self.currentBand.band_mhz in self.worked_list.get(call, [])
 
     def spots_after(self, spots: list, call: str) -> list:
         """
@@ -233,13 +225,13 @@ class BandMapWindow(QDockWidget):
             spots,
             key=lambda spot: (
                 abs(spot.get("freq") - self.rx_freq),
-                self.is_dupe(spot.get("callsign")),
+                bool(spot.get("IsDupe")),
                 spot.get("callsign"),
             ),
             default={},
         )
         call = spot.get("callsign", "")
-        self.set_spot_near(call, self.is_dupe(call))
+        self.set_spot_near(call, bool(spot.get("IsDupe")))
 
     def tune_to_spot(self, spot: dict) -> None:
         """Tune to the spot."""
@@ -282,7 +274,7 @@ class BandMapWindow(QDockWidget):
                 )[::-1]
             # Skip the dupes.
             for spot in self.spots_after(spots, packet.get("call", "")):
-                if not self.is_dupe(spot.get("callsign")):
+                if not spot.get("IsDupe"):
                     self.tune_to_spot(spot)
                     break
             return
@@ -298,12 +290,6 @@ class BandMapWindow(QDockWidget):
                 cmd["freq"] = spot.get("freq", self.rx_freq)
                 cmd["spot"] = spot.get("callsign", "")
                 self.message.emit(cmd)
-            return
-        if packet.get("cmd", "") == "WORKED":
-            self.worked_list = packet.get("worked", {})
-            self.dupe_type = packet.get("dupe_type", 2)
-            logger.debug("%s", f"{self.worked_list}")
-            self.mark_dirty()
             return
         if packet.get("cmd", "") == "CALLCHANGED":
             call = packet.get("call", "")
@@ -355,12 +341,6 @@ class BandMapWindow(QDockWidget):
             cmd["freq"] = item.property("freq")
             cmd["spot"] = item.toPlainText().split()[0]
             self.message.emit(cmd)
-
-    def request_workedlist(self):
-        """Request worked call list from logger"""
-        cmd = {}
-        cmd["cmd"] = "GETWORKEDLIST"
-        self.message.emit(cmd)
 
     def mark_dirty(self):
         """Note that the store changed; the refresh timer does the redraw."""
@@ -567,13 +547,8 @@ class BandMapWindow(QDockWidget):
                         pen_color = self.dark_mult_color
                     else:
                         pen_color = self.light_mult_color
-                if items.get("callsign") in self.worked_list:
-                    call_bandlist = self.worked_list.get(items.get("callsign"))
-                    if (
-                        self.dupe_type == 1
-                        or self.currentBand.band_mhz in call_bandlist
-                    ):
-                        pen_color = self.worked_color
+                if items.get("IsDupe"):
+                    pen_color = self.worked_color
                 freq_y = (
                     (items.get("freq") - self.currentBand.start) / step
                 ) * PIXELSPERSTEP

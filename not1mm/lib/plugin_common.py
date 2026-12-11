@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 )
 
 from not1mm.lib.ham_utility import get_adif_band, get_not1mm_band
+from not1mm.lib.modes import adif_mode_pair, normalize_adif_mode
 from not1mm.lib.preferences import Preferences
 from not1mm.lib.version import __version__
 
@@ -220,15 +221,15 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                     ...
 
                 try:
-                    if themode in ("USB", "LSB"):
+                    adif_mode, adif_submode = adif_mode_pair(themode)
+                    print(
+                        f"<MODE:{len(adif_mode)}>{adif_mode}",
+                        end="\r\n",
+                        file=file_descriptor,
+                    )
+                    if adif_submode:
                         print(
-                            f"<MODE:3>SSB\r\n<SUBMODE:{len(themode)}>{themode}",
-                            end="\r\n",
-                            file=file_descriptor,
-                        )
-                    else:
-                        print(
-                            f"<MODE:{len(themode)}>{themode}",
+                            f"<SUBMODE:{len(adif_submode)}>{adif_submode}",
                             end="\r\n",
                             file=file_descriptor,
                         )
@@ -825,10 +826,10 @@ def imp_adif(self):
         else:
             this_contact["QSXFreq"] = 0.0
 
-        if q.get("MODE"):
-            this_contact["Mode"] = q.get("MODE")
-        elif q.get("SUBMODE"):
-            this_contact["Mode"] = q.get("SUBMODE")
+        if q.get("MODE") or q.get("SUBMODE"):
+            this_contact["Mode"] = normalize_adif_mode(
+                q.get("MODE") or q.get("SUBMODE"), q.get("SUBMODE")
+            )
         else:
             logger.debug("Mode not found in QSO #{q_num+1}")
             self.progress_dialog.close()

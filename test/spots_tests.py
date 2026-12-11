@@ -85,12 +85,20 @@ def test_is_new_mult_spot_reads_any_of_the_three_bits():
     assert is_new_mult_spot({}) is False
 
 
+def _mults(*values, per=("Band",)):
+    return [
+        MultInfo(name="M", type="m", value=value, is_new=True, per=per)
+        for value in values
+    ]
+
+
 def test_logging_clears_the_matching_spot():
     database = Spots()
     database.addspot(
         {"callsign": "DL1ABC", "freq": 14020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
-    assert database.clear_multipliers(14.0, ["DL", "14", None]) is True
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("DL", "14", None)) is True
     assert database.getspots()[0]["IsMultiplier1"] == 0
 
 
@@ -99,7 +107,8 @@ def test_logging_leaves_another_bands_spot_alone():
     database.addspot(
         {"callsign": "DL1ABC", "freq": 7020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
-    assert database.clear_multipliers(14.0, ["DL", None, None]) is False
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("DL", None, None)) is False
     assert database.getspots()[0]["IsMultiplier1"] == 1
 
 
@@ -108,7 +117,8 @@ def test_logging_leaves_a_different_value_alone():
     database.addspot(
         {"callsign": "DL1ABC", "freq": 14020.0, "Multiplier1": "DL", "IsMultiplier1": 1}
     )
-    assert database.clear_multipliers(14.0, ["G", None, None]) is False
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("G", None, None)) is False
     assert database.getspots()[0]["IsMultiplier1"] == 1
 
 
@@ -124,7 +134,8 @@ def test_logging_clears_each_slot_independently():
             "IsMultiplier2": 1,
         }
     )
-    assert database.clear_multipliers(14.0, ["DL", "14", None]) is True
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("DL", "14", None)) is True
     spot = database.getspots()[0]
     assert spot["IsMultiplier1"] == 0
     assert spot["IsMultiplier2"] == 0
@@ -133,7 +144,101 @@ def test_logging_clears_each_slot_independently():
 def test_an_empty_value_is_ignored():
     database = Spots()
     database.addspot({"callsign": "K5ABC", "freq": 14020.0, "IsMultiplier1": 1})
-    assert database.clear_multipliers(14.0, ["", None, ""]) is False
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("", None, "")) is False
+    assert database.getspots()[0]["IsMultiplier1"] == 1
+
+
+def test_logging_a_digital_mode_clears_generic_digi_spots():
+    database = Spots()
+    database.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14080.0,
+            "mode": "DIGI",
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    contact = {"Band": 14.0, "Mode": "FT8"}
+    assert database.clear_multipliers(contact, _mults("DL", per=("Mode",))) is True
+    assert database.getspots()[0]["IsMultiplier1"] == 0
+
+
+def test_logging_digi_leaves_a_specific_digital_spot():
+    database = Spots()
+    database.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14080.0,
+            "mode": "FT8",
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    contact = {"Band": 14.0, "Mode": "DIGI"}
+    assert database.clear_multipliers(contact, _mults("DL", per=("Mode",))) is False
+    assert database.getspots()[0]["IsMultiplier1"] == 1
+
+
+def test_a_global_multiplier_clears_on_every_band():
+    database = Spots()
+    for freq in (7020.0, 14020.0):
+        database.addspot(
+            {
+                "callsign": f"DL{freq:.0f}",
+                "freq": freq,
+                "Multiplier1": "DL",
+                "IsMultiplier1": 1,
+            }
+        )
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("DL", per=())) is True
+    assert all(spot["IsMultiplier1"] == 0 for spot in database.getspots())
+
+
+def test_a_per_mode_multiplier_checks_the_mode():
+    database = Spots()
+    database.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "mode": "CW",
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    database.addspot(
+        {
+            "callsign": "DL2ABC",
+            "freq": 14200.0,
+            "mode": "PH",
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    contact = {"Band": 14.0, "Mode": "CW"}
+    assert database.clear_multipliers(contact, _mults("DL", per=("Mode",))) is True
+    spots = {spot["callsign"]: spot for spot in database.getspots()}
+    assert spots["DL1ABC"]["IsMultiplier1"] == 0
+    assert spots["DL2ABC"]["IsMultiplier1"] == 1
+
+
+def test_a_band_and_mode_multiplier_needs_both():
+    database = Spots()
+    database.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "mode": "CW",
+            "Multiplier1": "DL",
+            "IsMultiplier1": 1,
+        }
+    )
+    contact = {"Band": 7.0, "Mode": "CW"}
+    assert (
+        database.clear_multipliers(contact, _mults("DL", per=("Band", "Mode"))) is False
+    )
     assert database.getspots()[0]["IsMultiplier1"] == 1
 
 
@@ -185,12 +290,38 @@ def test_spot_fields_of_a_contest_without_mults():
         ("RTTY", "", "RTTY"),
         ("FT8", "", "FT8"),
         ("FT4", "", "FT4"),
-        ("599", "USB", "USB"),
+        ("PSK31", "", "PSK"),
+        ("PSK63", "", "PSK"),
+        ("PSK", "", "PSK"),
+        ("USB", "", "SSB"),
+        ("LSB", "", "SSB"),
+        ("SSB", "", "SSB"),
+        ("AM", "", "AM"),
+        ("FM", "", "FM"),
+        ("599", "USB", "SSB"),
         ("", "", ""),
     ],
 )
 def test_spot_mode_prefers_the_comment(comment, radio_mode, expected):
     assert spot_mode({"comment": comment}, radio_mode) == expected
+
+
+@pytest.mark.parametrize(
+    "freq, expected",
+    [
+        (14_010.0, "CW"),
+        (14_080.0, "DIGI"),
+        (14_200.0, "SSB"),
+        (10_120.0, "CW"),
+        (10_140.0, "DIGI"),
+        (7_010.0, "CW"),
+        (7_045.0, "DIGI"),
+        (7_100.0, "SSB"),
+        (50_100.0, ""),  # VHF bands have no CW/SSB plan here
+    ],
+)
+def test_spot_mode_falls_back_to_the_band_edges(freq, expected):
+    assert spot_mode({"freq": freq}, "") == expected
 
 
 def _add(store, call, ts, comment="", marked=False):
@@ -229,7 +360,8 @@ def test_ingest_stores_a_raw_cluster_spot():
 
 
 def test_ingest_tags_the_contact_info_answers(monkeypatch):
-    main = SimpleNamespace(contest=object(), radio_state={"mode": "USB"})
+    contest = SimpleNamespace(cabrillo_mode=lambda mode: mode)
+    main = SimpleNamespace(contest=contest, radio_state={"mode": "USB"})
     seen = {}
 
     def fake_build(parent, contest, call, band=None, mode=None):
@@ -255,6 +387,7 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
     assert spot["IsMultiplier1"] == 1
     assert spot["IsDupe"] == 0
     assert spot["IsInvalid"] == 0
+    assert spot["mode"] == "CW"
 
 
 def test_ingest_without_a_contest_stores_the_spot_untagged():
@@ -263,6 +396,19 @@ def test_ingest_without_a_contest_stores_the_spot_untagged():
     spot = store.getspots()[0]
     assert spot["callsign"] == "DL1ABC"
     assert spot["IsMultiplier1"] == 0
+    assert spot["mode"] == "CW"  # 14.020 kHz is below the CW edge
+
+
+def test_ingest_stores_the_normalized_mode():
+    phone = Spots(SimpleNamespace(contest=None))
+    phone.ingest({"dx": "DL1ABC", "freq": 14200.0, "comment": "USB", "spotter": "N0AA"})
+    assert phone.getspots()[0]["mode"] == "SSB"
+
+    digital = Spots(SimpleNamespace(contest=None))
+    digital.ingest(
+        {"dx": "DL1ABC", "freq": 14080.0, "comment": "FT8", "spotter": "N0AA"}
+    )
+    assert digital.getspots()[0]["mode"] == "FT8"
 
 
 def test_ingest_emits_changed():
@@ -396,11 +542,19 @@ def test_contact_logged_clears_the_spot_it_made_worked():
         }
     )
     contest = SimpleNamespace(
+        DupeType=2,
+        is_dupe=lambda call, band, mode: False,
         contact_mults=lambda contact: [
-            MultInfo(name="Country", type="country", value="DL", is_new=True)
-        ]
+            MultInfo(
+                name="Country",
+                type="country",
+                value="DL",
+                is_new=True,
+                per=("Band",),
+            )
+        ],
     )
-    store.contact_logged(contest, {"Band": 14.0})
+    store.contact_logged(contest, {"Call": "DL1ABC", "Band": 14.0, "Mode": "CW"})
     assert store.getspots()[0]["IsMultiplier1"] == 0
 
 
@@ -412,11 +566,30 @@ def test_contact_logged_removes_the_mark_on_the_logged_band_only():
     store.addspot(
         {"callsign": "DL1ABC", "freq": 14020.0, "comment": "marked", "IsMarked": 1}
     )
-    contest = SimpleNamespace(contact_mults=lambda contact: [])
-    store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0})
+    contest = SimpleNamespace(
+        DupeType=2,
+        is_dupe=lambda call, band, mode: False,
+        contact_mults=lambda contact: [],
+    )
+    store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0, "Mode": "CW"})
     spots = store.getspots()
     assert len(spots) == 1
     assert spots[0]["band"] == 14.0
+
+
+def test_contact_logged_refreshes_isdupe_for_the_call():
+    store = Spots()
+    store.addspot({"callsign": "DL1ABC", "freq": 7020.0})
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0})
+    contest = SimpleNamespace(
+        DupeType=2,
+        is_dupe=lambda call, band, mode: band == 7.0,
+        contact_mults=lambda contact: [],
+    )
+    store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0, "Mode": "CW"})
+    spots = {spot["band"]: spot for spot in store.getspots()}
+    assert spots[7.0]["IsDupe"] == 1
+    assert spots[14.0]["IsDupe"] == 0
 
 
 def test_aging_deletes_old_spots_but_keeps_marked_ones():

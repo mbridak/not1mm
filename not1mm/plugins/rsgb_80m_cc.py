@@ -23,6 +23,7 @@ import re
 
 from not1mm.lib.contest import ContestBase, output_cabrillo_line
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.version import __version__
 
 # Rule 6: a UK&CD station is required at one or both ends of a contact for it
@@ -58,22 +59,16 @@ def _dupe_mode(mode: str) -> str:
     apart from each other, because rule 6 lets a station be worked "once on
     PSK63 and once on RTTY".
     """
-    upper = str(mode).upper()
-    if upper.startswith("PSK") or upper.startswith("BPSK"):
+    upper = normalize_mode(mode)
+    if upper == "PSK":
         return "PSK"
-    if upper.startswith("RTTY") or upper in ("FSK", "RY"):
+    if upper == "RTTY":
         return "RTTY"
-    if upper in ("LSB", "USB", "SSB", "FM", "AM", "PH"):
+    if upper in ("SSB", "AM", "FM"):
         return "PH"
-    if upper.startswith("CW"):
+    if upper == "CW":
         return "CW"
     return upper
-
-
-# Rule 7: "check that you have used the correct Cabrillo Mode Codes: RTTY =
-# RY, PSK63 = PS, PK or PM, SSB = PH, CW = CW".  A rig reports PSK31 rather
-# than PSK63, so the PSK family has to be matched as a group.
-CABRILLO_MODE = {"CW": "CW", "PH": "PH", "RTTY": "RY", "PSK": "PS"}
 
 
 class Contest(ContestBase):
@@ -144,10 +139,6 @@ class Contest(ContestBase):
             return 5
 
         return 1
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """The RSGB codes: the whole PSK family is `PS`, not Cabrillo's PM/PO."""
-        return CABRILLO_MODE.get(_dupe_mode(mode), mode)
 
     def _cabrillo_header(self, file_descriptor, file_encoding):
         """The RSGB 80m CC header: no LOCATION, five ADDRESS lines."""

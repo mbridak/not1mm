@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 import logging
 
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.ham_utility import (
     bearing,
     bearing_with_latlon,
@@ -43,6 +44,7 @@ class MultInfo:
     type: str  # the score page's id
     value: str | None  # the key, when the context can produce one
     is_new: bool  # would be a new multiplier in the log
+    per: tuple[str, ...] = field(default=(), compare=False)  # Band/Mode columns
 
 
 @dataclass(frozen=True)
@@ -298,6 +300,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
     if mode is None:
         mode = fields.get("Mode")
     band, mode = current_band_mode(parent, band, mode)
+    mode = normalize_mode(mode)
     fields.setdefault("Call", call)
     fields["Band"] = band
     fields["Mode"] = mode

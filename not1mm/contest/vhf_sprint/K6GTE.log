@@ -20,10 +20,10 @@ ADDRESS-STATE-PROVINCE: CA
 ADDRESS-POSTALCODE: 00000
 ADDRESS-COUNTRY: United States
 EMAIL: sample@example.com
-QSO:   50 SSB 2026-08-10 1800 K6GTE         0      W1AW          FN31  
-QSO:  144 SSB 2026-08-10 1803 K6GTE         0      W1AW          FN31  
-QSO:  432 SSB 2026-08-10 1806 K6GTE         0      W1AW          FN31  
-QSO: 1296 SSB 2026-08-10 1809 K6GTE         0      W1AW          FN31  
-QSO:  144 SSB 2026-08-10 1812 K6GTE         0      W1AW          FN31  
+QSO:   50 PH 2026-08-10 1800 K6GTE         0      W1AW          FN31  
+QSO:  144 PH 2026-08-10 1803 K6GTE         0      W1AW          FN31  
+QSO:  432 PH 2026-08-10 1806 K6GTE         0      W1AW          FN31  
+QSO: 1296 PH 2026-08-10 1809 K6GTE         0      W1AW          FN31  
+QSO:  144 PH 2026-08-10 1812 K6GTE         0      W1AW          FN31  
 QSO:  144 CW 2026-08-10 1815 K6GTE         0      N0AX          EN34  
 END-OF-LOG:

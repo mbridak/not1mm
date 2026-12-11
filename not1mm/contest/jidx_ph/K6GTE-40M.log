@@ -15,7 +15,7 @@ ADDRESS-POSTALCODE: 00000
 ADDRESS-COUNTRY: United States
 EMAIL: sample@example.com
 SENTNR: 3
-QSO:  7030 SSB 2026-04-11 0700 K6GTE         59  3      JA1ABC        59  1     
-QSO:  7040 SSB 2026-04-11 0702 K6GTE         59  3      JA2DEF        59  13    
-QSO:  7030 SSB 2026-04-11 0704 K6GTE         59  3      JA1ABC        59  1     
+QSO:  7030 PH 2026-04-11 0700 K6GTE         59  3      JA1ABC        59  1     
+QSO:  7040 PH 2026-04-11 0702 K6GTE         59  3      JA2DEF        59  13    
+QSO:  7030 PH 2026-04-11 0704 K6GTE         59  3      JA1ABC        59  1     
 END-OF-LOG:

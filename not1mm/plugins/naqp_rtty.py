@@ -14,6 +14,7 @@ from not1mm.lib.contest import ContestBase
 import logging
 
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 # NAQP and the Sprint share one multiplier taxonomy: US states plus DC, the 13
 # VE provinces/territories, and other North American countries keyed
@@ -280,20 +281,8 @@ class Contest(ContestBase):
                 parent.fldigi_util.send_string(sendstring)
 
     def cabrillo_mode(self, mode):
-        """The sponsor's digital sub-modes are all RTTY; the rest is the base's."""
-        if mode.strip() in (
-            "RTTY",
-            "RTTY-R",
-            "LSB-D",
-            "USB-D",
-            "AM-D",
-            "FM-D",
-            "DIGI-U",
-            "DIGI-L",
-            "RTTYR",
-            "PKTLSB",
-            "PKTUSB",
-        ):
+        """The sponsor's digital sub-modes are all ``RY``; the rest is the base's."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "RY"
         return super().cabrillo_mode(mode)
 

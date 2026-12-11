@@ -15,44 +15,11 @@ import datetime
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import band_mhz_of
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 from not1mm.lib.plugin_common import contest_time
 
 # Rule 4: on CW and RTTY, whatever the band, the contact scores double.
-_DOUBLE_POINT_MODES = (
-    "CW",
-    "CW-U",
-    "CW-L",
-    "CWR",
-    "RTTY",
-    "RTTY-R",
-    "LSB-D",
-    "USB-D",
-    "AM-D",
-    "FM-D",
-    "DIGI-U",
-    "DIGI-L",
-    "DIG",
-    "RTTYR",
-    "PKTLSB",
-    "PKTUSB",
-    "FSK",
-    "PKT",
-)
-
-# Cabrillo knows five modes; this sponsor calls the soundcard modes RY.
-_CABRILLO_RY = (
-    "RTTY",
-    "RTTY-R",
-    "LSB-D",
-    "USB-D",
-    "AM-D",
-    "FM-D",
-    "DIGI-U",
-    "DIGI-L",
-    "RTTYR",
-    "PKTLSB",
-    "PKTUSB",
-)
+_DOUBLE_POINT_MODES = ("CW", "RTTY")
 
 
 def date_string_difference(date_str1, date_str2):
@@ -76,10 +43,10 @@ def _dupe_mode(mode: str) -> str:
 
     FM and SSB count as one mode, and CW and RTTY count as another.
     """
-    mode = str(mode).upper()
-    if mode in ("LSB", "USB", "SSB", "FM", "AM"):
+    mode = normalize_mode(mode)
+    if mode in ("SSB", "AM", "FM"):
         return "PH"
-    if mode.startswith("CW") or mode.startswith("RTTY"):
+    if mode in ("CW", "RTTY"):
         return "CW"
     return mode
 
@@ -204,8 +171,8 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         mode_group = _dupe_mode(parent.radio_state.get("mode", ""))
         query = (
             "select TS from DXLOG where Band = ? and Call = ? and ContestNR = ? and "
-            "CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH' "
-            "WHEN Mode like 'CW%' or Mode like 'RTTY%' THEN 'CW' ELSE Mode END = ? "
+            "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' "
+            "WHEN Mode IN ('CW','RTTY') THEN 'CW' ELSE Mode END = ? "
             "order by TS DESC;"
         )
         result = parent.database.exec_sql(
@@ -229,14 +196,10 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         return {"isdupe": False}
 
     def cabrillo_mode(self, mode: str) -> str:
-        """CW, PH or RY, as the sponsor spells them."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "FM"):
-            return "PH"
-        if str(mode).strip() in _CABRILLO_RY:
+        """The digital modes are ``RY`` here; the rest is the base mapping."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "RY"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The Remembrance line: both serials zero-padded to three digits."""

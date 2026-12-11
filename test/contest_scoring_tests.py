@@ -125,6 +125,10 @@ def test_is_dupe_honours_dupe_type(headless, monkeypatch):
     contest.DupeType = 3
     assert contest.is_dupe(call, band, mode) is True
     assert contest.is_dupe(call, band, "SSB") is False
+    # The bandmap stores Cabrillo codes, so the check accepts them too.
+    assert contest.is_dupe(call, band, "CW") is True
+    assert contest.is_dupe(call, band, "PH") is False
+    assert contest.is_dupe(call, band, "DG") is False
     contest.DupeType = 4
     assert contest.is_dupe(call, band, mode) is False
 

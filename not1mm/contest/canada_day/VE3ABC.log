@@ -22,7 +22,7 @@ ADDRESS-COUNTRY: Canada
 EMAIL: ve3abc@example.com
 QSO:  3505 CW 2026-07-01 0000 VE3ABC        599 1      VA2RAC        599 QC    
 QSO:  3515 CW 2026-07-01 0002 VE3ABC        599 2      VE1ABC        599 NS    
-QSO:  7025 SSB 2026-07-01 0004 VE3ABC        59  3      DL1ABC        59  1     
+QSO:  7025 PH 2026-07-01 0004 VE3ABC        59  3      DL1ABC        59  1     
 QSO:  3515 CW 2026-07-01 0006 VE3ABC        599 4      VE1ABC        599 NS    
 QSO:  7035 CW 2026-07-01 0008 VE3ABC        599 5      VE5ABC        599 SK    
 END-OF-LOG:

@@ -12,43 +12,17 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
-_PHONE_MODES = ("LSB", "USB", "SSB", "FM", "AM", "PH")
+_PHONE_MODES = ("SSB", "AM", "FM")
 # "Digital includes PSK, RTTY, Olivia, Packet, SSTV, ATV, JS8Call, and other
 # soundcard modes except for FT4 & FT8." Winter Field Day does not allow them.
 _NO_POINT_MODES = ("FT4", "FT8")
 
-# The sponsor's Cabrillo spelling for the digital modes.
-_DIGITAL_MODES = (
-    "BPSK31",
-    "CONTESTI",
-    "DOMINO",
-    "FSQ",
-    "FT8",
-    "FT4",
-    "HELL",
-    "IFKP",
-    "RTTY",
-    "PSK",
-    "PSK31",
-    "FSK441",
-    "MFSK",
-    "MSK144",
-    "MT63",
-    "OLIVIA",
-    "JS8",
-    "JT65",
-    "JT9",
-    "Q65",
-    "SCAMP",
-    "THOR",
-    "THRB",
-)
-
 
 def _points_for_mode(mode: str) -> int:
     """Phone 1 point; CW and digital 2; FT4/FT8 score nothing."""
-    upper = str(mode).upper()
+    upper = normalize_mode(mode)
     if not upper or upper in _NO_POINT_MODES:
         return 0
     if upper in _PHONE_MODES:
@@ -121,14 +95,10 @@ class Contest(ContestBase):
         parent.contact["Sect"] = parent.fields.SectText.text().upper()
 
     def cabrillo_mode(self, mode: str) -> str:
-        """CW, PH or DG, as the sponsor spells them."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "FM", "AM"):
-            return "PH"
-        if str(mode).upper() in _DIGITAL_MODES:
+        """Every digital mode is ``DG`` here; the rest is the base mapping."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "DG"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The Field Day line: the operator's own exchange, then class/section."""
