@@ -22,7 +22,7 @@ from not1mm.lib.preferences import Preferences
 
 logger = logging.getLogger(__name__)
 
-AGE_INTERVAL = 2000
+AGE_RUN_INTERVAL = 60_000  # expire once a minute
 CLEAR_FREQ = 0.1  # 100 Hz
 
 # Spot comment tokens that can sensibly appear in cluster spots that name the
@@ -92,7 +92,6 @@ class Spots(QObject):
         super().__init__(parent)
         self.main_window = main_window
         self.settings = Preferences.data()
-        self.agetime = int(self.settings.get("cluster_expire", 1))
         self.db = sqlite3.connect(":memory:")
         self.db.row_factory = self.row_factory
         self.cursor = self.db.cursor()
@@ -128,21 +127,18 @@ class Spots(QObject):
         self.db.commit()
 
         self.age_timer = QTimer(self)
-        self.age_timer.setInterval(AGE_INTERVAL)
+        self.age_timer.setInterval(AGE_RUN_INTERVAL)
         self.age_timer.timeout.connect(self.age)
 
     def start_aging(self) -> None:
-        """Start the timer that deletes spots older than ``agetime``."""
+        """Start the timer that deletes spots older than ``cluster_expire`` every minute."""
         self.age_timer.start()
-
-    def set_agetime(self, minutes: int) -> None:
-        """Set how many minutes a spot stays; 0 disables aging."""
-        self.agetime = int(minutes)
 
     def age(self) -> None:
         """Delete expired spots, telling the view only if a row went."""
-        if self.agetime:
-            self.delete_spots(self.agetime)
+        minutes = int(self.settings.get("cluster_expire", 10))
+        if minutes:
+            self.delete_spots(minutes)
 
     def _radio_mode(self) -> str:
         """The rig's current raw mode, when there is a main window."""

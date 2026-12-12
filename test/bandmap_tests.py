@@ -188,6 +188,31 @@ def test_a_store_change_only_marks_the_view_dirty(app):
         window.update_timer.stop()
 
 
+def test_spot_aging_updates_the_store_and_preferences(app, monkeypatch):
+    store = Spots()
+    window = _window(store)
+    old = window.settings.get("cluster_expire", 10)
+    minutes = 7 if old != 7 else 8
+    saved = []
+    monkeypatch.setattr("not1mm.bandmap.Preferences.save", lambda: saved.append(True))
+    store.addspot(
+        {
+            "callsign": "OLD",
+            "freq": 7020.0,
+            "comment": "CW",
+            "ts": "2020-01-01 00:00:00",
+        }
+    )
+    try:
+        window.clear_spot_olderSpinBox.setValue(minutes)
+        assert window.settings["cluster_expire"] == minutes
+        assert saved
+        assert store.getspots() == []
+    finally:
+        window.settings["cluster_expire"] = old
+        window.update_timer.stop()
+
+
 def test_the_refresh_timer_skips_a_clean_view(app, monkeypatch):
     store = Spots()
     window = _window(store)

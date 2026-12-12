@@ -592,9 +592,9 @@ def test_contact_logged_refreshes_isdupe_for_the_call():
     assert spots[14.0]["IsDupe"] == 0
 
 
-def test_aging_deletes_old_spots_but_keeps_marked_ones():
+def test_aging_deletes_old_spots_but_keeps_marked_ones(monkeypatch):
     store = Spots()
-    store.set_agetime(1)
+    monkeypatch.setitem(store.settings, "cluster_expire", 1)
     now = datetime.now(UTC).isoformat(" ")[:19]
     _add(store, "OLD", "2020-01-01 00:00:00")
     _add(store, "OLDMARKED", "2020-01-01 00:00:00", "old", marked=True)
@@ -603,17 +603,17 @@ def test_aging_deletes_old_spots_but_keeps_marked_ones():
     assert {spot["callsign"] for spot in store.getspots()} == {"OLDMARKED", "NEW"}
 
 
-def test_aging_does_nothing_when_disabled():
+def test_aging_does_nothing_when_disabled(monkeypatch):
     store = Spots()
-    store.set_agetime(0)
+    monkeypatch.setitem(store.settings, "cluster_expire", 0)
     _add(store, "OLD", "2020-01-01 00:00:00")
     store.age()
     assert store.getspots()
 
 
-def test_aging_emits_changed_only_when_it_deletes():
+def test_aging_emits_changed_only_when_it_deletes(monkeypatch):
     store = Spots()
-    store.set_agetime(1)
+    monkeypatch.setitem(store.settings, "cluster_expire", 1)
     _add(store, "OLD", "2020-01-01 00:00:00")
     seen = []
     store.changed.connect(lambda: seen.append(True))

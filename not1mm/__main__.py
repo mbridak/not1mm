@@ -901,7 +901,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.bandmap_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.bandmap_window)
         self.bandmap_window.hide()
-        self.bandmap_window.cluster_expire.connect(self.cluster_expire_updated)
         self.bandmap_window.message.connect(self.dockwidget_message)
         self.bandmap_window.bandmapwindow_closed.connect(self.launch_bandmap_window)
 
@@ -1579,11 +1578,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 # cmd["source"] = match.group(7)
                 self.spaceweather = f"SFI: {msg.get('sfi', '')} A: {msg.get('aindex', '')} K: {msg.get('kindex', '')}"
                 self.set_window_title()
-
-    def cluster_expire_updated(self, number: str) -> None:
-        """signal from bandmap"""
-        self.pref["cluster_expire"] = int(number)
-        Preferences.save()
 
     def fldigi_qso(self, result: str) -> None:
         """

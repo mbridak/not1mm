@@ -70,7 +70,6 @@ class Preferences:
         "cluster_font_size": 10,
         "cluster_filter": "Set DX Filter SpotterCont=NA",
         "cluster_mode": "OPEN",
-        "cluster_expire": 1,
         "logwindow": False,
         "bandmapwindow": False,
         "clusterwindow": False,

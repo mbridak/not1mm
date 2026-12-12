@@ -133,7 +133,6 @@ class BandMapWindow(QDockWidget):
     light_worked_color = QColor(156, 160, 176)  # Catppuccin Latte Overlay0
     light_marked_color = QColor(223, 142, 29)  # Catppuccin Latte Yellow
     light_mult_color = QColor(64, 160, 43)  # Catppuccin Latte Green
-    cluster_expire = pyqtSignal(str)
     message = pyqtSignal(dict)
     bandmapwindow_closed = pyqtSignal()
 
@@ -150,9 +149,8 @@ class BandMapWindow(QDockWidget):
         # self.thefont = QFont("JetBrains Mono", 10, QFont.Weight.Thin)
         self.thefont = QFont("JetBrains Mono", 10)
         self.clear_spot_olderSpinBox.setValue(
-            int(self.settings.get("cluster_expire", 1))
+            int(self.settings.get("cluster_expire", 10))
         )
-        self.spots.set_agetime(self.clear_spot_olderSpinBox.value())
         self.clear_spot_olderSpinBox.valueChanged.connect(self.spot_aging_changed)
         self.clearButton.clicked.connect(self.clear_spots)
         pixmapi = QStyle.StandardPixmap.SP_TrashIcon
@@ -630,9 +628,11 @@ class BandMapWindow(QDockWidget):
         self.spots.delete_marks()
 
     def spot_aging_changed(self) -> None:
-        """Called when spot aging spinbox is changed."""
-        self.spots.set_agetime(self.clear_spot_olderSpinBox.value())
-        self.cluster_expire.emit(str(self.clear_spot_olderSpinBox.value()))
+        """Apply the spot aging spinbox."""
+        minutes = int(self.clear_spot_olderSpinBox.value())
+        self.settings["cluster_expire"] = minutes
+        Preferences.save()
+        self.spots.age()
 
     def showContextMenu(self) -> None:
         """doc string for the linter"""
