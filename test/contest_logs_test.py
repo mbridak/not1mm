@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -84,6 +85,17 @@ def test_contest_log(case, headless, monkeypatch):
     assert (
         produced.read_bytes() == expected.read_bytes()
     ), f"{case.id}: export differs from {expected.name}"
+
+
+def test_adif_import_refreshes_spots(headless, monkeypatch):
+    case = CASES[0]
+    harness = ContestHarness(case.contest, case, headless, monkeypatch)
+    called = []
+    harness.spots = SimpleNamespace(refresh=lambda: called.append(True))
+
+    plugin_common.import_adif(harness)
+
+    assert called == [True]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])

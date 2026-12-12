@@ -180,6 +180,72 @@ class Spots(QObject):
         info = contact_info.build(main, contest, call, band=band, mode=mode)
         spot.update(spot_fields(info))
 
+    def refresh(self) -> None:
+        """Re-evaluate every stored spot against the current contest and log.
+
+        Spots are enriched when they arrive, so a contest change or a log
+        import/edit/delete can leave their multiplier and dupe flags stale.
+        Recompute them in place, updating only the values that changed.
+        """
+        main = self.main_window
+        contest = getattr(main, "contest", None) if main is not None else None
+        if main is None or contest is None:
+            return
+        self.cursor.execute("select rowid, * from spots")
+        rows = self.cursor.fetchall()
+        if not rows:
+            return
+
+        dupe_type = getattr(contest, "DupeType", 0)
+        cache = {}
+        changed = False
+        for row in rows:
+            callsign = row.get("callsign", "")
+            if not callsign:
+                continue
+            band = row.get("band")
+            if band is None:
+                band = khz2banddef(row.get("freq", 0), unknown_band=True).band_mhz
+            mode = row.get("mode") or ""
+            key = (callsign, band, mode)
+            fields = cache.get(key)
+            if fields is None:
+                info = contact_info.build(main, contest, callsign, band=band, mode=mode)
+                # Start blank so a contest with fewer multipliers does not
+                # leave the previous contest's values behind.
+                fields = {
+                    "Multiplier1": "",
+                    "Multiplier2": "",
+                    "Multiplier3": "",
+                    "IsMultiplier1": 0,
+                    "IsMultiplier2": 0,
+                    "IsMultiplier3": 0,
+                }
+                fields.update(spot_fields(info))
+                if dupe_type == 5:
+                    # The DupeType 5 hook is still entry-contact based, so a
+                    # spot cannot answer it; keep the stored flag.
+                    fields.pop("IsDupe", None)
+                cache[key] = fields
+
+            updates = []
+            params = []
+            for column, value in fields.items():
+                if row.get(column) != value:
+                    updates.append(f"{column} = ?")
+                    params.append(value)
+            if updates:
+                params.append(row["rowid"])
+                self.cursor.execute(
+                    f"update spots set {', '.join(updates)} where rowid = ?",
+                    tuple(params),
+                )
+                changed = True
+
+        self.db.commit()
+        if changed:
+            self.changed.emit()
+
     def mark(
         self,
         callsign: str,

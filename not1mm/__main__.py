@@ -1467,6 +1467,7 @@ class MainWindow(QtWidgets.QMainWindow):
             # TODO
             if msg.get("cmd", "") in ["CONTACTCHANGED", "DELETE", "DELETED"]:
                 self.recalculate_mults()
+                self.spots.refresh()
                 if self.statistics_window:
                     self.statistics_window.msg_from_main(msg)
                 if self.dxcc_window:
@@ -2477,6 +2478,9 @@ class MainWindow(QtWidgets.QMainWindow):
                             if self.rig_control:
                                 self.rig_control.set_mode(self.radio_state.get("mode"))
                         self.update_rtc_xml()
+                        spots = getattr(self, "spots", None)
+                        if spots is not None:
+                            spots.refresh()
                 except ModuleNotFoundError:
                     self.pref["contest"] = 1
                     self.show_message_box("Contest not found")

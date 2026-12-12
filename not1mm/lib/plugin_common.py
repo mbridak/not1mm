@@ -1054,6 +1054,9 @@ def imp_adif(self):
     self.progress_dialog.setValue(len(contacts))  # forces close
     # update everything
     self.contest.recalculate_mults()  # compute Points + IsMultiplier1 first
+    spots = getattr(self, "spots", None)
+    if spots is not None:
+        spots.refresh()
     self.log_window.get_log()  # then refresh log display with correct data
 
     if self.actionStatistics.isChecked():

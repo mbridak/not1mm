@@ -390,6 +390,95 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
     assert spot["mode"] == "CW"
 
 
+def test_refresh_recomputes_stale_flags(monkeypatch):
+    contest = SimpleNamespace(DupeType=2)
+    main = SimpleNamespace(contest=contest, radio_state={})
+    store = Spots(main)
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "mode": "CW",
+            "Multiplier1": "OLD",
+            "Multiplier2": "14",
+            "IsMultiplier1": 1,
+            "IsMultiplier2": 1,
+            "IsDupe": 0,
+        }
+    )
+    seen = []
+    store.changed.connect(lambda: seen.append(True))
+
+    def fake_build(parent, contest, call, band=None, mode=None):
+        return ContactInfo(
+            call=call,
+            is_dupe=True,
+            is_invalid=True,
+            mults=(MultInfo(name="Country", type="country", value="DL", is_new=False),),
+        )
+
+    monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
+    store.refresh()
+
+    spot = store.getspots()[0]
+    assert spot["Multiplier1"] == "DL"
+    assert spot["IsMultiplier1"] == 0
+    assert spot["Multiplier2"] == ""
+    assert spot["IsMultiplier2"] == 0
+    assert spot["IsDupe"] == 1
+    assert spot["IsInvalid"] == 1
+    assert seen == [True]
+
+
+def test_refresh_reuses_the_lookup_for_the_same_call_band_mode(monkeypatch):
+    contest = SimpleNamespace(DupeType=2)
+    main = SimpleNamespace(contest=contest, radio_state={})
+    store = Spots(main)
+    for freq in (14020.0, 14030.0):
+        store.addspot({"callsign": "DL1ABC", "freq": freq, "mode": "CW"})
+
+    calls = []
+
+    def fake_build(parent, contest, call, band=None, mode=None):
+        calls.append((call, band, mode))
+        return ContactInfo(call=call, mults=())
+
+    monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
+    store.refresh()
+
+    assert calls == [("DL1ABC", 14.0, "CW")]
+
+
+def test_refresh_keeps_isdupe_for_dupe_type_five(monkeypatch):
+    contest = SimpleNamespace(DupeType=5)
+    main = SimpleNamespace(contest=contest, radio_state={})
+    store = Spots(main)
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "mode": "CW"})
+
+    def fake_build(parent, contest, call, band=None, mode=None):
+        return ContactInfo(
+            call=call,
+            is_dupe=True,
+            is_invalid=True,
+            mults=(MultInfo(name="Country", type="country", value="DL", is_new=True),),
+        )
+
+    monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
+    store.refresh()
+
+    spot = store.getspots()[0]
+    assert spot["IsDupe"] == 0
+    assert spot["IsInvalid"] == 1
+    assert spot["IsMultiplier1"] == 1
+
+
+def test_refresh_without_a_contest_does_nothing():
+    store = Spots(SimpleNamespace(contest=None))
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "IsDupe": 1})
+    store.refresh()
+    assert store.getspots()[0]["IsDupe"] == 1
+
+
 def test_ingest_without_a_contest_stores_the_spot_untagged():
     store = Spots(SimpleNamespace(contest=None))
     store.ingest({"dx": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
