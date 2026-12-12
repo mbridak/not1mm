@@ -364,7 +364,7 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
     main = SimpleNamespace(contest=contest, radio_state={"mode": "USB"})
     seen = {}
 
-    def fake_build(parent, contest, call, band=None, mode=None):
+    def fake_build(parent, contest, call, band=None, mode=None, context=None):
         seen.update(parent=parent, contest=contest, call=call, band=band, mode=mode)
         return ContactInfo(
             call=call,
@@ -409,7 +409,7 @@ def test_refresh_recomputes_stale_flags(monkeypatch):
     seen = []
     store.changed.connect(lambda: seen.append(True))
 
-    def fake_build(parent, contest, call, band=None, mode=None):
+    def fake_build(parent, contest, call, band=None, mode=None, context=None):
         return ContactInfo(
             call=call,
             is_dupe=True,
@@ -439,7 +439,7 @@ def test_refresh_reuses_the_lookup_for_the_same_call_band_mode(monkeypatch):
 
     calls = []
 
-    def fake_build(parent, contest, call, band=None, mode=None):
+    def fake_build(parent, contest, call, band=None, mode=None, context=None):
         calls.append((call, band, mode))
         return ContactInfo(call=call, mults=())
 
@@ -449,13 +449,22 @@ def test_refresh_reuses_the_lookup_for_the_same_call_band_mode(monkeypatch):
     assert calls == [("DL1ABC", 14.0, "CW")]
 
 
-def test_refresh_keeps_isdupe_for_dupe_type_five(monkeypatch):
+def test_refresh_updates_isdupe_for_dupe_type_five(monkeypatch):
     contest = SimpleNamespace(DupeType=5)
     main = SimpleNamespace(contest=contest, radio_state={})
     store = Spots(main)
-    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "mode": "CW"})
+    store.addspot(
+        {
+            "callsign": "DL1ABC",
+            "freq": 14020.0,
+            "mode": "CW",
+            "ts": "2026-12-12 12:34:00",
+        }
+    )
+    seen = {}
 
-    def fake_build(parent, contest, call, band=None, mode=None):
+    def fake_build(parent, contest, call, band=None, mode=None, context=None):
+        seen["context"] = context
         return ContactInfo(
             call=call,
             is_dupe=True,
@@ -467,7 +476,8 @@ def test_refresh_keeps_isdupe_for_dupe_type_five(monkeypatch):
     store.refresh()
 
     spot = store.getspots()[0]
-    assert spot["IsDupe"] == 0
+    assert seen["context"]["TS"] == "2026-12-12 12:34:00"
+    assert spot["IsDupe"] == 1
     assert spot["IsInvalid"] == 1
     assert spot["IsMultiplier1"] == 1
 
@@ -632,7 +642,7 @@ def test_contact_logged_clears_the_spot_it_made_worked():
     )
     contest = SimpleNamespace(
         DupeType=2,
-        is_dupe=lambda call, band, mode: False,
+        is_dupe=lambda call, band, mode, contact=None: False,
         contact_mults=lambda contact: [
             MultInfo(
                 name="Country",
@@ -657,7 +667,7 @@ def test_contact_logged_removes_the_mark_on_the_logged_band_only():
     )
     contest = SimpleNamespace(
         DupeType=2,
-        is_dupe=lambda call, band, mode: False,
+        is_dupe=lambda call, band, mode, contact=None: False,
         contact_mults=lambda contact: [],
     )
     store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0, "Mode": "CW"})
@@ -672,7 +682,7 @@ def test_contact_logged_refreshes_isdupe_for_the_call():
     store.addspot({"callsign": "DL1ABC", "freq": 14020.0})
     contest = SimpleNamespace(
         DupeType=2,
-        is_dupe=lambda call, band, mode: band == 7.0,
+        is_dupe=lambda call, band, mode, contact=None: band == 7.0,
         contact_mults=lambda contact: [],
     )
     store.contact_logged(contest, {"Call": "DL1ABC", "Band": 7.0, "Mode": "CW"})

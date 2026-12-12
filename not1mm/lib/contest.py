@@ -297,7 +297,7 @@ RTC_MULT_TYPES = {
 
 
 def dupe_result(
-    database, dupe_type: int, call: str, band, mode: str, specific=None
+    database, dupe_type: int, call: str, band, mode: str, specific=None, contact=None
 ) -> bool:
     """Is *call* a dupe on *band*/*mode*, per UDC's ``DupeType``.
 
@@ -311,45 +311,57 @@ def dupe_result(
     elif dupe_type == 3:
         result = database.check_dupe_on_band_mode(call, band, mode)
     elif dupe_type == 5 and specific is not None:
-        result = specific(call)
+        result = specific(call, contact=contact)
     else:  # 4, and anything unknown
         return False
     return bool(result.get("isdupe", False))
 
 
-def period_dupe_check(
-    parent, call: str, contest_minutes: int, period_minutes: int
-) -> dict:
-    """Dupe check for a contest split into fixed-length periods.
+def period_key(ts, period_minutes: int, anchor=(0, 0)) -> str:
+    """The ``yyyy-mm-dd hh:mm`` start of the UTC period containing *ts*.
 
-    The Estonian contests work a call again in each period of the contest, so a
-    contact is a dupe only against the same call, band and mode logged inside
-    the *same* period; outside the periods the plain band+mode rule applies.
-
-    The time is the contact's own when it has one (see
-    :func:`plugin_common.contest_time`), so a re-scored or imported log is
-    judged against the clock it was logged on rather than the wall clock.
+    The default anchor is midnight, so periods that divide an hour (15, 30,
+    60 minutes) line up automatically.  Longer blocks pass their anchor, for
+    example ``anchor=(1, 0)`` for John Moyle's 3-hour blocks from 01:00 UTC.
     """
-    mode = normalize_mode(parent.radio_state.get("mode", ""))
-    start = datetime.datetime.strptime(
-        parent.contest_settings.get("StartDate", ""), "%Y-%m-%d %H:%M:%S"
+    if period_minutes <= 0:
+        return ""
+    try:
+        moment = datetime.datetime.strptime(str(ts), "%Y-%m-%d %H:%M:%S")
+        anchor_hour, anchor_minute = anchor
+    except (TypeError, ValueError):
+        return ""
+    base = moment.replace(
+        hour=anchor_hour, minute=anchor_minute, second=0, microsecond=0
     )
-    current_time = plugin_common.contest_time(parent)
-    lower = start
-    for index in range(contest_minutes // period_minutes):
-        upper = start + datetime.timedelta(minutes=period_minutes * (index + 1))
-        if lower <= current_time < upper:
-            return parent.database.check_dupe_on_period_mode(
-                call,
-                parent.contact.get("Band", ""),
-                mode,
-                lower.strftime("%Y-%m-%d %H:%M:%S"),
-                upper.strftime("%Y-%m-%d %H:%M:%S"),
-            )
-        lower = upper
-    return parent.database.check_dupe_on_band_mode(
-        call, parent.contact.get("Band", ""), mode
-    )
+    if moment < base:
+        base -= datetime.timedelta(days=1)
+    elapsed = int((moment - base).total_seconds() // (period_minutes * 60))
+    period_start = base + datetime.timedelta(minutes=elapsed * period_minutes)
+    return period_start.strftime("%Y-%m-%d %H:%M")
+
+
+def period_dupe_check(
+    parent, call: str, period_minutes: int, contact=None, anchor=(0, 0)
+) -> dict:
+    """Dupe check for a contest split into fixed UTC periods.
+
+    A contact is a dupe only against the same call, band and mode logged in
+    the same period.  The contact's own timestamp is used when it has one, so
+    a re-scored or imported log is judged against the clock it was logged on;
+    a spot passes itself as *contact*, giving the rule its own band, mode and
+    time.
+    """
+    contact = contact or parent.contact
+    band = contact.get("Band", "")
+    mode = normalize_mode(contact.get("Mode") or parent.radio_state.get("mode", ""))
+    ts = str(contact.get("TS", "") or "")
+    if not ts:
+        ts = plugin_common.contest_time(parent).strftime("%Y-%m-%d %H:%M:%S")
+    key = period_key(ts, period_minutes, anchor)
+    if not key:
+        return parent.database.check_dupe_on_band_mode(call, band, mode)
+    return parent.database.check_dupe_on_period_mode(call, band, mode, key)
 
 
 def output_cabrillo_line(line_to_output, ending, file_descriptor, file_encoding):
@@ -726,7 +738,7 @@ class ContestBase:
             return "59"
         return "599"
 
-    def is_dupe(self, call: str, band, mode: str) -> bool:
+    def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)
 
         The question the log, the bandmap and the call field all ask.  A
@@ -740,6 +752,7 @@ class ContestBase:
             band,
             normalize_mode(mode),
             self.specific_contest_check_dupe,
+            contact=contact,
         )
 
     def contact_is_invalid(
@@ -753,7 +766,7 @@ class ContestBase:
         """
         return False, ""
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """The DupeType-5 hook: a contest that dupe-checks its own way."""
         return {"isdupe": False}
 

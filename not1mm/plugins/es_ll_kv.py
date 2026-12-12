@@ -13,7 +13,7 @@ the QSO points alone.
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
-from not1mm.lib.contest import ContestBase, period_dupe_check
+from not1mm.lib.contest import ContestBase, period_dupe_check, period_key
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix
 
@@ -48,9 +48,9 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 3
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """A call per band and mode in each 15-minute period of the hour."""
-        return period_dupe_check(self.parent, call, 60, 15)
+        return period_dupe_check(self.parent, call, 15, contact=contact)
 
     def mult_value(self, slot, contact):
         """The Estonian call area, from the third character of the prefix."""
@@ -82,6 +82,7 @@ class Contest(ContestBase):
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
+        parent.contact["MiscText"] = period_key(parent.contact.get("TS", ""), 15)
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
 
@@ -98,8 +99,10 @@ class Contest(ContestBase):
         """
         parent = self.parent
         for contact in parent.database.fetch_all_contacts_asc():
+            contact["MiscText"] = period_key(contact.get("TS", ""), 15)
             result = parent.cty_lookup(contact.get("Call", ""))
             if result is None:
+                parent.database.change_contact(contact)
                 continue
             item = result.get(next(iter(result)))
             contact["CountryPrefix"] = item.get("primary_pfx", "")

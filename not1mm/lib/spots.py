@@ -170,6 +170,8 @@ class Spots(QObject):
         """
         mode = spot_mode(spot, self._radio_mode(), spot.get("freq"))
         spot["mode"] = mode
+        if not spot.get("ts"):
+            spot["ts"] = datetime.now(UTC).isoformat(" ")[:19]
 
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
@@ -177,7 +179,10 @@ class Spots(QObject):
             return
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
         call = spot.get("dx") or spot.get("callsign", "")
-        info = contact_info.build(main, contest, call, band=band, mode=mode)
+        context = {"Call": call, "TS": spot["ts"]}
+        info = contact_info.build(
+            main, contest, call, band=band, mode=mode, context=context
+        )
         spot.update(spot_fields(info))
 
     def refresh(self) -> None:
@@ -196,7 +201,6 @@ class Spots(QObject):
         if not rows:
             return
 
-        dupe_type = getattr(contest, "DupeType", 0)
         cache = {}
         changed = False
         for row in rows:
@@ -207,10 +211,21 @@ class Spots(QObject):
             if band is None:
                 band = khz2banddef(row.get("freq", 0), unknown_band=True).band_mhz
             mode = row.get("mode") or ""
-            key = (callsign, band, mode)
+            ts = row.get("ts") or ""
+            key = (callsign, band, mode, ts)
             fields = cache.get(key)
             if fields is None:
-                info = contact_info.build(main, contest, callsign, band=band, mode=mode)
+                context = {"Call": callsign}
+                if ts:
+                    context["TS"] = ts
+                info = contact_info.build(
+                    main,
+                    contest,
+                    callsign,
+                    band=band,
+                    mode=mode,
+                    context=context,
+                )
                 # Start blank so a contest with fewer multipliers does not
                 # leave the previous contest's values behind.
                 fields = {
@@ -222,10 +237,6 @@ class Spots(QObject):
                     "IsMultiplier3": 0,
                 }
                 fields.update(spot_fields(info))
-                if dupe_type == 5:
-                    # The DupeType 5 hook is still entry-contact based, so a
-                    # spot cannot answer it; keep the stored flag.
-                    fields.pop("IsDupe", None)
                 cache[key] = fields
 
             updates = []
@@ -277,17 +288,27 @@ class Spots(QObject):
         self.db.commit()
 
         mode = normalize_mode(self._radio_mode()) or "DIGI"
+        now = datetime.now(UTC).isoformat(" ")[:19]
         spot = {
             "callsign": callsign,
             "freq": freq,
             "mode": mode,
             "comment": comment,
             "IsMarked": marked,
+            "ts": now,
         }
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
         if callsign != "CQ" and contest is not None:
-            spot["IsDupe"] = int(bool(contest.is_dupe(callsign, band.band_mhz, mode)))
+            context = {
+                "Call": callsign,
+                "Band": band.band_mhz,
+                "Mode": mode,
+                "TS": now,
+            }
+            spot["IsDupe"] = int(
+                bool(contest.is_dupe(callsign, band.band_mhz, mode, contact=context))
+            )
         self.addspot(spot, clear_freq=True)
 
     def contact_logged(self, contest, contact: dict) -> None:
@@ -464,26 +485,27 @@ class Spots(QObject):
     def refresh_dupes(self, contest, contact: dict) -> None:
         """Recompute ``IsDupe`` on the spots for the call just logged.
 
-        Types 1-4 can answer for each spot's own band/mode.  A DupeType 5 hook
-        is still entry-contact based -- fixing that needs a spot-aware hook --
-        so for those only the logged band and mode are refreshed.
+        Each spot asks the contest with its own band, mode and timestamp, so a
+        DupeType 5 hook gets the context it needs instead of the entry window.
         """
         call = contact.get("Call", "")
         if not call:
             return
-        band = float(contact.get("Band", 0.0) or 0.0)
         mode = normalize_mode(contact.get("Mode", ""))
-        query = "select rowid, * from spots where callsign = ?"
-        params = [call]
-        if getattr(contest, "DupeType", 0) == 5:
-            query += " and band = ? and mode = ?"
-            params.extend([band, mode])
-        self.cursor.execute(query, tuple(params))
+        self.cursor.execute("select rowid, * from spots where callsign = ?", (call,))
         rows = self.cursor.fetchall()
         changed = False
         for row in rows:
             spot_mode = row.get("mode") or mode
-            is_dupe = int(bool(contest.is_dupe(call, row.get("band"), spot_mode)))
+            context = {
+                "Call": call,
+                "Band": row.get("band"),
+                "Mode": spot_mode,
+                "TS": row.get("ts"),
+            }
+            is_dupe = int(
+                bool(contest.is_dupe(call, row.get("band"), spot_mode, contact=context))
+            )
             if is_dupe != row.get("IsDupe"):
                 self.cursor.execute(
                     "update spots set IsDupe = ? where rowid = ?",

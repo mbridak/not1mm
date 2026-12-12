@@ -105,19 +105,20 @@ class Contest(ContestBase):
             return item.get("entity", "") in UKCD_ENTITIES
         return False
 
-    def specific_contest_check_dupe(self, call):
+    def specific_contest_check_dupe(self, call, contact=None):
         """Rule 6: a station may be worked once per mode in this session.
 
         The sessions are single-band, so "once per session" is once per mode.
         A duplicate still has to be logged - it just scores nothing.
         """
         parent = self.parent
+        contact = contact or parent.contact
         state = getattr(parent, "radio_state", None) or {}
-        want = _dupe_mode(state.get("mode") or parent.contact.get("Mode", ""))
-        for contact in parent.database.fetch_all_contacts_asc():
-            if str(contact.get("Call", "")).upper() != str(call).upper():
+        want = _dupe_mode(contact.get("Mode") or state.get("mode", ""))
+        for logged in parent.database.fetch_all_contacts_asc():
+            if str(logged.get("Call", "")).upper() != str(call).upper():
                 continue
-            if _dupe_mode(contact.get("Mode", "")) == want:
+            if _dupe_mode(logged.get("Mode", "")) == want:
                 return {"isdupe": True}
         return {"isdupe": False}
 

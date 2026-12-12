@@ -139,14 +139,15 @@ class Contest(ContestBase):
         """Validate the exchange entry."""
         return validate_exchange(self.parent.fields.RcvNrText.text())
 
-    def specific_contest_check_dupe(self, call):
+    def specific_contest_check_dupe(self, call, contact=None):
         """A dupe is the same call on the same band from the same grid.
 
         A rover counts the grids again from each new location, so the sent
         grid is part of the dupe rule too.
         """
         parent = self.parent
-        band = parent.contact.get("Band", "")
+        contact = contact or parent.contact
+        band = contact.get("Band", "")
         sentnr = parent.RoverLocation or parent.contest_settings.get("SentExchange", "")
         result = parent.database.exec_sql(
             "select count(*) as dupe from dxlog where ContestNR = ? "

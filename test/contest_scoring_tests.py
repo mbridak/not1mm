@@ -8,12 +8,15 @@ rather than by hand, and that a key can be read off a bandmap spot.
 
 from __future__ import annotations
 
+import datetime
+import importlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from not1mm.lib import plugin_common
-from not1mm.lib.contest import contest_metadata
+from not1mm.lib.contest import contest_metadata, period_dupe_check, period_key
 
 from contest_harness import ContestHarness, DummyProgress, discover_cases
 
@@ -108,6 +111,89 @@ def test_wag_multiplier_depends_on_which_side_you_are_on(headless, monkeypatch):
     assert outside.mult_value(1, {"CountryPrefix": "DL", "NR": "60CHILD"}) == "C"
     assert outside.mult_value(1, {"CountryPrefix": "DL", "NR": "NM"}) is None
     assert outside.mult_value(1, {"CountryPrefix": "OK", "NR": "123"}) is None
+
+
+@pytest.mark.parametrize(
+    "ts, minutes, anchor, expected",
+    [
+        ("2026-12-12 14:07:59", 15, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 14:22:00", 30, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 14:30:00", 30, (0, 0), "2026-12-12 14:30"),
+        ("2026-12-12 14:59:59", 60, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 02:10:00", 180, (1, 0), "2026-12-12 01:00"),
+        ("2026-12-12 00:30:00", 180, (1, 0), "2026-12-11 22:00"),
+        ("2026-12-12 09:10:00", 120, (8, 0), "2026-12-12 08:00"),
+        ("", 30, (0, 0), ""),
+        ("2026-12-12 14:00:00", 0, (0, 0), ""),
+    ],
+)
+def test_period_key_uses_utc_blocks(ts, minutes, anchor, expected):
+    assert period_key(ts, minutes, anchor) == expected
+
+
+@pytest.mark.parametrize(
+    "plugin, expected, moment",
+    [
+        (
+            "john_moyle_field_day",
+            "2026-12-12 01:00",
+            datetime.datetime(2026, 12, 12, 2, 10),
+        ),
+        (
+            "trans_tasman",
+            "2026-12-12 08:00",
+            datetime.datetime(2026, 12, 12, 9, 10),
+        ),
+    ],
+)
+def test_period_dupe_uses_now_without_a_contact_timestamp(
+    monkeypatch, plugin, expected, moment
+):
+    module = importlib.import_module(f"not1mm.plugins.{plugin}")
+    monkeypatch.setattr(module, "contest_time", lambda parent: moment)
+    seen = {}
+
+    class FakeDatabase:
+        current_contest = 1
+
+        def exec_sql(self, query, params=()):
+            seen["params"] = params
+            return {"isdupe": False}
+
+    parent = SimpleNamespace(
+        database=FakeDatabase(),
+        pref={"contest": "1"},
+        radio_state={"mode": "CW"},
+        contact={},
+    )
+    contest = module.Contest(parent)
+
+    result = contest.specific_contest_check_dupe(
+        "DL1ABC", contact={"Band": 7.0, "Mode": "CW"}
+    )
+
+    assert result == {"isdupe": False}
+    assert seen["params"][3] == expected
+
+
+def test_period_dupe_check_passes_the_contact_context():
+    database = SimpleNamespace(
+        check_dupe_on_period_mode=lambda call, band, mode, period: {
+            "isdupe": True,
+            "seen": (call, band, mode, period),
+        }
+    )
+    parent = SimpleNamespace(
+        database=database,
+        contact={},
+        radio_state={},
+        contest_settings={},
+    )
+    contact = {"Band": 14.0, "Mode": "CW", "TS": "2026-12-12 14:22:00"}
+
+    result = period_dupe_check(parent, "DL1ABC", 30, contact=contact)
+
+    assert result["seen"] == ("DL1ABC", 14.0, "CW", "2026-12-12 14:00")
 
 
 def test_is_dupe_honours_dupe_type(headless, monkeypatch):

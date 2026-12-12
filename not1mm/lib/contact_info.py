@@ -279,12 +279,17 @@ def current_band_mode(parent, band=None, mode=None):
     return band, mode
 
 
-def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactInfo:
+def build(
+    parent, contest, call, band=None, mode=None, contact=None, context=None
+) -> ContactInfo:
     """Assemble a :class:`ContactInfo` for *call*.
 
     *contest* supplies the recall, the prefill hook, the dupe/validity answers
     and the multipliers.  With no contest at all there is still the country
     and the bearing.
+
+    *context* overlays extra fields on the recalled contact, for a caller that
+    has data the recall cannot supply -- a spot's own timestamp, for example.
     """
     zone_type = "CQ" if contest is None else contest.ZoneType
     if contact is not None:
@@ -294,6 +299,9 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
     # The caller's dict may be a logged contact or a bandmap spot; never write
     # the resolved band and mode back into it.
     fields = dict(fields)
+    if context:
+        for key, value in context.items():
+            fields.setdefault(key, value)
     # An explicit band/mode wins, then the contact/spot, then the rig.
     if band is None:
         band = fields.get("Band")
@@ -312,7 +320,7 @@ def build(parent, contest, call, band=None, mode=None, contact=None) -> ContactI
     if contest is None:
         is_dupe, is_invalid, status = False, False, ""
     else:
-        is_dupe = contest.is_dupe(call, band, mode)
+        is_dupe = contest.is_dupe(call, band, mode, contact=fields)
         is_invalid, status = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )

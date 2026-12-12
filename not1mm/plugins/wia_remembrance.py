@@ -160,7 +160,7 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         """The score page wants the (always zero) multiplier count."""
         return {"state": self.show_mults()}
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """Rule 9.3a: the same call within three hours, per band and mode group.
 
         FM and SSB count as one mode and CW and RTTY as another, so a station
@@ -168,7 +168,10 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         window.
         """
         parent = self.parent
-        mode_group = _dupe_mode(parent.radio_state.get("mode", ""))
+        contact = contact or parent.contact
+        mode_group = _dupe_mode(
+            contact.get("Mode") or parent.radio_state.get("mode", "")
+        )
         query = (
             "select TS from DXLOG where Band = ? and Call = ? and ContestNR = ? and "
             "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' "
@@ -178,7 +181,7 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         result = parent.database.exec_sql(
             query,
             (
-                parent.contact.get("Band", ""),
+                contact.get("Band", ""),
                 call,
                 parent.pref.get("contest", "0"),
                 mode_group,
@@ -189,7 +192,9 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
             if log_dt is not False:
                 # The window is measured back from the contact's own time, not
                 # the wall clock.
-                date_time = contest_time(parent).strftime("%Y-%m-%d %H:%M:%S")
+                date_time = str(contact.get("TS", "") or "") or contest_time(
+                    parent
+                ).strftime("%Y-%m-%d %H:%M:%S")
                 delta = date_string_difference(log_dt, date_time)
                 if int(delta) < 300:
                     return {"isdupe": True}

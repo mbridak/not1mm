@@ -12,9 +12,7 @@ prefix is a multiplier once per band, per mode group and per block.
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
-import datetime
-
-from not1mm.lib.contest import ContestBase
+from not1mm.lib.contest import ContestBase, period_key
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix, get_logged_band
 from not1mm.lib.modes import normalize_mode
@@ -77,31 +75,11 @@ def _mode_group(mode: str) -> str:
     return "OTHER"
 
 
-def _block_from_ts(ts: str) -> int:
-    """Return the 3-hour block (0-7) for a UTC timestamp string.
-
-    Blocks start at 0100 UTC: 0100-0400 is block 0, 2200-0100 is block 7.
-    """
-    if len(ts) < 13:
-        return 0
-    hour = int(ts[11:13])
-    if hour < 1:
-        return 7
-    return (hour - 1) // 3
-
-
-def _block_boundaries(now: datetime.datetime) -> tuple:
-    """Return the (start, end) UTC datetimes of the current 3-hour block."""
-    if now.hour < 1:
-        block_start = (now - datetime.timedelta(days=1)).replace(
-            hour=22, minute=0, second=0, microsecond=0
-        )
-        block_end = now.replace(hour=1, minute=0, second=0, microsecond=0)
-    else:
-        block = (now.hour - 1) // 3
-        block_start = now.replace(hour=1 + 3 * block, minute=0, second=0, microsecond=0)
-        block_end = block_start + datetime.timedelta(hours=3)
-    return block_start, block_end
+def _period_of(contact) -> str:
+    """The stored 3-hour period, or the one derived from the timestamp."""
+    return contact.get("MiscText") or period_key(
+        contact.get("TS", ""), 180, anchor=(1, 0)
+    )
 
 
 class Contest(ContestBase):
@@ -185,9 +163,7 @@ class Contest(ContestBase):
             "AND Mode IN ('SSB','AM','FM','CW') "
             "THEN WPXPrefix || ':' || "
             "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' ELSE 'CW' END "
-            "|| ':' || "
-            "CASE WHEN CAST(substr(TS,12,2) AS INTEGER) < 1 THEN 7 "
-            "ELSE (CAST(substr(TS,12,2) AS INTEGER) - 1) / 3 END END"
+            "|| ':' || MiscText END"
         )
 
     def mult_value(self, slot: int, contact):
@@ -200,7 +176,7 @@ class Contest(ContestBase):
         group = _mode_group(contact.get("Mode", ""))
         if not prefix or group == "OTHER":
             return None
-        return f"{prefix}:{group}:{_block_from_ts(contact.get('TS', ''))}"
+        return f"{prefix}:{group}:{_period_of(contact)}"
 
     def set_contact_vars(self):
         """The exchange, the block the contact belongs to, and its multiplier."""
@@ -210,7 +186,9 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         # Record the three-hour block on the contact; the log editor shows it.
-        parent.contact["MiscText"] = str(_block_from_ts(parent.contact.get("TS", "")))
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""), 180, anchor=(1, 0)
+        )
         self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
@@ -271,8 +249,8 @@ class Contest(ContestBase):
                 contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             band = str(contact.get("Band", ""))
-            block = _block_from_ts(contact.get("TS", ""))
-            contact["MiscText"] = str(block)
+            block = period_key(contact.get("TS", ""), 180, anchor=(1, 0))
+            contact["MiscText"] = block
             key = (
                 contact.get("Call", ""),
                 band,
@@ -291,34 +269,37 @@ class Contest(ContestBase):
                 contact["IsMultiplier1"] = 0
             database.change_contact(contact)
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """A call is a dupe on this band and mode group inside the same block."""
         parent = self.parent
-        mode_group = _mode_group(parent.radio_state.get("mode", ""))
+        contact = contact or parent.contact
+        mode_group = _mode_group(
+            contact.get("Mode") or parent.radio_state.get("mode", "")
+        )
         if mode_group == "OTHER":
             return {"isdupe": False}
 
-        # The block is the one the contact was logged in, so a re-scored or
-        # imported log is checked against its own clock and not the wall clock.
-        block_start, block_end = _block_boundaries(contest_time(parent))
+        block = period_key(
+            contact.get("TS") or contest_time(parent).strftime("%Y-%m-%d %H:%M:%S"),
+            180,
+            anchor=(1, 0),
+        )
         result = parent.database.exec_sql(
             """
             select count(*) as isdupe from dxlog where
             Call = ?
             and Band = ?
             and ContestNR = ?
-            and TS >= ?
-            and TS < ?
+            and MiscText = ?
             and CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
                      WHEN Mode = 'CW' THEN 'CW'
                      ELSE 'OTHER' END = ?
             ;""",
             (
                 call,
-                parent.contact.get("Band", ""),
+                contact.get("Band", ""),
                 parent.pref.get("contest", "0"),
-                block_start.strftime("%Y-%m-%d %H:%M:%S"),
-                block_end.strftime("%Y-%m-%d %H:%M:%S"),
+                block,
                 mode_group,
             ),
         )
