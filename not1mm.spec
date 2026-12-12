@@ -4,7 +4,7 @@
 #
 # Design:
 #   * not1mm itself is built from source with the standard pyproject macros
-#     (%pyproject_wheel -> %pyproject_install -> %pyproject_save_files).
+#     (pyproject_wheel, then pyproject_install, then pyproject_save_files).
 #   * every third-party Python dependency (PyQt6 + the Qt6 runtime, numpy,
 #     rapidfuzz, sounddevice/soundfile portaudio bindings, notctyparser, ...)
 #     is VENDORED under /opt/not1mm/vendor from a pre-fetched, hash-pinned set
