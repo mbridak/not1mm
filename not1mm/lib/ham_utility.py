@@ -144,7 +144,7 @@ _UNKNOWN_BAND = BandDef(0.0, 1.0, "unknown", 0.0, 0, 0, 0)
 _BY_BAND_NAME: dict[str, BandDef] = {b.name: b for b in BANDS}
 _BY_BAND_MHZ: dict[float, BandDef] = {b.band_mhz: b for b in BANDS}
 # "40m", "70cm", "1.25m", "6mm", and the "75mc" some files write.
-_BAND_TOKEN = re.compile(r"^\d+(?:\.\d+)?(?:m|cm|mm|mc)$", re.I)
+_BAND_TOKEN = re.compile(r"^\d+(?:\.\d+)?(?:m|cm|mm|mc)$", re.IGNORECASE)
 _BAND_NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
 
 
@@ -276,7 +276,9 @@ def fakefreq(band_name: str, mode: str) -> str:
     b = _BY_BAND_NAME.get(band_name)
     if b is None or b.cw_khz == 0:
         return ""
-    mode_idx = {"CW": 0, "RTTY": 1, "DG": 1, "PH": 2, "FT8": 1, "SSB": 2, "FM": 2}.get(mode, 0)
+    mode_idx = {"CW": 0, "RTTY": 1, "DG": 1, "PH": 2, "FT8": 1, "SSB": 2, "FM": 2}.get(
+        mode, 0
+    )
     return [str(b.cw_khz), str(b.digi_khz), str(b.ssb_khz)][mode_idx]
 
 
@@ -392,3 +394,41 @@ def distance_with_latlon(grid1: str, lat2: float, lon2: float) -> float:
     logger.debug("lat1:%d lon1:%d lat2:%d lon2:%d", lat1, lon1, lat2, lon2)
     # lat2, lon2 = gridtolatlon(grid2)
     return round(haversine(lon1, lat1, lon2, lat2))
+
+
+def extract_base_callsign(raw_call: str) -> str:
+    # Split and ignore empty
+    parts = [p.strip().upper() for p in raw_call.split("/") if p.strip()]
+
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0]
+
+    # Filter out common operating/location suffixes
+    common_suffixes = {
+        "P",
+        "M",
+        "MM",
+        "AM",
+        "QRP",
+        "R",
+        "A",
+        "B",
+        "AE",
+        "AG",
+        "KT",
+        "L",
+        "T",
+    }
+    candidates = [p for p in parts if p not in common_suffixes] or parts
+
+    # Prefer segments that contain both a letter and a digit
+    valid_calls = [
+        p for p in candidates if re.search(r"[A-Z]", p) and re.search(r"\d", p)
+    ]
+    pool = valid_calls if valid_calls else candidates
+
+    # Return the longest segment
+    # If there is a tie, return the last one (since prefixes come first)
+    return max(pool, key=lambda x: (len(x), pool.index(x)))
