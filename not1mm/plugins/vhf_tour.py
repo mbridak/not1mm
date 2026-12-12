@@ -22,11 +22,14 @@ class Contest(FdSrrContest):
     EdiName = "VHF-TOUR"
     # VHF/SHF contest logic
     DupeType = 5
+    PeriodMinutes = 60
 
     def set_contact_vars(self):
         super().set_contact_vars()
         parent = self.parent
-        parent.contact["MiscText"] = period_key(parent.contact.get("TS", ""), 60)
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""), self.PeriodMinutes
+        )
 
     def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """True if the call was worked on this band in the same UTC hour."""
@@ -42,7 +45,7 @@ class Contest(FdSrrContest):
             ts = datetime.datetime.now(datetime.timezone.utc).strftime(
                 "%Y-%m-%d %H:%M:%S"
             )
-        hour_key = period_key(ts, 60)
+        hour_key = period_key(ts, self.PeriodMinutes)
 
         res = parent.database.exec_sql(
             "select count(*) as cnt from dxlog where ContestNR = ? and Call = ? "
@@ -60,7 +63,7 @@ class Contest(FdSrrContest):
             freq_val = contact.get("Freq", 0)
             bdef = khz2banddef(Decimal(str(freq_val))) if freq_val else None
             band = bdef.name if bdef else str(contact.get("Band", "") or "")
-            hour_key = period_key(contact.get("TS", ""), 60)
+            hour_key = period_key(contact.get("TS", ""), self.PeriodMinutes)
             contact["MiscText"] = hour_key
             dupe_key = (call, band, hour_key)
 

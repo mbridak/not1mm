@@ -58,6 +58,7 @@ class Contest(ContestBase):
     CabrilloName = "WIA-REMEMBRANCE"
     Mode = "BOTH"
     DupeType = 5  # once per band, per mode group, every three hours
+    RefreshDupesEveryMinute = True
     EXCHANGE_HINT = "Years Licenced"
     SOAPBOX_HINT = """ 
 Exchange: A valid exchange consists of RS(T) followed by a number as follows:

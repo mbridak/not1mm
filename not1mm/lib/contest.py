@@ -433,6 +433,13 @@ class ContestBase:
     SOAPBOX_HINT = ""
     Mode = "BOTH"  # CW SSB BOTH RTTY
     DupeType = 2  # 1 contest, 2 band, 3 band+mode, 4 none, 5 plugin decides
+    # Fixed UTC period for a time-blocked dupe rule; None means none.  The
+    # default anchor is midnight, so 15/30/60-minute periods line up with the
+    # hour.  Longer blocks set their own anchor.
+    PeriodMinutes = None
+    PeriodAnchor = (0, 0)
+    # A sliding-window rule needs its spot dupe flags rebuilt every minute.
+    RefreshDupesEveryMinute = False
     # ADIF's CONTEST_ID, where it is not the Cabrillo name.  ADIF wants the
     # sponsor's contest id, which is the Cabrillo name for every contest we
     # have, so no plugin sets this.
@@ -737,6 +744,23 @@ class ContestBase:
         if not mode and self.Mode == "SSB":
             return "59"
         return "599"
+
+    def needs_refresh(self, now=None) -> bool:
+        """Whether a periodic bandmap dupe refresh is due."""
+        if self.RefreshDupesEveryMinute:
+            return True
+        if not self.PeriodMinutes:
+            return False
+
+        now = now or datetime.datetime.now(datetime.UTC)
+        key = period_key(
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
+        changed = key != getattr(self, "_refresh_period", None)
+        self._refresh_period = key
+        return changed
 
     def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)

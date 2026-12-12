@@ -458,7 +458,7 @@ def test_refresh_updates_isdupe_for_dupe_type_five(monkeypatch):
             "callsign": "DL1ABC",
             "freq": 14020.0,
             "mode": "CW",
-            "ts": "2026-12-12 12:34:00",
+            "ts": "2020-01-01 00:00:00",
         }
     )
     seen = {}
@@ -473,13 +473,34 @@ def test_refresh_updates_isdupe_for_dupe_type_five(monkeypatch):
         )
 
     monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
-    store.refresh()
+    store.refresh(now=datetime(2026, 12, 12, 12, 34))
 
     spot = store.getspots()[0]
     assert seen["context"]["TS"] == "2026-12-12 12:34:00"
     assert spot["IsDupe"] == 1
     assert spot["IsInvalid"] == 1
     assert spot["IsMultiplier1"] == 1
+
+
+def test_tick_refreshes_only_when_the_contest_asks(monkeypatch):
+    class Contest:
+        answer = False
+
+        def needs_refresh(self):
+            return self.answer
+
+    contest = Contest()
+    store = Spots(SimpleNamespace(contest=contest, radio_state={}))
+    calls = []
+    monkeypatch.setattr(store, "age", lambda: None)
+    monkeypatch.setattr(store, "refresh", lambda now=None: calls.append(True))
+
+    store.tick()
+    assert calls == []
+
+    contest.answer = True
+    store.tick()
+    assert calls == [True]
 
 
 def test_refresh_without_a_contest_does_nothing():

@@ -16,7 +16,12 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib import plugin_common
-from not1mm.lib.contest import contest_metadata, period_dupe_check, period_key
+from not1mm.lib.contest import (
+    ContestBase,
+    contest_metadata,
+    period_dupe_check,
+    period_key,
+)
 
 from contest_harness import ContestHarness, DummyProgress, discover_cases
 
@@ -111,6 +116,20 @@ def test_wag_multiplier_depends_on_which_side_you_are_on(headless, monkeypatch):
     assert outside.mult_value(1, {"CountryPrefix": "DL", "NR": "60CHILD"}) == "C"
     assert outside.mult_value(1, {"CountryPrefix": "DL", "NR": "NM"}) is None
     assert outside.mult_value(1, {"CountryPrefix": "OK", "NR": "123"}) is None
+
+
+def test_needs_refresh_tracks_the_utc_period():
+    contest = object.__new__(ContestBase)
+    contest.PeriodMinutes = 60
+    contest.PeriodAnchor = (0, 0)
+    contest.RefreshDupesEveryMinute = False
+
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 1)) is True
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 59)) is False
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 13, 0)) is True
+
+    contest.RefreshDupesEveryMinute = True
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 59)) is True
 
 
 @pytest.mark.parametrize(

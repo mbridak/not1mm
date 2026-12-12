@@ -75,13 +75,6 @@ def _mode_group(mode: str) -> str:
     return "OTHER"
 
 
-def _period_of(contact) -> str:
-    """The stored 3-hour period, or the one derived from the timestamp."""
-    return contact.get("MiscText") or period_key(
-        contact.get("TS", ""), 180, anchor=(1, 0)
-    )
-
-
 class Contest(ContestBase):
     """John Moyle Memorial Field Day."""
 
@@ -91,6 +84,8 @@ class Contest(ContestBase):
     EXCHANGE_HINT = "#"
     # A station may be worked once per band, per mode group and per block.
     DupeType = 5
+    PeriodMinutes = 180
+    PeriodAnchor = (1, 0)
     SendsRTCScore = True
     Bands = (
         1.8,
@@ -149,6 +144,12 @@ class Contest(ContestBase):
             return False
         return item.get("entity", "") in _OCEANIA_ENTITIES
 
+    def _period_of(self, contact) -> str:
+        """The stored period, or the one derived from the timestamp."""
+        return contact.get("MiscText") or period_key(
+            contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+        )
+
     def mult_sql(self, slot: int):
         """The prefix key: per band, mode group and three-hour block.
 
@@ -176,7 +177,7 @@ class Contest(ContestBase):
         group = _mode_group(contact.get("Mode", ""))
         if not prefix or group == "OTHER":
             return None
-        return f"{prefix}:{group}:{_period_of(contact)}"
+        return f"{prefix}:{group}:{self._period_of(contact)}"
 
     def set_contact_vars(self):
         """The exchange, the block the contact belongs to, and its multiplier."""
@@ -187,7 +188,9 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         # Record the three-hour block on the contact; the log editor shows it.
         parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""), 180, anchor=(1, 0)
+            parent.contact.get("TS", ""),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
         )
         self.mark_multipliers()
 
@@ -249,7 +252,9 @@ class Contest(ContestBase):
                 contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             band = str(contact.get("Band", ""))
-            block = period_key(contact.get("TS", ""), 180, anchor=(1, 0))
+            block = period_key(
+                contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+            )
             contact["MiscText"] = block
             key = (
                 contact.get("Call", ""),
@@ -281,8 +286,8 @@ class Contest(ContestBase):
 
         block = period_key(
             contact.get("TS") or contest_time(parent).strftime("%Y-%m-%d %H:%M:%S"),
-            180,
-            anchor=(1, 0),
+            self.PeriodMinutes,
+            anchor=self.PeriodAnchor,
         )
         result = parent.database.exec_sql(
             """

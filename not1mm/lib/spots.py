@@ -128,11 +128,20 @@ class Spots(QObject):
 
         self.age_timer = QTimer(self)
         self.age_timer.setInterval(AGE_RUN_INTERVAL)
-        self.age_timer.timeout.connect(self.age)
+        self.age_timer.timeout.connect(self.tick)
 
     def start_aging(self) -> None:
-        """Start the timer that deletes spots older than ``cluster_expire`` every minute."""
+        """Start the timer that ages spots and refreshes timed dupe flags."""
         self.age_timer.start()
+
+    def tick(self) -> None:
+        """Run the once-a-minute housekeeping."""
+        self.age()
+        main = self.main_window
+        contest = getattr(main, "contest", None) if main is not None else None
+        needs_refresh = getattr(contest, "needs_refresh", None)
+        if needs_refresh is not None and needs_refresh():
+            self.refresh()
 
     def age(self) -> None:
         """Delete expired spots, telling the view only if a row went."""
@@ -170,8 +179,9 @@ class Spots(QObject):
         """
         mode = spot_mode(spot, self._radio_mode(), spot.get("freq"))
         spot["mode"] = mode
+        now = datetime.now(UTC).isoformat(" ")[:19]
         if not spot.get("ts"):
-            spot["ts"] = datetime.now(UTC).isoformat(" ")[:19]
+            spot["ts"] = now
 
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
@@ -179,23 +189,26 @@ class Spots(QObject):
             return
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
         call = spot.get("dx") or spot.get("callsign", "")
-        context = {"Call": call, "TS": spot["ts"]}
+        context = {"Call": call, "TS": now}
         info = contact_info.build(
             main, contest, call, band=band, mode=mode, context=context
         )
         spot.update(spot_fields(info))
 
-    def refresh(self) -> None:
+    def refresh(self, now=None) -> None:
         """Re-evaluate every stored spot against the current contest and log.
 
         Spots are enriched when they arrive, so a contest change or a log
         import/edit/delete can leave their multiplier and dupe flags stale.
-        Recompute them in place, updating only the values that changed.
+        Recompute them in place, updating only the values that changed.  The
+        bandmap asks whether a spot is a dupe *now*, so the dupe rule uses one
+        current timestamp for the whole pass.
         """
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
         if main is None or contest is None:
             return
+        stamp = (now or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M:%S")
         self.cursor.execute("select rowid, * from spots")
         rows = self.cursor.fetchall()
         if not rows:
@@ -211,13 +224,10 @@ class Spots(QObject):
             if band is None:
                 band = khz2banddef(row.get("freq", 0), unknown_band=True).band_mhz
             mode = row.get("mode") or ""
-            ts = row.get("ts") or ""
-            key = (callsign, band, mode, ts)
+            key = (callsign, band, mode)
             fields = cache.get(key)
             if fields is None:
-                context = {"Call": callsign}
-                if ts:
-                    context["TS"] = ts
+                context = {"Call": callsign, "TS": stamp}
                 info = contact_info.build(
                     main,
                     contest,
@@ -485,12 +495,13 @@ class Spots(QObject):
     def refresh_dupes(self, contest, contact: dict) -> None:
         """Recompute ``IsDupe`` on the spots for the call just logged.
 
-        Each spot asks the contest with its own band, mode and timestamp, so a
-        DupeType 5 hook gets the context it needs instead of the entry window.
+        The bandmap asks whether a spot is a dupe now, so every spot for the
+        call is checked with the current time rather than its own timestamp.
         """
         call = contact.get("Call", "")
         if not call:
             return
+        stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         mode = normalize_mode(contact.get("Mode", ""))
         self.cursor.execute("select rowid, * from spots where callsign = ?", (call,))
         rows = self.cursor.fetchall()
@@ -501,7 +512,7 @@ class Spots(QObject):
                 "Call": call,
                 "Band": row.get("band"),
                 "Mode": spot_mode,
-                "TS": row.get("ts"),
+                "TS": stamp,
             }
             is_dupe = int(
                 bool(contest.is_dupe(call, row.get("band"), spot_mode, contact=context))

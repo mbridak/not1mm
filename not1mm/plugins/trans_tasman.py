@@ -51,13 +51,6 @@ def _mode_group(mode: str) -> str:
     return "DIGI"
 
 
-def _period_of(contact) -> str:
-    """The stored 2-hour period, or the one derived from the timestamp."""
-    return contact.get("MiscText") or period_key(
-        contact.get("TS", ""), 120, anchor=(8, 0)
-    )
-
-
 def _is_vk_zl_prefix(wpx: str) -> bool:
     """Return True if a WPX prefix belongs to a VK or ZL station.
 
@@ -88,6 +81,8 @@ class Contest(ContestBase):
     SOAPBOX_HINT = "This has not been tested. Good Luck."
     # Rule: a station can be worked once per band per mode per 2-hour block.
     DupeType = 5
+    PeriodMinutes = 120
+    PeriodAnchor = (8, 0)
     Bands = (1.8, 3.5, 7)
     SendsRTCScore = True
     EntryWindowInfo = DEFAULT_ENTRY_WINDOW
@@ -152,10 +147,18 @@ class Contest(ContestBase):
 
         # stash the 2-hour block so a replay does not have to reparse the time.
         parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""), 120, anchor=(8, 0)
+            parent.contact.get("TS", ""),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
         )
 
         self.mark_multipliers()
+
+    def _period_of(self, contact) -> str:
+        """The stored period, or the one derived from the timestamp."""
+        return contact.get("MiscText") or period_key(
+            contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+        )
 
     def mult_sql(self, slot):
         """The VK/ZL prefix and its period, as SQL."""
@@ -172,7 +175,7 @@ class Contest(ContestBase):
             wpx = contact.get("WPXPrefix", "")
             if not _is_vk_zl_prefix(wpx):
                 return None
-            return f"{wpx}:{_period_of(contact)}"
+            return f"{wpx}:{self._period_of(contact)}"
         return super().mult_value(slot, contact)
 
     def specific_contest_check_dupe(self, call, contact=None):
@@ -186,8 +189,8 @@ class Contest(ContestBase):
         band = contact.get("Band", "")
         block = period_key(
             contact.get("TS") or contest_time(parent).strftime("%Y-%m-%d %H:%M:%S"),
-            120,
-            anchor=(8, 0),
+            self.PeriodMinutes,
+            anchor=self.PeriodAnchor,
         )
 
         query = """
@@ -244,7 +247,7 @@ class Contest(ContestBase):
             wpx = contact.get("WPXPrefix", "")
             if not _is_vk_zl_prefix(wpx) or not contact.get("Points", 0):
                 continue
-            block = _period_of(contact)
+            block = self._period_of(contact)
             qso_count[block] = qso_count.get(block, 0) + 1
             mult_count.setdefault(block, set()).add((contact.get("Band", ""), wpx))
         score = 0
@@ -273,7 +276,9 @@ class Contest(ContestBase):
 
             time_stamp = contact.get("TS", "")
             band = str(contact.get("Band", ""))
-            contact["MiscText"] = period_key(time_stamp, 120, anchor=(8, 0))
+            contact["MiscText"] = period_key(
+                time_stamp, self.PeriodMinutes, self.PeriodAnchor
+            )
 
             key = (
                 contact.get("Call", ""),

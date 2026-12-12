@@ -26,6 +26,7 @@ class Contest(ContestBase):
     Mode = "BOTH"  # CW SSB BOTH RTTY
     EXCHANGE_HINT = "#"
     DupeType = 5  # a call again in each hour
+    PeriodMinutes = 60
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
         "Call",
@@ -49,7 +50,13 @@ class Contest(ContestBase):
 
     def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """A call per band and mode in each 60-minute period of the 4 hours."""
-        return period_dupe_check(self.parent, call, 60, contact=contact)
+        return period_dupe_check(
+            self.parent,
+            call,
+            self.PeriodMinutes,
+            contact=contact,
+            anchor=self.PeriodAnchor,
+        )
 
     def _is_es(self, call: str) -> bool:
         """True when the callsign belongs to an Estonian station."""
@@ -105,7 +112,9 @@ class Contest(ContestBase):
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["MiscText"] = period_key(parent.contact.get("TS", ""), 60)
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""), self.PeriodMinutes
+        )
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
 
@@ -118,7 +127,7 @@ class Contest(ContestBase):
         """
         parent = self.parent
         for contact in parent.database.fetch_all_contacts_asc():
-            contact["MiscText"] = period_key(contact.get("TS", ""), 60)
+            contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
             result = parent.cty_lookup(contact.get("Call", ""))
             if result is None:
                 parent.database.change_contact(contact)
