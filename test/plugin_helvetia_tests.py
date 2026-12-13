@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import cty_lookup, points_of
 from not1mm.lib.contest import load_contest
 
 
@@ -38,8 +38,4 @@ def _contest(mycall, hiscall, is_dupe=0):
     ],
 )
 def test_points(mycall, hiscall, expected):
-    assert _contest(mycall, hiscall).points() == expected
-
-
-def test_dupe_scores_nothing():
-    assert _contest("K6GTE", "HB9ABC", is_dupe=1).points() == 0
+    assert points_of(_contest(mycall, hiscall)) == expected

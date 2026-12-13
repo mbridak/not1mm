@@ -50,44 +50,32 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 4  # a prefix counts once for the whole contest
 
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged.
 
         Depends on the two continents and, within a continent, on the band.
-        UDC's PointsPerContact has no way to say "if I am in North America",
-        so this stays a method.
+        Our own facts are on the station row; the worked station's come from
+        the country file because a log's COUNTRYPREFIX is the prefix that was
+        worked, not the entity's primary one.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        my_country = self.station_info.get("CountryPrefix", "")
+        my_continent = self.station_info.get("Continent", "")
+        their_country = contact.get("CountryPrefix", "")
+        their_continent = contact.get("Continent", "")
+        band = int(int(float(contact.get("Freq", 0))) / 1000)
+        if not their_continent:
             return 0
 
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_country = item.get("entity", "")
-            my_continent = item.get("continent", "")
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        band = int(int(float(parent.contact.get("Freq", 0))) / 1000)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            their_country = item.get("entity", "")
-            their_continent = item.get("continent", "")
-
-            if my_continent != their_continent:
-                if band in [28, 21, 14]:
-                    return 3
-                return 6
-
-            if my_country.upper() == their_country.upper():
-                return 1
-
-            if my_continent == "NA":
-                if band in [28, 21, 14]:
-                    return 2
-                return 4
-
+        if my_continent != their_continent:
             if band in [28, 21, 14]:
-                return 1
-            return 2
-        # Something wrong
-        return 0
+                return 3
+            return 6
+        if my_country.upper() == their_country.upper():
+            return 1
+        if my_continent == "NA":
+            if band in [28, 21, 14]:
+                return 2
+            return 4
+        if band in [28, 21, 14]:
+            return 1
+        return 2

@@ -254,6 +254,7 @@ def test_spot_fields_carry_one_pair_per_multiplier():
     assert spot_fields(info) == {
         "IsDupe": 0,
         "IsInvalid": 0,
+        "Points": 0,
         "Multiplier1": "DL",
         "Multiplier2": "14",
         "IsMultiplier1": 1,
@@ -280,7 +281,11 @@ def test_spot_fields_carry_the_dupe_and_invalid_flags():
 
 
 def test_spot_fields_of_a_contest_without_mults():
-    assert spot_fields(ContactInfo(call="K5ABC")) == {"IsDupe": 0, "IsInvalid": 0}
+    assert spot_fields(ContactInfo(call="K5ABC")) == {
+        "IsDupe": 0,
+        "IsInvalid": 0,
+        "Points": 0,
+    }
 
 
 @pytest.mark.parametrize(
@@ -342,6 +347,12 @@ def _row(store, call):
     )
 
 
+def test_addspot_stores_the_points():
+    store = Spots()
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "Points": 7})
+    assert store.getspots()[0]["Points"] == 7
+
+
 def test_ingest_stores_a_raw_cluster_spot():
     store = Spots()
     store.ingest(
@@ -368,6 +379,7 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
         seen.update(parent=parent, contest=contest, call=call, band=band, mode=mode)
         return ContactInfo(
             call=call,
+            points=3,
             mults=(MultInfo(name="Country", type="country", value="DL", is_new=True),),
         )
 
@@ -387,6 +399,7 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
     assert spot["IsMultiplier1"] == 1
     assert spot["IsDupe"] == 0
     assert spot["IsInvalid"] == 0
+    assert spot["Points"] == 3
     assert spot["mode"] == "CW"
 
 
@@ -414,6 +427,7 @@ def test_refresh_recomputes_stale_flags(monkeypatch):
             call=call,
             is_dupe=True,
             is_invalid=True,
+            points=0,
             mults=(MultInfo(name="Country", type="country", value="DL", is_new=False),),
         )
 
@@ -427,6 +441,7 @@ def test_refresh_recomputes_stale_flags(monkeypatch):
     assert spot["IsMultiplier2"] == 0
     assert spot["IsDupe"] == 1
     assert spot["IsInvalid"] == 1
+    assert spot["Points"] == 0
     assert seen == [True]
 
 

@@ -84,7 +84,7 @@ class FakeMainWindow:
     def save_contact(self):
         """Mimic the part of the real save_contact() the plugins rely on."""
         self.contest.set_contact_vars()
-        self.contact["Points"] = self.contest.points()
+        self.contact["Points"] = self.contest.points(self.contact)
         self.saved = dict(self.contact)
 
 

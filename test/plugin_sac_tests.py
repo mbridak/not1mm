@@ -185,9 +185,8 @@ def test_non_scandinavian_stations_do_not_count(plugin):
         ("K6GTE", {"CountryPrefix": "SM", "WPXPrefix": "SM3"}, "SM:3"),
         ("K6GTE", {"CountryPrefix": "JW/b", "WPXPrefix": "JW0"}, "JW:0"),
         ("K6GTE", {"CountryPrefix": "DL", "WPXPrefix": "DL1"}, None),
-        # A spot carries no CountryPrefix; the call answers it, and with no
-        # WPXPrefix the area is empty, as str(None)[2:3] was.
-        ("K6GTE", {"CountryPrefix": "", "Call": "SM5XYZ"}, "SM:"),
+        # A spot's ContactInfo fields carry the prefix from the recall.
+        ("K6GTE", {"CountryPrefix": "SM", "Call": "SM5XYZ"}, "SM:"),
     ],
 )
 def test_the_multiplier_key(plugin, mycall, contact, expected):

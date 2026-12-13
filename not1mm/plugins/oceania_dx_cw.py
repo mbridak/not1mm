@@ -72,23 +72,17 @@ class Contest(ContestBase):
     def init_contest(self):
         """Set up the entry window, then work out where the operator is."""
         super().init_contest()
-        result = self.parent.cty_lookup(self.parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            self.my_continent = item.get("continent", "")
+        self.my_continent = self.station_info.get("Continent", "")
 
     def _in_oceania(self, contact) -> bool:
         """True when either end of the contact is in Oceania."""
         return self.my_continent == "OC" or contact.get("Continent", "") == "OC"
 
-    def points(self):
+    def points(self, contact):
         """The band's points, when one end of the contact is in Oceania."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        if not self._in_oceania(contact):
             return 0
-        if not self._in_oceania(parent.contact):
-            return 0
-        return BAND_POINTS.get(_band_key(parent.contact.get("Band", 0.0)), 0)
+        return BAND_POINTS.get(_band_key(contact.get("Band", 0.0)), 0)
 
     def mult_value(self, slot, contact):
         """The prefix, once per band, while one end is in Oceania."""

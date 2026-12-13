@@ -122,17 +122,14 @@ class Contest(ContestBase):
                 serial_nr = "001"
         return {"SentNr": serial_nr}
 
-    def points(self):
+    def points(self, contact):
         """All valid VK/ZL contacts are worth one point.
 
         Points are only awarded for contacts between two VK or ZL stations.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        if not _is_vk_zl_prefix(contact.get("WPXPrefix", "")):
             return 0
-        if not _is_vk_zl_prefix(parent.contact.get("WPXPrefix", "")):
-            return 0
-        my_wpx = calculate_wpx_prefix(parent.station.get("Call", ""))
+        my_wpx = calculate_wpx_prefix(self.station_info.get("Call", ""))
         if not _is_vk_zl_prefix(my_wpx):
             return 0
         return 1
@@ -188,7 +185,7 @@ class Contest(ContestBase):
         )
         band = contact.get("Band", "")
         block = period_key(
-            contact.get("TS") or contest_time(parent).strftime("%Y-%m-%d %H:%M:%S"),
+            contact.get("TS") or contest_time(contact).strftime("%Y-%m-%d %H:%M:%S"),
             self.PeriodMinutes,
             anchor=self.PeriodAnchor,
         )
@@ -267,12 +264,7 @@ class Contest(ContestBase):
         seen = set()
         seen_mult = set()
         for contact in parent.database.fetch_all_contacts_asc():
-            parent.contact = contact
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is not None:
-                item = result.get(next(iter(result)))
-                contact["CountryPrefix"] = item.get("primary_pfx", "")
-                contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
+            contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             time_stamp = contact.get("TS", "")
             band = str(contact.get("Band", ""))
@@ -286,10 +278,10 @@ class Contest(ContestBase):
                 _mode_group(contact.get("Mode", "")),
                 contact["MiscText"],
             )
-            parent.contact_is_dupe = 1 if key in seen else 0
+            is_dupe = key in seen
             seen.add(key)
 
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
 
             value = self.mult_value(1, contact)
             mult_key = (value, band)

@@ -58,7 +58,7 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 4  # a prefix counts once for the whole contest
 
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged.
 
         Contact points:
@@ -66,40 +66,30 @@ class Contest(ContestBase):
           America) get 2 or 4 points
         - Same-country contacts get 1 or 2 points depending on the band
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        my_country = self.station_info.get("CountryPrefix", "")
+        my_continent = self.station_info.get("Continent", "")
+        their_country = contact.get("CountryPrefix", "")
+        their_continent = contact.get("Continent", "")
+        band = int(int(float(contact.get("Freq", 0))) / 1000)
+        if not their_continent:
             return 0
 
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_country = item.get("entity", "")
-            my_continent = item.get("continent", "")
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        band = int(int(float(parent.contact.get("Freq", 0))) / 1000)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            their_country = item.get("entity", "")
-            their_continent = item.get("continent", "")
-
-            # Different continent
-            if my_continent != their_continent:
-                if band in [28, 21, 14]:
-                    return 3
-                return 6
-
-            # Both in same country: rule V.B.3 pays one point on 28/21/14 MHz
-            # and two points on 7 and 3.5 MHz.
-            if my_country.upper() == their_country.upper():
-                if band in [28, 21, 14]:
-                    return 1
-                return 2
-
+        # Different continent
+        if my_continent != their_continent:
             if band in [28, 21, 14]:
-                return 2
-            return 4
-        # Something wrong
-        return 0
+                return 3
+            return 6
+
+        # Both in same country: rule V.B.3 pays one point on 28/21/14 MHz
+        # and two points on 7 and 3.5 MHz.
+        if my_country.upper() == their_country.upper():
+            if band in [28, 21, 14]:
+                return 1
+            return 2
+
+        if band in [28, 21, 14]:
+            return 2
+        return 4
 
     def ft8_handler(self, packet: dict):
         """Log a QSO reported by WSJT-X or fldigi over UDP.

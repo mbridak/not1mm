@@ -39,13 +39,9 @@ PROV_SEC = [
 PROVINCE_LIST = ", ".join(f"'{province}'" for province in PROV_SEC)
 
 
-def _is_pa(parent, call) -> bool:
-    """True when the callsign belongs to a Dutch station."""
-    result = parent.cty_lookup(call)
-    if not result:
-        return False
-    item = result.get(next(iter(result)), {})
-    return item.get("entity", "") == "Netherlands"
+def _is_pa(prefix) -> bool:
+    """True when the country prefix belongs to a Dutch station."""
+    return prefix == "PA"
 
 
 class Contest(ContestBase):
@@ -76,16 +72,13 @@ class Contest(ContestBase):
 
     def im_dutch(self) -> bool:
         """True when the entrant is a Dutch station."""
-        return _is_pa(self.parent, self.parent.station.get("Call", ""))
+        return _is_pa(self.station_info.get("CountryPrefix", ""))
 
-    def points(self):
+    def points(self, contact):
         """One point, but a foreign entrant only scores the Dutch contacts."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
         if self.im_dutch():
             return 1
-        if _is_pa(parent, parent.contact.get("Call", "")):
+        if _is_pa(contact.get("CountryPrefix", "")):
             return 1
         return 0
 

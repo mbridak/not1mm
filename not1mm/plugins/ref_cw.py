@@ -64,25 +64,9 @@ class Contest(ContestBase):
     MultSqlString2 = "CountryPrefix"
     IsMult2Per = 1
 
-    def _primary_pfx(self, call) -> str:
-        """The primary prefix of a callsign, or "" when it is not in cty.dat."""
-        result = self.parent.cty_lookup(call)
-        if not result:
-            return ""
-        item = result.get(next(iter(result)), {})
-        return item.get("primary_pfx", "")
-
-    def _continent(self, call) -> str:
-        """The continent of a callsign, or "" when it is not in cty.dat."""
-        result = self.parent.cty_lookup(call)
-        if not result:
-            return ""
-        item = result.get(next(iter(result)), {})
-        return item.get("continent", "")
-
     def _i_am_french(self) -> bool:
         """Whether the operator is in France (or a DOM/TOM)."""
-        return _is_french(self._primary_pfx(self.parent.station.get("Call", "")))
+        return _is_french(self.station_info.get("CountryPrefix", ""))
 
     @staticmethod
     def _stored_nr(value):
@@ -98,16 +82,12 @@ class Contest(ContestBase):
             return None
         return int(text) if text.isdigit() else text.upper()
 
-    def points(self):
+    def points(self, contact):
         """The QSO points: a two-sided ladder, so the rule is a method."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        my_continent = self._continent(parent.station.get("Call", ""))
-        their_continent = self._continent(parent.contact.get("Call", ""))
+        my_continent = self.station_info.get("Continent", "")
+        their_continent = contact.get("Continent", "")
         im_french = self._i_am_french()
-        they_french = _is_french(self._primary_pfx(parent.contact.get("Call", "")))
+        they_french = _is_french(contact.get("CountryPrefix", ""))
 
         if im_french:
             if they_french:

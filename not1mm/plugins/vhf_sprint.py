@@ -65,17 +65,14 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
 
-    def points(self):
+    def points(self, contact):
         """One point a contact below 902 MHz, the distance above it."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        band = band_mhz_of(parent.contact.get("Band"))
+        band = band_mhz_of(contact.get("Band"))
         if band in (50.0, 144.0, 222.0, 432.0):
             return 1
         if band in (902.0, 1296.0) or band >= 2300.0:
-            their_grid = str(parent.contact.get("NR", "") or "").upper()
-            return max(1, distance(parent.station.get("GridSquare", ""), their_grid))
+            their_grid = str(contact.get("NR", "") or "").upper()
+            return max(1, distance(self.station_info.get("GridSquare", ""), their_grid))
         return 0
 
     def cabrillo_qso_line(self, contact):

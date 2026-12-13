@@ -38,7 +38,7 @@ class Contest(ContestBase):
         "PTS",
     ]
 
-    def points(self):
+    def points(self, contact):
         """Rule 5: one point a QSO plus one for every 500 km between the grids.
 
         The 2x for working a low-power station and the 4x for a QRP one are
@@ -47,11 +47,8 @@ class Contest(ContestBase):
         neither belongs on the contact.  The distance is read from the logged
         contact, not the entry field, which an imported log leaves empty.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        their_grid = str(parent.contact.get("NR", "")).upper()
-        kilometers = distance(parent.station.get("GridSquare", ""), their_grid)
+        their_grid = str(contact.get("NR", "")).upper()
+        kilometers = distance(self.station_info.get("GridSquare", ""), their_grid)
         return 1 + int(kilometers / 500)
 
     def calc_score(self):

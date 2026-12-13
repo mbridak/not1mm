@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 SOURCES = ["qso_party_rst", "qso_party_sn"]
 
@@ -39,13 +40,7 @@ SOURCES = ["qso_party_rst", "qso_party_sn"]
 )
 def test_points_follow_the_docstring(source, mode, expected):
     ctx = SimpleNamespace(contact_is_dupe=0, contact={"Mode": mode})
-    assert load_contest(source, ctx).points() == expected
-
-
-@pytest.mark.parametrize("source", SOURCES)
-def test_a_duplicate_scores_nothing(source):
-    ctx = SimpleNamespace(contact_is_dupe=1, contact={"Mode": "CW"})
-    assert load_contest(source, ctx).points() == 0
+    assert points_of(load_contest(source, ctx)) == expected
 
 
 @pytest.mark.parametrize(

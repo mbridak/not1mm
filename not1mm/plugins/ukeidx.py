@@ -78,41 +78,27 @@ class Contest(ContestBase):
     MultSqlString2 = "NR"
     IsMult2Per = 1
 
-    def points(self):
+    def points(self, contact):
         """The three-sided ladder, doubled inside the 0100-0459z window.
 
         UK/EI stations score every contact; a European station scores UK/EI
         best and DX least; a DX station scores UK/EI best and its own
         continent least.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
+        myprimary_pfx = self.station_info.get("CountryPrefix", "")
+        mycontinent = self.station_info.get("Continent", "")
 
-        myprimary_pfx = ""
-        mycontinent = ""
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            myprimary_pfx = item.get("primary_pfx", "")
-            mycontinent = item.get("continent", "")
-
-        hisprimary_pfx = ""
-        hiscontinent = ""
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            hisprimary_pfx = item.get("primary_pfx", "")
-            hiscontinent = item.get("continent", "")
+        hisprimary_pfx = contact.get("CountryPrefix", "")
+        hiscontinent = contact.get("Continent", "")
 
         # Note: for UK/EI stations only, all QSOs score double between the
         # hours of 0100z and 0459z.  The contact's own time is used so that a
         # re-scored or imported log is judged against the clock it was logged
         # on, not the wall clock.
-        now = contest_time(parent)
+        now = contest_time(contact)
         ct = now.hour * 100 + now.minute
         double_window = 100 <= ct <= 459
-        band = band_mhz_of(parent.contact.get("Band"))
+        band = band_mhz_of(contact.get("Band"))
 
         # UK/EI stations
         if myprimary_pfx in UKEI_PREFIXES:

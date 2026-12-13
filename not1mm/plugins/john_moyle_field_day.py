@@ -25,8 +25,6 @@ _PHONE_MODES = ("SSB", "AM", "FM")
 # DX stations may only claim points for them.
 _OCEANIA_COUNTRY_PREFIXES = ("VK", "ZL", "P2")
 
-_OCEANIA_ENTITIES = ("Australia", "New Zealand", "Papua New Guinea")
-
 # The frequency column the sponsor's log checker expects, by band.
 _CABRILLO_FREQ = {
     "1.8": "1800",
@@ -133,17 +131,6 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 1  # once per band (the mode group and block are in the key)
 
-    def _is_oceania_entity(self, call: str) -> bool:
-        """True when *call* belongs to a VK, ZL or P2 (Oceania) entity."""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return False
-        try:
-            item = result.get(next(iter(result)))
-        except (StopIteration, AttributeError):
-            return False
-        return item.get("entity", "") in _OCEANIA_ENTITIES
-
     def _period_of(self, contact) -> str:
         """The stored period, or the one derived from the timestamp."""
         return contact.get("MiscText") or period_key(
@@ -211,22 +198,19 @@ class Contest(ContestBase):
             serial_nr = self.sent_serial()
         return {"SentNr": serial_nr}
 
-    def points(self):
+    def points(self, contact):
         """Phone is one point and CW two; only an Oceania contact scores.
 
         Only VK, ZL and P2 stations give points, and a station outside Oceania
         can only claim points for contacts with them.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        mode_group = _mode_group(parent.contact.get("Mode", ""))
+        mode_group = _mode_group(contact.get("Mode", ""))
         if mode_group == "OTHER":
             return 0
-        if parent.contact.get(
-            "CountryPrefix", ""
-        ) not in _OCEANIA_COUNTRY_PREFIXES and not self._is_oceania_entity(
-            parent.station.get("Call", "")
+        if (
+            contact.get("CountryPrefix", "") not in _OCEANIA_COUNTRY_PREFIXES
+            and self.station_info.get("CountryPrefix", "")
+            not in _OCEANIA_COUNTRY_PREFIXES
         ):
             return 0
         return 2 if mode_group == "CW" else 1
@@ -244,12 +228,7 @@ class Contest(ContestBase):
         worked = set()
         seen = set()
         for contact in database.fetch_all_contacts_asc():
-            parent.contact = contact
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is not None:
-                item = result.get(next(iter(result)))
-                contact["CountryPrefix"] = item.get("primary_pfx", "")
-                contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
+            contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             band = str(contact.get("Band", ""))
             block = period_key(
@@ -262,10 +241,10 @@ class Contest(ContestBase):
                 _mode_group(contact.get("Mode", "")),
                 block,
             )
-            parent.contact_is_dupe = 1 if key in worked else 0
+            is_dupe = key in worked
             worked.add(key)
 
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
             value = self.mult_value(1, contact)
             if contact["Points"] > 0 and value and value not in seen:
                 contact["IsMultiplier1"] = 1
@@ -285,7 +264,7 @@ class Contest(ContestBase):
             return {"isdupe": False}
 
         block = period_key(
-            contact.get("TS") or contest_time(parent).strftime("%Y-%m-%d %H:%M:%S"),
+            contact.get("TS") or contest_time(contact).strftime("%Y-%m-%d %H:%M:%S"),
             self.PeriodMinutes,
             anchor=self.PeriodAnchor,
         )

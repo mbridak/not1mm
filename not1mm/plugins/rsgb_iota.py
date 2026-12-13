@@ -81,24 +81,20 @@ class Contest(ContestBase):
         exch = str(self.parent.contest_settings.get("SentExchange", 0))
         return {"SentNr": exch.replace("#", self.sent_serial())}
 
-    def points(self):
+    def points(self, contact):
         """Island-to-island 15, island-to-world 5, world-to-island 15, rest 2."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         im_island = False
         my_ref = ""
         theyre_island = False
         their_ref = ""
 
-        my_exchange = str(parent.contest_settings.get("SentExchange", 0))
+        my_exchange = str(self.contest_settings.get("SentExchange", 0))
         my_exchange = my_exchange.split()
         if len(my_exchange) == 2:
             im_island = True
             my_ref = convert_iota_number(my_exchange[1])
 
-        their_exchange = parent.fields.RcvNrText.text().upper()
+        their_exchange = str(contact.get("NR", "")).upper()
         their_exchange = their_exchange.split()
         if len(their_exchange) == 2:
             theyre_island = True

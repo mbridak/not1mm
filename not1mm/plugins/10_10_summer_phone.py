@@ -56,18 +56,13 @@ class Contest(ContestBase):
         if not self.validate():
             parent.show_message_box("The exchange was invalid.")
 
-    def points(self):
+    def points(self, contact):
         """Two points with a 10-10 number, one without.
 
-        The exchange logged is read rather than the entry field: an imported or
-        re-scored log leaves the field empty and every contact would score zero.
+        The exchange logged is read rather than the entry field, so an
+        imported or re-scored log scores the same as a live one.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        exchange = str(parent.contact.get("NR", "")).upper().split()
-        if len(exchange) != 3:
-            exchange = parent.fields.Exchange1Text.text().upper().split()
+        exchange = str(contact.get("NR", "")).upper().split()
         if len(exchange) == 3:
             try:
                 if int(exchange[1]) > 0:

@@ -49,13 +49,10 @@ class Contest(ContestBase):
     MultSqlString = "NR"
     IsMult1Per = 1
 
-    def points(self):
+    def points(self, contact):
         """One point a contact, two for the Brazilian third call area."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        if len(parent.contact.get("Call", "")) > 2:
-            if parent.contact.get("Call", "")[:3] in _PY3_PREFIXES:
+        if len(contact.get("Call", "")) > 2:
+            if contact.get("Call", "")[:3] in _PY3_PREFIXES:
                 return 2
         return 1
 

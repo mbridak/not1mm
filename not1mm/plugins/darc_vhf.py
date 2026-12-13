@@ -86,13 +86,10 @@ class Contest(ContestBase):
         parent.exch_label.setText(f"Sn:{sn} Grid:{grid}")
         return (sn, grid)
 
-    def points(self):
+    def points(self, contact):
         """One point per kilometre between the two stations."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        their_grid = str(parent.contact.get("Exchange1", "") or "").upper()
-        kilometers = distance(parent.station.get("GridSquare", ""), their_grid)
+        their_grid = str(contact.get("Exchange1", "") or "").upper()
+        kilometers = distance(self.station_info.get("GridSquare", ""), their_grid)
         return max(1, kilometers)
 
     def set_contact_vars(self):
@@ -139,15 +136,14 @@ class Contest(ContestBase):
         parent = self.parent
         worked = set()
         for contact in parent.database.fetch_all_contacts_asc():
-            parent.contact = contact
             key = (
                 str(contact.get("Call", "")).upper(),
                 contact.get("Band", ""),
                 _dupe_mode(contact.get("Mode", "")),
             )
-            parent.contact_is_dupe = 1 if key in worked else 0
+            is_dupe = key in worked
             worked.add(key)
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
             parent.database.change_contact(contact)
 
     def edi(self):

@@ -121,24 +121,20 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         "PTS",
     ]
 
-    def points(self):
+    def points(self, contact):
         """Rule 6: one point, plus 160m and 23cm, doubled, and the window."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         score = 1
-        band = band_mhz_of(parent.contact.get("Band", 0))
+        band = band_mhz_of(contact.get("Band", 0))
         if band == 1.8:
             score += 1
         if band >= 1240.0:
             score += 1
-        if parent.contact.get("Mode", "") in _DOUBLE_POINT_MODES:
+        if contact.get("Mode", "") in _DOUBLE_POINT_MODES:
             score *= 2
         # Rule 5: a contact between 0100 and 0600 local time scores triple.
         # The contact's own time is used so that a re-scored log is judged
         # against the clock it was logged on.
-        local = contest_time(parent).replace(tzinfo=datetime.timezone.utc).astimezone()
+        local = contest_time(contact).replace(tzinfo=datetime.timezone.utc).astimezone()
         if 100 <= int(local.strftime("%H%M")) <= 600:
             score *= 3
         return score
@@ -194,7 +190,7 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
                 # The window is measured back from the contact's own time, not
                 # the wall clock.
                 date_time = str(contact.get("TS", "") or "") or contest_time(
-                    parent
+                    contact
                 ).strftime("%Y-%m-%d %H:%M:%S")
                 delta = date_string_difference(log_dt, date_time)
                 if int(delta) < 300:

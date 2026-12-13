@@ -40,7 +40,7 @@ def _latlon(exchange) -> tuple | None:
     return latitude, longitude
 
 
-def latlondif(parent, exchange1) -> tuple:
+def latlondif(contest_settings, exchange1) -> tuple:
     """Return the (coordinate points, the other station is polar) for a QSO.
 
     Rule 5: one point for every degree of latitude difference and again for
@@ -48,7 +48,7 @@ def latlondif(parent, exchange1) -> tuple:
     circles.  The hemisphere letters set the sign, so a station at 117 west
     and one at 37 east are 154 degrees apart, not 80.
     """
-    ours = _latlon(parent.contest_settings.get("SentExchange", ""))
+    ours = _latlon(contest_settings.get("SentExchange", ""))
     theirs = _latlon(exchange1)
     if ours is None or theirs is None:
         return 0, False
@@ -110,18 +110,16 @@ And in the exchange macro put '# {EXCH}'.
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         parent.contact["Exchange1"] = parent.fields.Exchange1Text.text()
 
-    def points(self):
+    def points(self, contact):
         """50 points, the degrees apart, and the two bonuses."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         points = 50
-        morepoints, ispolar = latlondif(parent, parent.contact.get("Exchange1", ""))
+        morepoints, ispolar = latlondif(
+            self.contest_settings, contact.get("Exchange1", "")
+        )
         points += morepoints
         if ispolar:
             points += 100
-        if str(parent.contact.get("Call", "")).upper() == "RAEM":
+        if str(contact.get("Call", "")).upper() == "RAEM":
             points += 300
         return points
 

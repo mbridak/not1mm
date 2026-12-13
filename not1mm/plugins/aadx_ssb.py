@@ -50,34 +50,19 @@ class Contest(ContestBase):
     def init_contest(self):
         """Set up the entry window, then work out which side we are on."""
         super().init_contest()
-        result = self.parent.cty_lookup(self.parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            self.my_country = item.get("entity", "")
-            self.my_continent = item.get("continent", "")
+        self.my_country = self.station_info.get("CountryPrefix", "")
+        self.my_continent = self.station_info.get("Continent", "")
 
-    def _entity(self, call):
-        """The cty entry for *call*, or None."""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return None
-        return result.get(next(iter(result)))
-
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged: a band matrix, by continent.
 
         The logged frequency decides the band: 160m is worth three times an
         ordinary band, 80m and 10m twice.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        their_country = contact.get("CountryPrefix", "")
+        if not their_country:
             return 0
-        contact = parent.contact
-        item = self._entity(contact.get("Call", ""))
-        if item is None:
-            return 0
-        their_country = item.get("entity", "")
-        their_continent = item.get("continent", "")
+        their_continent = contact.get("Continent", "")
         band = int(int(float(contact.get("Freq", 0))) / 1000)
 
         if self.my_country.upper() == their_country.upper():
@@ -102,17 +87,16 @@ class Contest(ContestBase):
 
         The operator's own entity never counts, and from outside only an Asian
         station does -- which is what makes the key a method rather than a
-        column.  The prefixes are looked up rather than read off the contact:
-        an imported log does not carry them.
+        column.  The row carries the country prefix and the continent.
         """
-        item = self._entity(contact.get("Call", ""))
-        if item is None:
+        their_country = contact.get("CountryPrefix", "")
+        if not their_country:
             return None
-        if self.my_country.upper() == item.get("entity", "").upper():
+        if self.my_country.upper() == their_country.upper():
             return None
         if self.my_continent == "AS":
-            return item.get("primary_pfx", "") or None
-        if item.get("continent", "") != "AS":
+            return their_country or None
+        if contact.get("Continent", "") != "AS":
             return None
         return calculate_wpx_prefix(contact.get("Call", "")) or None
 
@@ -134,19 +118,19 @@ class Contest(ContestBase):
         """
         parent = self.parent
         contact = parent.contact
-        item = self._entity(contact.get("Call", ""))
-        if item is None:
+        their_country = contact.get("CountryPrefix", "")
+        if not their_country:
             contact["IsMultiplier1"] = 0
             return
-        if self.my_country.upper() == item.get("entity", "").upper():
+        if self.my_country.upper() == their_country.upper():
             contact["IsMultiplier1"] = 0
             return
 
         band = contact.get("Band")
         if self.my_continent == "AS":
-            expression, value = "CountryPrefix", item.get("primary_pfx", "")
+            expression, value = "CountryPrefix", their_country
         else:
-            if item.get("continent", "") != "AS":
+            if contact.get("Continent", "") != "AS":
                 contact["IsMultiplier1"] = 0
                 return
             expression = "WPXPrefix"

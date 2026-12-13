@@ -67,11 +67,9 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 4
 
-    def points(self):
+    def points(self, contact):
         """1 point phone, 2 CW or digital, nothing for FT4/FT8."""
-        if self.parent.contact_is_dupe > 0:
-            return 0
-        return _points_for_mode(self.parent.contact.get("Mode", ""))
+        return _points_for_mode(contact.get("Mode", ""))
 
     def show_mults(self):
         """The number of band/mode combinations worked."""

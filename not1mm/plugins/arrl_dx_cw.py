@@ -57,29 +57,16 @@ class Contest(ContestBase):
     def init_contest(self):
         """Set up the entry window, then work out which side we are on."""
         super().init_contest()
-        item = self._entity(self.parent.station.get("Call", "")) or {}
-        self.my_country = item.get("primary_pfx", "")
-
-    def _entity(self, call):
-        """The cty.dat entry for *call*, or None."""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return None
-        return result.get(next(iter(result)))
+        self.my_country = self.station_info.get("CountryPrefix", "")
 
     @property
     def is_wve(self):
         """Are we the W/VE side of the contest?"""
         return self.my_country in _WVE
 
-    def points(self):
+    def points(self, contact):
         """3 points for a W/VE-to-DX contact, else 0."""
-        if self.parent.contact_is_dupe > 0:
-            return 0
-        item = self._entity(self.parent.contact.get("Call", ""))
-        if item is None:
-            return 0
-        if self.is_wve == (item.get("primary_pfx", "") in _WVE):
+        if self.is_wve == (contact.get("CountryPrefix", "") in _WVE):
             return 0
         return 3
 

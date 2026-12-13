@@ -29,15 +29,9 @@ from not1mm.lib.version import __version__
 # Rule 6: a UK&CD station is required at one or both ends of a contact for it
 # to count for points.  CD is the Crown Dependencies; the Republic of Ireland
 # is a separate country and is not part of UK&CD.
-UKCD_ENTITIES = (
-    "England",
-    "Scotland",
-    "Wales",
-    "Northern Ireland",
-    "Guernsey",
-    "Jersey",
-    "Isle of Man",
-)
+# The primary prefixes of the UK, the Crown Dependencies and Northern Ireland
+# (England G, Scotland GM, Wales GW, NI GI, Guernsey GU, Jersey GJ, IoM GD).
+UKCD_PREFIXES = ("G", "GM", "GW", "GI", "GU", "GJ", "GD")
 
 # The Society's station is G6XX and its regional variants.  The regional
 # secondary locator follows either G or M - Wales is GW6XX or MW6XX, Scotland
@@ -97,13 +91,9 @@ class Contest(ContestBase):
     ]
     SendsRTCScore = True
 
-    def _is_ukcd(self, call) -> bool:
-        """Return True if `call` is in the UK, the Crown Dependencies or NI."""
-        result = self.parent.cty_lookup(call)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            return item.get("entity", "") in UKCD_ENTITIES
-        return False
+    def _is_ukcd(self, prefix) -> bool:
+        """Return True if the prefix is UK, a Crown Dependency or NI."""
+        return prefix in UKCD_PREFIXES
 
     def specific_contest_check_dupe(self, call, contact=None):
         """Rule 6: a station may be worked once per mode in this session.
@@ -122,21 +112,17 @@ class Contest(ContestBase):
                 return {"isdupe": True}
         return {"isdupe": False}
 
-    def points(self):
+    def points(self, contact):
         """One point, five against the Society's station, none without UK&CD."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         # Rule 6: a UK&CD station must be at one or both ends of the contact.
         if not (
-            self._is_ukcd(parent.station.get("Call", ""))
-            or self._is_ukcd(parent.contact.get("Call", ""))
+            self._is_ukcd(self.station_info.get("CountryPrefix", ""))
+            or self._is_ukcd(contact.get("CountryPrefix", ""))
         ):
             return 0
 
         # Rule 6: QSOs with the Society's station are worth five points.
-        if is_rsgb_station(parent.contact.get("Call", "")):
+        if is_rsgb_station(contact.get("Call", "")):
             return 5
 
         return 1

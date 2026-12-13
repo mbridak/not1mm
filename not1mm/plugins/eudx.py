@@ -49,32 +49,17 @@ class Contest(ContestBase):
     IsMult2Per = 1
     SendsRTCScore = True
 
-    def points(self):
+    def points(self, contact):
         """10 points for an EU station, 2 own country, 3/5 by continent."""
-        parent = self.parent
-        if parent.contact_is_dupe:
-            return 0
+        my_country = self.station_info.get("CountryPrefix", "")
+        my_continent = self.station_info.get("Continent", "")
 
-        my_country = ""
-        my_continent = ""
-        their_country = ""
-        their_continent = ""
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_country = item.get("entity", "")
-            my_continent = item.get("continent", "")
-
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            their_country = item.get("entity", "")
-            their_continent = item.get("continent", "")
+        their_country = contact.get("CountryPrefix", "")
+        their_continent = contact.get("Continent", "")
 
         if my_country == their_country:
             return 2
-        if _is_eu_region(parent.contact.get("NR", "")):
+        if _is_eu_region(contact.get("NR", "")):
             return 10
         if my_continent == their_continent:
             return 3

@@ -58,15 +58,12 @@ class Contest(ContestBase):
             anchor=self.PeriodAnchor,
         )
 
-    def points(self):
+    def points(self, contact):
         """The correspondent's seniority plus the low-experience bonus."""
-        parent = self.parent
-        if parent.contact_is_dupe:
-            return 0
-        if parent.contact.get("Mode", "") != "CW":
+        if contact.get("Mode", "") != "CW":
             return 0
         try:
-            seniority = int(str(parent.contact.get("NR", "")).strip()[:2])
+            seniority = int(str(contact.get("NR", "")).strip()[:2])
         except ValueError:
             seniority = 0
         if seniority < 10:
@@ -83,7 +80,7 @@ class Contest(ContestBase):
             prefix = str(contact.get("WPXPrefix", "") or "")
             if not prefix:
                 return None
-            if prefix == calculate_wpx_prefix(self.parent.station.get("Call", "")):
+            if prefix == calculate_wpx_prefix(self.station_info.get("Call", "")):
                 return None
             return prefix[2:3]
         return super().mult_value(slot, contact)
@@ -91,7 +88,7 @@ class Contest(ContestBase):
     def mult_sql(self, slot):
         """The same key as SQL, for counting the log."""
         if slot == 1:
-            own = calculate_wpx_prefix(self.parent.station.get("Call", ""))
+            own = calculate_wpx_prefix(self.station_info.get("Call", ""))
             return (
                 "CASE WHEN CountryPrefix = 'ES' AND WPXPrefix <> "
                 f"'{own}' THEN substr(WPXPrefix, 3, 1) END"
@@ -140,18 +137,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """Fill the call prefixes the multiplier and the ES filter read.
 
-        An imported log carries neither for sure, so both are looked up from
-        cty -- the pass the module made.  It marks no ``IsMultiplierN``: the
-        column is not in this contest's log and the score counts from the log.
+        The importer writes the country prefix; the WPX prefix is derived from
+        the call.  It marks no ``IsMultiplierN``: the column is not in this
+        contest's log and the score counts from the log.
         """
         parent = self.parent
         for contact in parent.database.fetch_all_contacts_asc():
             contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is None:
-                parent.database.change_contact(contact)
-                continue
-            item = result.get(next(iter(result)))
-            contact["CountryPrefix"] = item.get("primary_pfx", "")
             contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
             parent.database.change_contact(contact)

@@ -78,14 +78,9 @@ class Contest(ContestBase):
     FrameText = ("SNT", "RCV", "DOK/# Sent", "DOK/# RCVD")
     AccessibleNames = ("RST Sent", "RST Received", "Sent DOK", "DOK/NM or Number")
 
-    def points(self):
+    def points(self, contact):
         """One point a contact, more for district T/Z30 and the clubs."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        return get_points_for_contact(
-            parent.contact.get("Call", ""), parent.contact.get("NR", "")
-        )
+        return get_points_for_contact(contact.get("Call", ""), contact.get("NR", ""))
 
     def set_contact_vars(self):
         """The sent DOK/serial and the received DOK plus VHF locator."""

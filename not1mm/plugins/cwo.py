@@ -93,7 +93,7 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
             f"{loggeddate} {loggedtime} "
             f"{contact.get('StationPrefix', '').ljust(13)} "
             f"{str(contact.get('SentNr', '')).ljust(6)} "
-            f"{self.parent.station.get('Name', '').partition(' ')[0]} "
+            f"{self.station_info.get('Name', '').partition(' ')[0]} "
             f"{contact.get('Call', '').ljust(13)} "
             f"{str(contact.get('NR', '')).ljust(6)}"
             f"{str(contact.get('Name', '')).ljust(10)} "

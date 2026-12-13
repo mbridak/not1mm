@@ -7,16 +7,14 @@ Reference:
   https://raem.srr.ru/rules/  (rule 5)
 """
 
-from types import SimpleNamespace
-
 import pytest
 
 from not1mm.plugins.raem import latlondif
 
 
 def _ctx(ours):
-    """Minimal fake `self` for latlondif()."""
-    return SimpleNamespace(contest_settings={"SentExchange": ours})
+    """The contest settings latlondif() reads."""
+    return {"SentExchange": ours}
 
 
 @pytest.mark.parametrize(

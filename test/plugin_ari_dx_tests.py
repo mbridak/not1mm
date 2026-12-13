@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import cty_facts, cty_lookup, points_of
 from not1mm.lib.contest import load_contest
 
 
@@ -23,7 +23,7 @@ def _contest(mycall, hiscall, is_dupe=0):
     parent = SimpleNamespace(
         contact_is_dupe=is_dupe,
         station={"Call": mycall},
-        contact={"Call": hiscall},
+        contact={"Call": hiscall, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,
     )
     return load_contest("ari_dx", parent)
@@ -51,8 +51,4 @@ def _contest(mycall, hiscall, is_dupe=0):
     ],
 )
 def test_points(mycall, hiscall, expected):
-    assert _contest(mycall, hiscall).points() == expected
-
-
-def test_dupe_scores_nothing():
-    assert _contest("K6GTE", "I2ABC", is_dupe=1).points() == 0
+    assert points_of(_contest(mycall, hiscall)) == expected

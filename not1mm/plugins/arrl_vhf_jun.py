@@ -78,24 +78,13 @@ class Contest(ContestBase):
     # September reads the frequency as an integer; January and June do not.
     freq_is_int = False
 
-    def _is_wve_station(self, call):
-        """Is *call* in the US, Canada or their possessions (rule 1)?"""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return False
-        item = result.get(next(iter(result)))
-        return item.get("primary_pfx", "") in WVE_PREFIXES
-
-    def points(self):
+    def points(self, contact):
         """Points for the band, when either end is in W/VE (rule 1)."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        if not self._is_wve_station(parent.station.get("Call", "")) and not (
-            self._is_wve_station(parent.contact.get("Call", ""))
+        if self.station_info.get("CountryPrefix", "") not in WVE_PREFIXES and not (
+            contact.get("CountryPrefix", "") in WVE_PREFIXES
         ):
             return 0
-        band = band_mhz_of(parent.contact.get("Band"))
+        band = band_mhz_of(contact.get("Band"))
         if band in self.points_by_band:
             return self.points_by_band[band]
         if band >= 2300.0:
@@ -109,10 +98,10 @@ class Contest(ContestBase):
         -- which is a cty lookup per contact, not one query.
         """
         parent = self.parent
-        if not self._is_wve_station(parent.station.get("Call", "")):
+        if self.station_info.get("CountryPrefix", "") not in WVE_PREFIXES:
             mults = set()
             for contact in parent.database.fetch_all_contacts_asc():
-                if self._is_wve_station(contact.get("Call", "")):
+                if contact.get("CountryPrefix", "") in WVE_PREFIXES:
                     mults.add((contact.get("NR", ""), contact.get("Band")))
             return len(mults)
         sql = (

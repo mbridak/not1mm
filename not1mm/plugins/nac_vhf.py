@@ -73,24 +73,24 @@ def bandinMHz(band):
     return switch.get(band, band or "ALL")
 
 
-def ghz_multiplier(parent):
+def ghz_multiplier(contest_settings):
     """Return the GHZ multiplier for the current band (1 for bands <= 1296 MHz)."""
-    return GHZ_MULT.get(str(parent.contest_settings.get("BandCategory", "")), 1)
+    return GHZ_MULT.get(str(contest_settings.get("BandCategory", "")), 1)
 
 
-def bonus_for_square(parent):
+def bonus_for_square(contact, database):
     """Return 500 if the current QSO's large square is new in this contest, else 0.
 
     A large square is 'new' if it does not appear in any already-logged contact.
     """
-    _grid = parent.contact.get("Exchange1", "").upper()
+    _grid = contact.get("Exchange1", "").upper()
     _square = large_square(_grid)
     if not _square:
         return 0
 
-    existing = parent.database.exec_sql(
+    existing = database.exec_sql(
         "select count(*) as cnt from dxlog where ContestNR = ? and Exchange1 like ?;",
-        (parent.database.current_contest, f"{_square}%"),
+        (database.current_contest, f"{_square}%"),
     )
     if existing and int(existing.get("cnt", 0)) > 0:
         return 0
@@ -163,7 +163,7 @@ class Contest(ContestBase):
         parent.contact["NR"] = sn
         parent.contact["Exchange1"] = grid
 
-    def points(self):
+    def points(self, contact):
         """One point per kilometre, scaled by the GHz factor, plus square bonus.
 
         Rule 5: on bands up to and including 1296 MHz a contact is one point
@@ -171,16 +171,12 @@ class Contest(ContestBase):
         GHz multiplier, and the first contact in each large square is worth
         500 more.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        their_grid = str(parent.contact.get("Exchange1", "") or "").upper()
+        their_grid = str(contact.get("Exchange1", "") or "").upper()
         points = 0
         if their_grid:
-            points = distance(parent.station.get("GridSquare", ""), their_grid)
-        points = int(points * ghz_multiplier(parent))
-        points += bonus_for_square(parent)
+            points = distance(self.station_info.get("GridSquare", ""), their_grid)
+        points = int(points * ghz_multiplier(self.contest_settings))
+        points += bonus_for_square(contact, self.database)
         return points
 
     def show_mults(self):
@@ -234,7 +230,7 @@ class Contest(ContestBase):
             points = 0
             if their_grid:
                 points = distance(parent.station.get("GridSquare", ""), their_grid)
-            points = int(points * ghz_multiplier(parent))
+            points = int(points * ghz_multiplier(parent.contest_settings))
 
             square = large_square(their_grid)
             if square and square not in squares_worked:

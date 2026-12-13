@@ -130,7 +130,7 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged: the two power classes.
 
         Two points is the default (QRO or MP against QRP or VLP, or MP against
@@ -138,15 +138,12 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
         scores three.  The contest setup offers HIGH/LOW/QRP for the power
         category, so the entrant's class is QRO, MP or QRP.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        my_power = str(parent.contest_settings.get("PowerCategory", "")).upper()
+        my_power = str(self.contest_settings.get("PowerCategory", "")).upper()
         power_class = "QRO"
-        nr = parent.contact.get("NR", "")
+        nr = contact.get("NR", "")
         if len(nr) > 0:
             serial, power_class, member = received_fields(nr)
-            parent.contact["NR"] = f"{serial}/{power_class}/{member}"
+            contact["NR"] = f"{serial}/{power_class}/{member}"
         if my_power == "HIGH" and power_class == "QRO":
             return 0
         if my_power == "QRP" and power_class in ("QRP", "VLP"):

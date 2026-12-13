@@ -67,15 +67,19 @@ def is_new_mult_spot(spot: dict) -> bool:
 
 
 def spot_fields(info) -> dict:
-    """The spots multiplier columns for a :class:`ContactInfo`.
+    """The spots scoring columns for a :class:`ContactInfo`.
 
     One ``Multiplier<N>``/``IsMultiplier<N>`` pair per multiplier the contest
-    declares, in its own slot order, plus the dupe and invalid flags.  A
-    multiplier with no value cannot be matched and cleared later, so it is
+    declares, in its own slot order, plus the points, dupe and invalid flags.
+    A multiplier with no value cannot be matched and cleared later, so it is
     never flagged as new; a slot the contest does not declare is left to the
     column default.
     """
-    fields = {"IsDupe": int(info.is_dupe), "IsInvalid": int(info.is_invalid)}
+    fields = {
+        "IsDupe": int(info.is_dupe),
+        "IsInvalid": int(info.is_invalid),
+        "Points": int(info.points),
+    }
     for slot, mult in enumerate(info.mults, start=1):
         value = "" if mult.value is None else str(mult.value)
         fields[f"Multiplier{slot}"] = value
@@ -104,6 +108,7 @@ class Spots(QObject):
             "mode VARCHAR(6), "
             "spotter VARCHAR(15) NOT NULL, "
             "comment VARCHAR(45), "
+            "Points INTEGER DEFAULT 0, "
             "Multiplier1 VARCHAR(15), "
             "Multiplier2 VARCHAR(15), "
             "Multiplier3 VARCHAR(15), "
@@ -309,24 +314,32 @@ class Spots(QObject):
         }
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
-        if callsign != "CQ" and contest is not None:
+        if callsign != "CQ" and main is not None and contest is not None:
             context = {
                 "Call": callsign,
                 "Band": band.band_mhz,
                 "Mode": mode,
                 "TS": now,
             }
-            spot["IsDupe"] = int(
-                bool(contest.is_dupe(callsign, band.band_mhz, mode, contact=context))
+            info = contact_info.build(
+                main,
+                contest,
+                callsign,
+                band=band.band_mhz,
+                mode=mode,
+                context=context,
             )
+            spot["IsDupe"] = int(info.is_dupe)
+            spot["Points"] = int(info.points)
         self.addspot(spot, clear_freq=True)
 
     def contact_logged(self, contest, contact: dict) -> None:
-        """Un-green spots the just-logged contact has made worked.
+        """Un-green the spots the just-logged contact has made worked.
 
         Uses the logged contact, not the last lookup, so an exchange-derived
         multiplier is the value that was actually written to the log.  A mark
-        for the call on the logged band goes away too.
+        for the call on the logged band goes away too, and the call's spots
+        are re-scored because it may have become a dupe.
         """
         self.clear_marks(contact.get("Call", ""), contact.get("Band", 0.0))
         if contest is None:
@@ -426,10 +439,10 @@ class Spots(QObject):
 
             self.cursor.execute(
                 "INSERT INTO spots(callsign, ts, freq, band, mode, spotter, "
-                "comment, Multiplier1, Multiplier2, Multiplier3, "
+                "comment, Points, Multiplier1, Multiplier2, Multiplier3, "
                 "IsMultiplier1, IsMultiplier2, IsMultiplier3, IsDupe, IsInvalid, "
                 "IsMarked) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     spot["callsign"],
                     spot.get("ts", datetime.now(UTC).isoformat(" ")[:19]),
@@ -438,6 +451,7 @@ class Spots(QObject):
                     spot.get("mode", None),
                     spot.get("spotter", platform.node()),
                     spot.get("comment", ""),
+                    int(spot.get("Points", 0) or 0),
                     str(spot.get("Multiplier1", "") or ""),
                     str(spot.get("Multiplier2", "") or ""),
                     str(spot.get("Multiplier3", "") or ""),
@@ -493,13 +507,16 @@ class Spots(QObject):
         return changed
 
     def refresh_dupes(self, contest, contact: dict) -> None:
-        """Recompute ``IsDupe`` on the spots for the call just logged.
+        """Recompute ``IsDupe`` and ``Points`` on the spots for a call just logged.
 
         The bandmap asks whether a spot is a dupe now, so every spot for the
         call is checked with the current time rather than its own timestamp.
+        A spot that has just become a dupe scores nothing, so the two answers
+        are written together.
         """
+        main = self.main_window
         call = contact.get("Call", "")
-        if not call:
+        if contest is None or not call:
             return
         stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
         mode = normalize_mode(contact.get("Mode", ""))
@@ -507,22 +524,41 @@ class Spots(QObject):
         rows = self.cursor.fetchall()
         changed = False
         for row in rows:
+            band = row.get("band")
+            if band is None:
+                band = khz2banddef(row.get("freq", 0), unknown_band=True).band_mhz
             spot_mode = row.get("mode") or mode
-            context = {
-                "Call": call,
-                "Band": row.get("band"),
-                "Mode": spot_mode,
-                "TS": stamp,
-            }
-            is_dupe = int(
-                bool(contest.is_dupe(call, row.get("band"), spot_mode, contact=context))
-            )
-            if is_dupe != row.get("IsDupe"):
-                self.cursor.execute(
-                    "update spots set IsDupe = ? where rowid = ?",
-                    (is_dupe, row["rowid"]),
+            context = {"Call": call, "Band": band, "Mode": spot_mode, "TS": stamp}
+            if main is None:
+                # No window to build a ContactInfo from; the dupe answer is
+                # still available from the contest itself.
+                values = [
+                    (
+                        "IsDupe",
+                        int(
+                            bool(
+                                contest.is_dupe(call, band, spot_mode, contact=context)
+                            )
+                        ),
+                    )
+                ]
+            else:
+                info = contact_info.build(
+                    main,
+                    contest,
+                    call,
+                    band=band,
+                    mode=spot_mode,
+                    context=context,
                 )
-                changed = True
+                values = [("IsDupe", int(info.is_dupe)), ("Points", int(info.points))]
+            for column, value in values:
+                if row.get(column) != value:
+                    self.cursor.execute(
+                        f"update spots set {column} = ? where rowid = ?",
+                        (value, row["rowid"]),
+                    )
+                    changed = True
         self.db.commit()
         if changed:
             self.changed.emit()

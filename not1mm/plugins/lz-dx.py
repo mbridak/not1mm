@@ -69,17 +69,9 @@ class Contest(ContestBase):
     IsMult2Per = 1
     SendsRTCScore = True
 
-    def _entity(self, call):
-        """Return ``(entity, continent)`` for a callsign, or ``("", "")``."""
-        result = self.parent.cty_lookup(call)
-        if not result:
-            return "", ""
-        item = result.get(next(iter(result)), {})
-        return item.get("entity", ""), item.get("continent", "")
-
     def _is_lz(self) -> bool:
         """True when the entrant is a Bulgarian station."""
-        return self._entity(self.parent.station.get("Call", ""))[0] == "Bulgaria"
+        return self.station_info.get("CountryPrefix", "") == "LZ"
 
     def mult_value(self, slot, contact):
         """A live ITU zone, or the district/country according to the entrant."""

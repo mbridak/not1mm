@@ -7,13 +7,11 @@ in.
 """
 
 from datetime import UTC, datetime
-from types import SimpleNamespace
-
 from not1mm.lib import plugin_common
 
 
 def _ctx(stamp):
-    return SimpleNamespace(contact={"TS": stamp})
+    return {"TS": stamp}
 
 
 def test_contest_time_uses_the_contact_timestamp():

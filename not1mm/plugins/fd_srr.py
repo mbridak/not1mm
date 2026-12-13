@@ -155,15 +155,12 @@ class Contest(ContestBase):
         parent.contact["NR"] = sn
         parent.contact["Exchange1"] = grid
 
-    def points(self):
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        their_grid = str(parent.contact.get("Exchange1", "") or "").upper()
+    def points(self, contact):
+        their_grid = str(contact.get("Exchange1", "") or "").upper()
         if not their_grid:
             return 0
-        km = distance(parent.station.get("GridSquare", ""), their_grid)
-        return int(round(km) * get_band_mult(parent.contact.get("Band", "")))
+        km = distance(self.station_info.get("GridSquare", ""), their_grid)
+        return int(round(km) * get_band_mult(contact.get("Band", "")))
 
     def show_mults(self):
         """The number of distinct large squares worked.

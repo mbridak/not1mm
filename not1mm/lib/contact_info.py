@@ -64,6 +64,7 @@ class ContactInfo:
     is_dupe: bool = False
     is_invalid: bool = False
     status: str = ""
+    points: int = 0  # what the contest scores the contact; 0 for a dupe
     mults: tuple[MultInfo, ...] = ()
     prefill: Mapping[str, str] = field(default_factory=dict)
     mismatched: frozenset[str] = frozenset()
@@ -263,6 +264,32 @@ def recall(parent, call, zone_type="CQ", band=None, mode=None) -> dict:
     return contact
 
 
+def station_facts(lookup, station) -> dict:
+    """The station row with the country facts the scoring rules read.
+
+    The station editor already fills the entity and both zones as the
+    operator types their own call, so only the primary prefix and the
+    continent are missing.  Built when the station is loaded or edited; a
+    caller with a bare station row can use this to complete it.
+    """
+    info = dict(station or {})
+    call = str(info.get("Call", "") or "").upper()
+    if not call or lookup is None:
+        return info
+    result = lookup(call)
+    item = (result.get(next(iter(result))) if result else None) or {}
+    for key, value in (
+        ("CountryPrefix", item.get("primary_pfx", "")),
+        ("Continent", item.get("continent", "")),
+        ("CQZone", item.get("cq", "")),
+        ("ITUZone", info.get("IARUZone") or item.get("itu", "")),
+        ("_entity", item.get("entity", "")),
+    ):
+        if info.get(key) in (None, ""):
+            info[key] = value
+    return info
+
+
 def current_band_mode(parent, band=None, mode=None):
     """Fill in the band and mode from the rig when the caller has none.
 
@@ -290,6 +317,11 @@ def build(
 
     *context* overlays extra fields on the recalled contact, for a caller that
     has data the recall cannot supply -- a spot's own timestamp, for example.
+
+    A supplied *contact* is used as it is: it is not filled in with the country
+    facts a rule may read.  TODO: give a supplied contact the same facts, so
+    save_contact() and the rescoring loops can build a ContactInfo from the
+    final contact and take ``points`` from it.
     """
     zone_type = "CQ" if contest is None else contest.ZoneType
     if contact is not None:
@@ -319,11 +351,14 @@ def build(
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
     if contest is None:
         is_dupe, is_invalid, status = False, False, ""
+        points = 0
     else:
         is_dupe = contest.is_dupe(call, band, mode, contact=fields)
         is_invalid, status = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )
+        # A dupe is not scored, so there is no need to ask the rule.
+        points = 0 if is_dupe else contest.points(fields)
     grid = fields.get("GridSquare", "")
     beam, kilometers = bearing_to(
         parent.station.get("GridSquare", ""),
@@ -345,6 +380,7 @@ def build(
         is_dupe=is_dupe,
         is_invalid=is_invalid,
         status=status,
+        points=points,
         mults=() if contest is None else contest.contact_mults(fields),
         prefill=prefill,
         mismatched=mismatched,

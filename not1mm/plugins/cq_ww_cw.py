@@ -33,22 +33,15 @@ class Contest(ContestBase):
     MultSqlString2 = "CQZONE"
     IsMult2Per = 1
 
-    def points(self):
+    def points(self, contact):
         """3 across continents, 2 inside NA, 1 on one continent, 0 at home."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        mycountry = self.station_info.get("CountryPrefix", "")
+        mycontinent = self.station_info.get("Continent", "")
+        if not mycontinent:
             return 0
-        mine = parent.cty_lookup(parent.station.get("Call", ""))
-        if mine is None:
-            return 0
-        item = mine.get(next(iter(mine)))
-        mycountry = item.get("entity", "")
-        mycontinent = item.get("continent", "")
-        theirs = parent.cty_lookup(parent.contact.get("Call", ""))
-        if theirs is not None:
-            item = theirs.get(next(iter(theirs)))
-            entity = item.get("entity", "")
-            continent = item.get("continent", "")
+        entity = contact.get("CountryPrefix", "")
+        continent = contact.get("Continent", "")
+        if entity:
             # Different continents count three.
             if mycontinent != continent:
                 return 3

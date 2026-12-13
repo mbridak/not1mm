@@ -14,7 +14,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, cty_lookup, discover_cases
+from contest_harness import (
+    cty_facts,
+    ContestHarness,
+    DummyProgress,
+    cty_lookup,
+    discover_cases,
+    points_of,
+)
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -26,7 +33,7 @@ def _ctx(mycall, hiscall, freq=14040, band=14.0, is_dupe=0):
     return SimpleNamespace(
         contact_is_dupe=is_dupe,
         station={"Call": mycall},
-        contact={"Call": hiscall, "Freq": freq, "Band": band},
+        contact={"Call": hiscall, "Freq": freq, "Band": band, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,
     )
 
@@ -46,7 +53,7 @@ def _ctx(mycall, hiscall, freq=14040, band=14.0, is_dupe=0):
 )
 def test_points_by_band(plugin, freq, mhz, expected):
     assert (
-        load_contest(plugin, _ctx("K6GTE", "JA1ABC", freq=freq, band=mhz)).points()
+        points_of(load_contest(plugin, _ctx("K6GTE", "JA1ABC", freq=freq, band=mhz)))
         == expected
     )
 
@@ -62,12 +69,7 @@ def test_points_by_band(plugin, freq, mhz, expected):
     ],
 )
 def test_only_a_ja_dx_contact_scores(plugin, mycall, hiscall, expected):
-    assert load_contest(plugin, _ctx(mycall, hiscall)).points() == expected
-
-
-@pytest.mark.parametrize("plugin", PLUGINS)
-def test_a_duplicate_scores_nothing(plugin):
-    assert load_contest(plugin, _ctx("K6GTE", "JA1ABC", is_dupe=1)).points() == 0
+    assert points_of(load_contest(plugin, _ctx(mycall, hiscall))) == expected
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
@@ -115,7 +117,12 @@ def test_a_contact_that_scores_carries_the_multiplier(plugin):
             return {"count": 0}
 
     app = SimpleNamespace(
-        contact={"Call": "JA1ABC", "Freq": 14040, "Band": 14.0},
+        contact={
+            "Call": "JA1ABC",
+            "Freq": 14040,
+            "Band": 14.0,
+            **cty_facts("JA1ABC"),
+        },
         contact_is_dupe=0,
         station={"Call": "K6GTE"},
         fields=SimpleNamespace(

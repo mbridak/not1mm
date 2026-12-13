@@ -92,6 +92,25 @@ def test_contact_info_from_the_callsign_for_ok1wc(headless, monkeypatch):
     assert info.mults[0].type == "wpxprefix"
 
 
+def test_build_carries_the_points(headless, monkeypatch):
+    """The same ContactInfo carries what the contact scores.
+
+    A dupe is not scored: the points are zero without asking the rule, which
+    is why a contact that scores is never a dupe.
+    """
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.is_dupe is False
+    assert info.points == 1
+
+    existing = harness.database.fetch_all_contacts_asc()[0]
+    dupe = harness.contest.contact_info(
+        existing["Call"], band=existing["Band"], mode=existing["Mode"]
+    )
+    assert dupe.is_dupe is True
+    assert dupe.points == 0
+
+
 def test_contact_info_knows_a_dupe(headless, monkeypatch):
     """A call already in the log is a dupe on the band it was worked on."""
     harness = loaded("ok1wc/K6GTE", headless, monkeypatch)

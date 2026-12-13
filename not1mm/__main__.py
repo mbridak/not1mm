@@ -865,6 +865,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+        self.station_info = {}
+        self.refresh_station_info()
         if self.rotator_window is not None:
             self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
         self.contact = self.database.empty_contact.copy()
@@ -2048,6 +2050,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+            self.refresh_station_info()
             if self.rotator_window is not None:
                 self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
             self.make_op_dir()
@@ -2093,6 +2096,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+            self.refresh_station_info()
             if self.rotator_window is not None:
                 self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
             if self.station.get("Call", "") == "":
@@ -2888,6 +2892,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self._shutdown()
         _event.accept()
 
+    def refresh_station_info(self) -> None:
+        """Combine the station row with its cty.dat entry, once.
+
+        The station editor fills the entity and both zones as the operator
+        types their own call, so the saved row lacks only the primary prefix
+        and the continent.  The scoring rules read this instead of asking the
+        country file about the operator for every contact.
+        """
+        self.station_info = contact_info.station_facts(self.cty_lookup, self.station)
+
     def cty_lookup(self, callsign: str) -> dict:
         """Lookup callsign in cty.dat file.
 
@@ -3431,7 +3445,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contact["ID"] = uuid.uuid4().hex
         self.contest.set_contact_vars()
         self.contact["Mode"] = normalize_mode(self.contact.get("Mode", ""))
-        self.contact["Points"] = self.contest.points()
+        # TODO: take this from contact_info.build(contact=self.contact) once a
+        # supplied contact carries the country facts a rule reads.
+        self.contact["Points"] = (
+            0 if self.contact_is_dupe else self.contest.points(self.contact)
+        )
         debug_output = f"{self.contact}"
         logger.debug(debug_output)
 
@@ -3699,6 +3717,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.station["Club"] = self.settings_dialog.Club.text()
         self.station["Email"] = self.settings_dialog.Email.text()
         self.database.add_station(self.station)
+        self.refresh_station_info()
         if self.rotator_window is not None:
             self.rotator_window.set_mygrid(self.settings_dialog.GridSquare.text())
         self.settings_dialog.close()

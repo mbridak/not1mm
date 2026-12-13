@@ -357,7 +357,7 @@ def period_dupe_check(
     mode = normalize_mode(contact.get("Mode") or parent.radio_state.get("mode", ""))
     ts = str(contact.get("TS", "") or "")
     if not ts:
-        ts = plugin_common.contest_time(parent).strftime("%Y-%m-%d %H:%M:%S")
+        ts = plugin_common.contest_time(contact).strftime("%Y-%m-%d %H:%M:%S")
     key = period_key(ts, period_minutes, anchor)
     if not key:
         return parent.database.check_dupe_on_band_mode(call, band, mode)
@@ -613,6 +613,42 @@ class ContestBase:
         """The old name for :attr:`DupeType`."""
         return self.DupeType
 
+    # -- what the scoring rules are allowed to see --------------------------
+    @property
+    def station_info(self):
+        """The operator's own station: the row, with the country facts added.
+
+        The main window builds this when the station is loaded or edited, so a
+        rule that asks about our own continent or prefix does not repeat the
+        country lookup.  A bare station row -- a test's fake main window, for
+        example -- is completed once and kept for the life of the contest.
+        """
+        info = getattr(self.parent, "station_info", None)
+        if info:
+            return info
+        station = getattr(self.parent, "station", {}) or {}
+        cached = getattr(self, "_station_info", None)
+        if cached is not None and cached[0] is station:
+            return cached[1]
+        info = contact_info.station_facts(self.cty_lookup, station)
+        self._station_info = (station, info)
+        return info
+
+    @property
+    def contest_settings(self):
+        """The contest's setup, as the operator chose it."""
+        return getattr(self.parent, "contest_settings", {}) or {}
+
+    @property
+    def database(self):
+        """The log, for the few rules that ask it a question."""
+        return getattr(self.parent, "database", None)
+
+    @property
+    def cty_lookup(self):
+        """The country-file lookup, for the rules that need the raw entry."""
+        return getattr(self.parent, "cty_lookup", None)
+
     @property
     def columns(self):
         """The old name for :attr:`LogInfo`."""
@@ -847,27 +883,23 @@ class ContestBase:
         """
         return contact_info.build(self.parent, self, call, band, mode, contact)
 
-    def points(self):
-        """Points for the contact being logged.
+    def points(self, contact):
+        """Points for a logged *contact*.
 
-        Zero for a dupe.  Otherwise :attr:`PointsRules` decides, or else
+        A dupe is not scored: the caller answers that question and does not
+        ask for points when the contact is one, so a contact that scores is
+        not a dupe.  Otherwise :attr:`PointsRules` decides, or else
         :attr:`PointsPerContact`.  A contest whose points the rule grammar
-        cannot express (WPX's North-America asymmetry, WAG's DL side) overrides
-        this.
+        cannot express (WPX's North-America asymmetry, WAG's DL side)
+        overrides this.
         """
-        if self.parent.contact_is_dupe:
-            return 0
         if self._points_rules is not None:
-            parent = self.parent
             return points_rules.score(
                 self._points_rules,
-                contact=getattr(parent, "contact", {}) or {},
-                station=getattr(parent, "station", {}) or {},
-                lookup=getattr(parent, "cty_lookup", None),
-                sent_exchange=str(
-                    getattr(parent, "contest_settings", {}).get("SentExchange", "")
-                    or ""
-                ),
+                contact=contact or {},
+                station=self.station_info,
+                lookup=self.cty_lookup,
+                sent_exchange=str(self.contest_settings.get("SentExchange", "") or ""),
             )
         return self.PointsPerContact
 

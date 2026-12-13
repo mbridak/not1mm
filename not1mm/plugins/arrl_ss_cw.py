@@ -128,11 +128,9 @@ See the Contest Specific Notes section of the manual for more info.
         section = self.section_list
         return section.codes if section is not None else frozenset()
 
-    def points(self):
+    def points(self, contact):
         """2 points, but only between W/VE stations (rule 2.1)."""
-        if self.parent.contact_is_dupe > 0:
-            return 0
-        if str(self.parent.contact.get("Sect", "")).upper() not in self._sections():
+        if str(contact.get("Sect", "")).upper() not in self._sections():
             return 0
         return 2
 

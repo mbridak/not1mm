@@ -23,7 +23,7 @@ from not1mm.lib.contest import (
     period_key,
 )
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 CASES = {case.id: case for case in discover_cases()}
 
@@ -51,13 +51,52 @@ def loaded(case_id, headless, monkeypatch):
 
 
 def test_points_per_contact(headless, monkeypatch):
-    """OK1WC scores one point a contact, and nothing for a dupe."""
+    """OK1WC scores one point a contact.
+
+    A dupe is not scored because the caller does not ask: see
+    ``test_a_dupe_gets_no_points`` for where that decision lives.
+    """
     contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
     assert contest.PointsPerContact == 1
-    contest.parent.contact_is_dupe = 0
-    assert contest.points() == 1
-    contest.parent.contact_is_dupe = 1
-    assert contest.points() == 0
+    assert points_of(contest) == 1
+
+
+def test_no_points_rule_reaches_the_main_window():
+    """A scoring rule reads the contact it was given, never the parent.
+
+    ``points()`` takes the contact and asks the contest for the station facts,
+    so a plugin body that reaches through ``self.parent`` is a regression.
+    """
+    import ast
+
+    offenders = []
+    for path in sorted(Path("not1mm/plugins").glob("*.py")):
+        text = path.read_text()
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef) or node.name != "points":
+                continue
+            body = ast.get_source_segment(text, node) or ""
+            if "self.parent" in body or "contact_is_dupe" in body:
+                offenders.append(path.name)
+    assert offenders == []
+
+
+def test_station_info_prefers_the_cached_country_facts():
+    """The contest reads the station facts the main window cached."""
+    contest = object.__new__(ContestBase)
+    contest.parent = SimpleNamespace(
+        station={"Call": "K6GTE"},
+        station_info={"Call": "K6GTE", "Continent": "NA", "CountryPrefix": "K"},
+    )
+    assert contest.station_info["Continent"] == "NA"
+    assert contest.station_info["CountryPrefix"] == "K"
+
+
+def test_station_info_falls_back_to_the_station_row():
+    contest = object.__new__(ContestBase)
+    contest.parent = SimpleNamespace(station={"Call": "K6GTE"})
+    assert contest.station_info == {"Call": "K6GTE"}
 
 
 def test_multiplier_is_declared_not_hand_counted(headless, monkeypatch):

@@ -10,6 +10,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins.darc_vhf import _dupe_mode
+from contest_harness import points_of
 
 
 def _contest(grid, my_grid="JN58", dupe=0):
@@ -23,16 +24,12 @@ def _contest(grid, my_grid="JN58", dupe=0):
 
 def test_points_are_one_per_kilometre():
     # JN58 to JO31 is 441 km and to JN49 is 185 km.
-    assert _contest("JO31").points() == 441
-    assert _contest("JN49").points() == 185
+    assert points_of(_contest("JO31")) == 441
+    assert points_of(_contest("JN49")) == 185
 
 
 def test_the_same_grid_scores_the_minimum():
-    assert _contest("JN58").points() == 1
-
-
-def test_a_duplicate_scores_nothing():
-    assert _contest("JO31", dupe=1).points() == 0
+    assert points_of(_contest("JN58")) == 1
 
 
 @pytest.mark.parametrize(

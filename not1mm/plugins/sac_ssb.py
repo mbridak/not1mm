@@ -60,32 +60,17 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 1
 
-    def _prefixes(self) -> tuple:
+    def _prefixes(self, contact) -> tuple:
         """The operator's and the worked station's country and continent."""
-        parent = self.parent
-        mine = ""
-        my_continent = ""
-        theirs = ""
-        their_continent = ""
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result:
-            item = result.get(next(iter(result)))
-            mine = item.get("primary_pfx", "")
-            my_continent = item.get("continent", "")
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result:
-            item = result.get(next(iter(result)))
-            theirs = item.get("primary_pfx", "")
-            their_continent = item.get("continent", "")
+        mine = self.station_info.get("CountryPrefix", "")
+        my_continent = self.station_info.get("Continent", "")
+        theirs = contact.get("CountryPrefix", "")
+        their_continent = contact.get("Continent", "")
         return mine, my_continent, theirs, their_continent
 
     def im_scandinavian(self) -> bool:
         """Is the operator in a Scandinavian DXCC entity?"""
-        result = self.parent.cty_lookup(self.parent.station.get("Call", ""))
-        if not result:
-            return False
-        item = result.get(next(iter(result)))
-        return item.get("primary_pfx", "") in scandinavian_prefixes
+        return self.station_info.get("CountryPrefix", "") in scandinavian_prefixes
 
     def mult_sql(self, slot):
         """The key rule 8 asks for, from the operator's side.
@@ -115,11 +100,6 @@ class Contest(ContestBase):
         if slot != 1:
             return super().mult_value(slot, contact)
         prefix = str(contact.get("CountryPrefix", "") or "")
-        if not prefix:
-            result = self.parent.cty_lookup(contact.get("Call", ""))
-            if result:
-                item = result.get(next(iter(result)))
-                prefix = str(item.get("primary_pfx", ""))
         if self.im_scandinavian():
             return prefix or None
         entity = scandinavian_entity({"CountryPrefix": prefix})
@@ -128,7 +108,7 @@ class Contest(ContestBase):
         area = str(contact.get("WPXPrefix", "") or "")[2:3]
         return f"{entity}:{area}"
 
-    def points(self):
+    def points(self, contact):
         """Calc point"""
         # 7.1 For Scandinavian stations:
         #   EUROPEAN stations, outside Scandinavia, are worth two (2) points
@@ -139,12 +119,8 @@ class Contest(ContestBase):
         #   Scandinavian QSO.  NON-EUROPEAN stations receive one (1) point for
         #   every complete Scandinavian QSO on 14, 21 and 28 MHz and three (3)
         #   points for every complete QSO on 3.5 and 7 MHz.
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        mine, my_continent, theirs, their_continent = self._prefixes()
-        band = band_mhz_of(parent.contact.get("Band"))
+        mine, my_continent, theirs, their_continent = self._prefixes(contact)
+        band = band_mhz_of(contact.get("Band"))
 
         if mine in scandinavian_prefixes and theirs not in scandinavian_prefixes:
             if their_continent == "EU":

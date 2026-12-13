@@ -10,11 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
-from not1mm.plugins.iaru_fieldday_r1_cw import Contest
 
 PLUGINS = ["iaru_fieldday_r1_cw", "iaru_fieldday_r1_ssb"]
 
@@ -69,12 +68,9 @@ def _ctx(my_call, his_call, continent="EU", dupe=0):
     ],
 )
 def test_points(plugin, my_call, his_call, continent, expected):
-    assert load_contest(plugin, _ctx(my_call, his_call, continent)).points() == expected
-
-
-@pytest.mark.parametrize("plugin", PLUGINS)
-def test_a_duplicate_scores_nothing(plugin):
-    assert load_contest(plugin, _ctx("DL1ABC", "DL3ABC/P", "EU", dupe=1)).points() == 0
+    assert (
+        points_of(load_contest(plugin, _ctx(my_call, his_call, continent))) == expected
+    )
 
 
 @pytest.mark.parametrize(

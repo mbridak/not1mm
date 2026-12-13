@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from not1mm.lib import sections
+from contest_harness import points_of
 from not1mm.lib.sections import (
     SectionListError,
     parse_sec,
@@ -61,16 +62,16 @@ def test_a_contest_drives_its_list_from_mult_window_type():
 
     from not1mm.plugins import arrl_ss_cw
 
-    ctx = SimpleNamespace(contact_is_dupe=0, contact={"Sect": "ORG"})
+    ctx = SimpleNamespace(contact={"Sect": "ORG"})
     contest = arrl_ss_cw.Contest(ctx)
     assert contest.MultWindowType == "ARRL_RAC_Section"
     assert "ORG" in contest._sections()
-    assert contest.points() == 2
+    assert points_of(contest) == 2
     assert contest.mult_value(1, {"Sect": "ORG"}) == "ORG"
     assert "'ORG'" in contest.mult_sql(1)
 
     ctx.contact["Sect"] = "ZZ"
-    assert contest.points() == 0
+    assert points_of(contest) == 0
     assert contest.mult_value(1, {"Sect": "ZZ"}) is None
 
 

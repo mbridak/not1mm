@@ -130,18 +130,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """Fill the call prefixes the multiplier and the ES filter read.
 
-        An imported log carries neither for sure, so both are looked up from
-        cty -- the pass the module made.  It marks no ``IsMultiplierN``: the
-        column is not in this contest's log and the score counts from the log.
+        The importer writes the country prefix; the WPX prefix is derived from
+        the call.  It marks no ``IsMultiplierN``: the column is not in this
+        contest's log and the score counts from the log.
         """
         parent = self.parent
         for contact in parent.database.fetch_all_contacts_asc():
             contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is None:
-                parent.database.change_contact(contact)
-                continue
-            item = result.get(next(iter(result)))
-            contact["CountryPrefix"] = item.get("primary_pfx", "")
             contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
             parent.database.change_contact(contact)
