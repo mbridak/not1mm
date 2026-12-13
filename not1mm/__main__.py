@@ -2904,8 +2904,18 @@ class MainWindow(QtWidgets.QMainWindow):
         types their own call, so the saved row lacks only the primary prefix
         and the continent.  The scoring rules read this instead of asking the
         country file about the operator for every contact.
+
+        A contest may cache what it derives from the station row (WAG's
+        ``is_german``, the continent a points rule asks about), and the
+        bandmap's spots were scored against the old station, so the contest
+        and the spots are set up again whenever the station changes.
         """
         self.station_info = contact_info.station_facts(self.cty_lookup, self.station)
+        if self.contest is not None:
+            self.contest.init_contest()
+            spots = getattr(self, "spots", None)
+            if spots is not None:
+                spots.refresh()
 
     def cty_lookup(self, callsign: str) -> dict:
         """Lookup callsign in cty.dat file.

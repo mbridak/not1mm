@@ -168,6 +168,22 @@ def test_wag_multiplier_depends_on_which_side_you_are_on(headless, monkeypatch):
     assert outside.mult_value(1, {"CountryPrefix": "OK", "NR": "123"}) is None
 
 
+def test_reinitialising_wag_picks_up_a_station_change(headless, monkeypatch):
+    """Editing the station call moves us to the other side of the contest.
+
+    ``refresh_station_info`` on the main window re-runs ``init_contest`` for
+    exactly this: WAG caches the side it is on, so a call change has to
+    recompute ``is_german`` rather than keep the one from the old station.
+    """
+    harness = loaded("wag/K6GTE", headless, monkeypatch)
+    contest = harness.contest
+    assert contest.is_german is False
+
+    harness.station = {"Call": "DL1ABC", "Country": "Fed. Rep. Of Germany"}
+    contest.init_contest()
+    assert contest.is_german is True
+
+
 def test_needs_refresh_tracks_the_utc_period():
     contest = object.__new__(ContestBase)
     contest.PeriodMinutes = 60
