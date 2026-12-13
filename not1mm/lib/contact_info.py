@@ -63,7 +63,7 @@ class ContactInfo:
     distance: float | None = None
     is_dupe: bool = False
     is_invalid: bool = False
-    status: str = ""
+    reason: str = ""
     points: int = 0  # what the contest scores the contact; 0 for a dupe
     mults: tuple[MultInfo, ...] = ()
     prefill: Mapping[str, str] = field(default_factory=dict)
@@ -350,11 +350,11 @@ def build(
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
     if contest is None:
-        is_dupe, is_invalid, status = False, False, ""
+        is_dupe, is_invalid, reason = False, False, ""
         points = 0
     else:
         is_dupe = contest.is_dupe(call, band, mode, contact=fields)
-        is_invalid, status = contest.contact_is_invalid(
+        is_invalid, reason = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )
         # A dupe is not scored, so there is no need to ask the rule.
@@ -379,7 +379,7 @@ def build(
         distance=kilometers,
         is_dupe=is_dupe,
         is_invalid=is_invalid,
-        status=status,
+        reason=reason,
         points=points,
         mults=() if contest is None else contest.contact_mults(fields),
         prefill=prefill,

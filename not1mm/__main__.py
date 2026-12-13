@@ -383,7 +383,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ft8.set_callback(None)
         self.mscp = SCP(fsutils.APP_DATA_PATH)
         self.next_field = self.fields.last_edit()
-        self.set_dupe_indicator("")
+        self._show_contact_status(None)
 
         self.cw_speed.valueChanged.connect(self.cwspeed_spinbox_changed)
 
@@ -3318,7 +3318,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.contact = self.database.empty_contact.copy()
         self._contact_info = None
-        self.set_dupe_indicator("")
+        self._show_contact_status(None)
         self.heading_distance.setText("")
         self.history_info.setText("")
         self.dx_entity.setText("")
@@ -4481,7 +4481,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.check_callsign(stripped_text)
         else:
             self._contact_info = None
-            self.set_dupe_indicator("")
+            self._show_contact_status(None)
         if (
             self.contest
             and self.use_call_history
@@ -4704,20 +4704,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.clearinputs()
             self.macros.read()
 
-    def set_dupe_indicator(
-        self, text: str, is_invalid: bool = False, is_mult: bool = False
-    ) -> None:
-        """Show the dupe/invalid/mult status without moving the layout."""
-        if is_invalid:
-            stylesheet = "color: red;"
-        elif is_mult:
-            stylesheet = "color: green;"
-        else:
-            stylesheet = ""
-        self.dupe_indicator.setText(text)
-        self.dupe_indicator.setStyleSheet(stylesheet)
-        self.callsign.setStyleSheet(stylesheet)
-
     @property
     def is_dupe(self) -> bool:
         """Whether the call in the entry window is a dupe right now.
@@ -4728,28 +4714,34 @@ class MainWindow(QtWidgets.QMainWindow):
         info = getattr(self, "_contact_info", None)
         return bool(info.is_dupe) if info is not None else False
 
+    def set_dupe_indicator(self, text: str, stylesheet: str = "") -> None:
+        """Show the dupe/invalid/mult status."""
+        self.dupe_indicator.setText(text)
+        self.dupe_indicator.setStyleSheet(stylesheet)
+        self.callsign.setStyleSheet(stylesheet)
+
     def _show_contact_status(self, info) -> None:
         """Paint the status in priority order: invalid, dupe, new mult, blank."""
         if info is None:
             self.set_dupe_indicator("")
             return
+
+        message, style = "", ""
         if info.is_invalid:
-            self.set_dupe_indicator(info.status or "Invalid", is_invalid=True)
-            return
-        if info.is_dupe:
-            self.set_dupe_indicator(info.status or "Dupe", is_invalid=True)
-            return
-        new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
-        if not new_mults:
-            self.set_dupe_indicator("")
-            return
-        if len(new_mults) >= 3:
-            prefix = "Triple Mult"
-        elif len(new_mults) == 2:
-            prefix = "Double Mult"
+            message, style = "Invalid", "color: red;"
+        elif info.is_dupe:
+            message, style = "Dupe", "color: red;"
         else:
-            prefix = "New Mult"
-        self.set_dupe_indicator(f"{prefix}: {', '.join(new_mults)}", is_mult=True)
+            new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
+            if new_mults:
+                if len(new_mults) >= 3:
+                    prefix, style = "Triple Mult", "color: rgb(234, 118, 203);"
+                elif len(new_mults) == 2:
+                    prefix, style = "Double Mult", "color: rgb(254, 100, 11);"
+                else:
+                    prefix, style = "New Mult", "color: green;"
+                message = f"{prefix}: {", ".join(new_mults)}"
+        self.set_dupe_indicator(info.reason or message, style)
 
     def check_callsign(self, callsign: str) -> None:
         """

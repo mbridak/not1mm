@@ -61,11 +61,6 @@ def spot_mode(spot: dict, radio_mode: str, freq_khz=None) -> str:
     return normalize_mode(spot.get("mode", "")) or normalize_mode(radio_mode)
 
 
-def is_new_mult_spot(spot: dict) -> bool:
-    """Whether a spot is a new multiplier in any of the three slots."""
-    return any(spot.get(f"IsMultiplier{i}") for i in (1, 2, 3))
-
-
 def spot_fields(info) -> dict:
     """The spots scoring columns for a :class:`ContactInfo`.
 

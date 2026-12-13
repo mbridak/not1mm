@@ -15,7 +15,7 @@ import pytest
 
 from not1mm.lib import spots as spots_module
 from not1mm.lib.contact_info import ContactInfo, MultInfo
-from not1mm.lib.spots import Spots, is_new_mult_spot, spot_fields, spot_mode
+from not1mm.lib.spots import Spots, spot_fields, spot_mode
 
 
 def _columns(database) -> set:
@@ -76,13 +76,6 @@ def test_an_untagged_spot_defaults_its_multiplier_answers():
     assert spot["IsDupe"] == 0
     assert spot["IsInvalid"] == 0
     assert spot["IsMarked"] == 0
-
-
-def test_is_new_mult_spot_reads_any_of_the_three_bits():
-    assert is_new_mult_spot({"IsMultiplier1": 1}) is True
-    assert is_new_mult_spot({"IsMultiplier3": 1}) is True
-    assert is_new_mult_spot({"IsMultiplier1": 0, "IsMultiplier2": 0}) is False
-    assert is_new_mult_spot({}) is False
 
 
 def _mults(*values, per=("Band",)):
