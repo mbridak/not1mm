@@ -32,7 +32,7 @@ def _ctx(zone, zn, continent=None, his_call="N0AX", my_call="K6GTE"):
     if continent is not None:
         contact["Continent"] = continent
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         station={"Call": my_call, "IARUZone": zone},
         contact=contact,
         cty_lookup=cty,

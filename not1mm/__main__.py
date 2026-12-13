@@ -16,6 +16,7 @@ import sys
 import time
 import typing
 import uuid
+from dataclasses import replace
 from json import loads
 from json.decoder import JSONDecodeError
 from logging.handlers import RotatingFileHandler
@@ -141,7 +142,6 @@ class MainWindow(QtWidgets.QMainWindow):
     contact: typing.ClassVar = {}
     contest = None
     contest_settings: typing.ClassVar = {}
-    contact_is_dupe = False
     pref: typing.ClassVar = {}
     station: typing.ClassVar = {}
     spaceweather = ""
@@ -1287,7 +1287,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
                     if json_data.get("subject") == "ISDUPE":
                         # TODO
-                        self.contact_is_dupe = bool(json_data.get("isdupe", False))
+                        info = getattr(self, "_contact_info", None)
+                        if info is not None:
+                            self._contact_info = replace(
+                                info,
+                                is_dupe=bool(json_data.get("isdupe", False)),
+                            )
                         self._show_contact_status(getattr(self, "_contact_info", None))
 
                     if json_data.get("subject") == "POST":
@@ -3312,7 +3317,6 @@ class MainWindow(QtWidgets.QMainWindow):
         """
 
         self.contact = self.database.empty_contact.copy()
-        self.contact_is_dupe = False
         self._contact_info = None
         self.set_dupe_indicator("")
         self.heading_distance.setText("")
@@ -3448,7 +3452,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # TODO: take this from contact_info.build(contact=self.contact) once a
         # supplied contact carries the country facts a rule reads.
         self.contact["Points"] = (
-            0 if self.contact_is_dupe else self.contest.points(self.contact)
+            0 if self.is_dupe else self.contest.points(self.contact)
         )
         debug_output = f"{self.contact}"
         logger.debug(debug_output)
@@ -4476,7 +4480,6 @@ class MainWindow(QtWidgets.QMainWindow):
         if stripped_text:
             self.check_callsign(stripped_text)
         else:
-            self.contact_is_dupe = False
             self._contact_info = None
             self.set_dupe_indicator("")
         if (
@@ -4715,6 +4718,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self.dupe_indicator.setStyleSheet(stylesheet)
         self.callsign.setStyleSheet(stylesheet)
 
+    @property
+    def is_dupe(self) -> bool:
+        """Whether the call in the entry window is a dupe right now.
+
+        The answer lives in the last :class:`ContactInfo`; the call field, the
+        ESM logic and the logger read it from here.
+        """
+        info = getattr(self, "_contact_info", None)
+        return bool(info.is_dupe) if info is not None else False
+
     def _show_contact_status(self, info) -> None:
         """Paint the status in priority order: invalid, dupe, new mult, blank."""
         if info is None:
@@ -4723,7 +4736,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if info.is_invalid:
             self.set_dupe_indicator(info.status or "Invalid", is_invalid=True)
             return
-        if self.contact_is_dupe:
+        if info.is_dupe:
             self.set_dupe_indicator(info.status or "Dupe", is_invalid=True)
             return
         new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
@@ -4767,7 +4780,6 @@ class MainWindow(QtWidgets.QMainWindow):
             mode=mode,
         )
         self._contact_info = info
-        self.contact_is_dupe = info.is_dupe
 
         self.fields.apply_prefill(info.prefill, info.mismatched)
 

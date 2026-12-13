@@ -52,7 +52,7 @@ def make_self(
         "SentNr": "001",
         "NR": "59",
     }
-    fake.contact_is_dupe = 1 if dupe else 0
+    fake.is_dupe = 1 if dupe else 0
     fake.contest_settings = {"BandCategory": band}
     fake.database = FakeDatabase(existing=existing)
     return fake

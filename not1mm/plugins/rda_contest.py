@@ -161,7 +161,7 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
-        if parent.contact_is_dupe == 0:
+        if not parent.is_dupe:
             self.mark_multipliers()
 
     def mult_value(self, slot, contact):

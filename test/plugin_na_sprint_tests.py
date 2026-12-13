@@ -75,7 +75,7 @@ class Harness:
         )
         self.exch_label = FakeLineEdit()
         self.contact = {}
-        self.contact_is_dupe = 0
+        self.is_dupe = 0
         self.radio_state = {"vfoa": 14040000}
         self.pref = {"run_state": False}
         self.serial = 0
@@ -94,7 +94,7 @@ class Harness:
             "select count(*) as c from dxlog where Call = ? and Band = ? and ContestNR = 1;",
             (call, band),
         )["c"]
-        self.contact_is_dupe = dupe
+        self.is_dupe = dupe
         self.contact = self.database.empty_contact.copy()
         self.contact.update(
             {
@@ -113,9 +113,7 @@ class Harness:
             }
         )
         self.plugin.set_contact_vars()
-        self.contact["Points"] = (
-            0 if self.contact_is_dupe else self.plugin.points(self.contact)
-        )
+        self.contact["Points"] = 0 if self.is_dupe else self.plugin.points(self.contact)
         self.database.log_contact(self.contact)
         return dict(self.contact)
 

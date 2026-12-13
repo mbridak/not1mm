@@ -36,7 +36,7 @@ def _contest(contact=None, **parent):
 
 
 def test_points_are_two_a_contact():
-    assert points_of(_contest(contact_is_dupe=0)) == 2
+    assert points_of(_contest(is_dupe=0)) == 2
 
 
 def test_there_are_no_multipliers():
@@ -44,12 +44,12 @@ def test_there_are_no_multipliers():
 
 
 def test_calc_score_returns_the_points():
-    contest = _contest(database=_Database(points=6), contact_is_dupe=0)
+    contest = _contest(database=_Database(points=6), is_dupe=0)
     assert contest.calc_score() == 6
 
 
 def test_calc_score_of_an_empty_log_is_zero():
-    contest = _contest(database=_Database(points=None), contact_is_dupe=0)
+    contest = _contest(database=_Database(points=None), is_dupe=0)
     assert contest.calc_score() == 0
 
 

@@ -21,7 +21,7 @@ from not1mm.lib.contest import load_contest
 def _ctx(mycall, hiscall, is_dupe=0):
     """Minimal fake main window for the plugin."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
         contact={"Call": hiscall, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,

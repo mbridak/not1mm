@@ -31,7 +31,7 @@ PLUGINS = ["jidx_cw", "jidx_ph"]
 
 def _ctx(mycall, hiscall, freq=14040, band=14.0, is_dupe=0):
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
         contact={"Call": hiscall, "Freq": freq, "Band": band, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,
@@ -123,7 +123,7 @@ def test_a_contact_that_scores_carries_the_multiplier(plugin):
             "Band": 14.0,
             **cty_facts("JA1ABC"),
         },
-        contact_is_dupe=0,
+        is_dupe=0,
         station={"Call": "K6GTE"},
         fields=SimpleNamespace(
             SNTText=Field("599"),
@@ -151,7 +151,7 @@ def test_a_dx_dx_contact_carries_no_multiplier(plugin):
 
     app = SimpleNamespace(
         contact={"Call": "DL1ABC", "Freq": 14040, "Band": 14.0},
-        contact_is_dupe=0,
+        is_dupe=0,
         station={"Call": "K6GTE"},
         fields=SimpleNamespace(
             SNTText=Field("599"),

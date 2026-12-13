@@ -40,7 +40,7 @@ def _ctx(my_call, his_call, dupe=0):
         }
 
     return SimpleNamespace(
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
         contact={"Call": his_call, **_facts(his_call)},
         station={"Call": my_call},
         cty_lookup=cty,

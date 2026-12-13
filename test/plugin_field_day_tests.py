@@ -21,7 +21,7 @@ from contest_harness import points_of
 
 def _ctx(mode="CW", is_dupe=0):
     """Minimal fake `self`."""
-    return SimpleNamespace(contact_is_dupe=is_dupe, contact={"Mode": mode})
+    return SimpleNamespace(is_dupe=is_dupe, contact={"Mode": mode})
 
 
 def _arrl_fd(mode="CW", is_dupe=0):

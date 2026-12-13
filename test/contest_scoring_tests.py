@@ -77,8 +77,19 @@ def test_no_points_rule_reaches_the_main_window():
             if not isinstance(node, ast.FunctionDef) or node.name != "points":
                 continue
             body = ast.get_source_segment(text, node) or ""
-            if "self.parent" in body or "contact_is_dupe" in body:
+            if "self.parent" in body:
                 offenders.append(path.name)
+    assert offenders == []
+
+
+def test_no_plugin_reads_the_window_dupe_flag():
+    """The dupe answer is on ``ContactInfo``; plugins ask the window's
+    ``is_dupe``, never the old ``contact_is_dupe`` attribute."""
+    offenders = [
+        path.name
+        for path in sorted(Path("not1mm/plugins").glob("*.py"))
+        if "contact_is_dupe" in path.read_text()
+    ]
     assert offenders == []
 
 

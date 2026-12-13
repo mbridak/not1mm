@@ -153,7 +153,7 @@ class FakeWindow:
         for index in range(1, 13):
             setattr(self, f"F{index}", FakeEdit(f"F{index}"))
         self.contact = {"Continent": "NA"}
-        self.contact_is_dupe = 0
+        self.is_dupe = 0
         self.current_widget_object = None
         self.inputs_dict = {}
         self.esm_call_sent = ""

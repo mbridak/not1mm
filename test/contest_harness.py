@@ -387,7 +387,7 @@ class ContestHarness:
         self.fields = FakeFields(self)
         self.after_fields_rebuilt = lambda: None
         self.contact = {}
-        self.contact_is_dupe = 0
+        self.is_dupe = 0
         self.dupes = 0
         self.RoverLocation = ""
         self.radio_state = {"vfoa": 0, "mode": ""}
@@ -450,12 +450,10 @@ class ContestHarness:
                 "vfoa": contact.get("Freq", 0) * 1000,
                 "mode": contact.get("Mode", ""),
             }
-            self.contact_is_dupe = 1 if self._is_dupe(contact) else 0
-            if self.contact_is_dupe:
+            self.is_dupe = 1 if self._is_dupe(contact) else 0
+            if self.is_dupe:
                 self.dupes += 1
-            contact["Points"] = (
-                0 if self.contact_is_dupe else self.contest.points(contact)
-            )
+            contact["Points"] = 0 if self.is_dupe else self.contest.points(contact)
             self.database.log_contact(contact)
         self.contest.recalculate_mults()
 

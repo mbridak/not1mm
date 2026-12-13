@@ -20,7 +20,7 @@ def _contest(ours, nr):
     parent = SimpleNamespace(
         contest_settings={"PowerCategory": ours},
         contact={"NR": nr},
-        contact_is_dupe=0,
+        is_dupe=0,
     )
     return load_contest("agcw_qrp", parent)
 

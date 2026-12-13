@@ -26,7 +26,7 @@ def _ctx(my_call, his_call, is_dupe=0):
     result = cty_lookup(his_call)
     item = result.get(next(iter(result))) if result else {}
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         contact={
             "Call": his_call,
             "Continent": item.get("continent", ""),

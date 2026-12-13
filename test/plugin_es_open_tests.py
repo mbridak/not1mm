@@ -18,7 +18,7 @@ from not1mm.lib.contest import load_contest
 def _ctx(mycall, hiscall, mode="CW", is_dupe=0):
     """Minimal fake main window for es_open's points()."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
         contact={"Call": hiscall, "Mode": mode, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,

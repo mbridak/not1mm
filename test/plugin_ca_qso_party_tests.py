@@ -121,7 +121,7 @@ def _ctx(state, exchange, dupe=0):
     return SimpleNamespace(
         station={"State": state},
         contact={"Exchange1": exchange, "Mode": "CW"},
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
     )
 
 

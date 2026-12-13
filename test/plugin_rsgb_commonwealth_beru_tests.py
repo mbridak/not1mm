@@ -81,7 +81,7 @@ def make_parent(
         "IsMultiplier1": 0,
         "IsMultiplier2": 0,
     }
-    fake.contact_is_dupe = 1 if dupe else 0
+    fake.is_dupe = 1 if dupe else 0
     fake.pref = {"contest": "1"}
     fake.callsign = FakeField(their_call)
     fake.fields = SimpleNamespace(

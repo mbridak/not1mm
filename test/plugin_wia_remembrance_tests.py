@@ -69,7 +69,7 @@ def _ctx(band, mode, time_on, dupe=0):
             "Mode": mode,
             "TS": f"2026-08-08 {time_on}",
         },
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
     )
 
 

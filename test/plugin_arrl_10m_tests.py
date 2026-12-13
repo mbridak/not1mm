@@ -18,7 +18,7 @@ from contest_harness import points_of
 
 def _contest(mode="CW", is_dupe=0):
     """The contest bound to a stand-in main window."""
-    parent = SimpleNamespace(contact_is_dupe=is_dupe, contact={"Mode": mode})
+    parent = SimpleNamespace(is_dupe=is_dupe, contact={"Mode": mode})
     return load_contest("arrl_10m", parent)
 
 

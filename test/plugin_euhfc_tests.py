@@ -17,7 +17,7 @@ def _make_parent(contact=None, is_dupe=0, mult_count=0, fetch_points=None):
         contact = {}
     parent = SimpleNamespace()
     parent.contact = contact
-    parent.contact_is_dupe = is_dupe
+    parent.is_dupe = is_dupe
     parent.station = {"Call": "S51ZZ"}
     parent.contest_settings = {"SentExchange": "82"}
     parent.pref = {"contest": "1"}

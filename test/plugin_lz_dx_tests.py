@@ -19,7 +19,7 @@ from not1mm.lib.contest import load_contest
 def _contest(mycall, hiscall, is_dupe=0):
     """The contest bound to a stand-in main window."""
     parent = SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
         contact={"Call": hiscall},
         cty_lookup=cty_lookup,

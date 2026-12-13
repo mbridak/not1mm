@@ -332,7 +332,7 @@ class Contest(ContestBase):
                     parent.make_button_green(parent.esm_dict["CQ"])
                     buttons_to_send.append(parent.esm_dict["CQ"])
                     parent.esm_call_sent = ""
-                elif parent.contact_is_dupe:
+                elif parent.is_dupe:
                     parent.make_button_green(parent.esm_dict["QSOB4"])
                     buttons_to_send.append(parent.esm_dict["QSOB4"])
                 elif len(parent.callsign.text()) > 2:
@@ -389,13 +389,13 @@ class Contest(ContestBase):
                         if button == parent.esm_dict.get("HISCALL"):
                             parent.esm_call_sent = parent.callsign.text()
                         parent.process_function_key(button)
-                if parent.contact_is_dupe:
+                if parent.is_dupe:
                     return
                 if focused is parent.callsign and len(parent.callsign.text()) > 2:
                     parent.fields.RcvNrText.setFocus()
         else:
             if focused is parent.callsign:
-                if parent.contact_is_dupe:
+                if parent.is_dupe:
                     parent.make_button_green(parent.esm_dict["QSOB4"])
                     buttons_to_send.append(parent.esm_dict["QSOB4"])
                 elif len(parent.callsign.text()) > 2:

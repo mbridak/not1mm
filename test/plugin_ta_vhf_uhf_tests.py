@@ -14,7 +14,7 @@ from contest_harness import points_of
 
 def _ctx(band, mode, grid="KN50", my_grid="KN41"):
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         contact={"Band": band, "Exchange1": grid, "Mode": mode},
         station={"GridSquare": my_grid},
     )

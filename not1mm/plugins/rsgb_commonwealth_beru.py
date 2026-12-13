@@ -356,7 +356,6 @@ class Contest(ContestBase):
             key = (contact.get("Call", ""), contact.get("Band", ""))
             is_dupe = key in worked
             worked.add(key)
-            parent.contact_is_dupe = 1 if is_dupe else 0
             info = self.scoring_info(contact)
             earns_bonus = 0
             # A duplicate is not a valid contact, so it neither scores nor

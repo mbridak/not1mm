@@ -91,7 +91,7 @@ class Contest(ContestBase):
         # A JA-JA or DX-DX contact scores nothing, so it carries no multiplier;
         # the base's marking cannot see that, because Points is set after this.
         if (
-            not parent.contact_is_dupe
+            not parent.is_dupe
             and self.points(parent.contact) > 0
             and parent.contact.get("NR", "")
         ):

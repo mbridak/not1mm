@@ -32,7 +32,7 @@ from not1mm.plugins import rsgb_80m_cc
 def _ctx(my_call, his_call, is_dupe=0):
     """Minimal fake main window for points()."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         contact={"Call": his_call, **cty_facts(his_call)},
         station={"Call": my_call},
         cty_lookup=cty_lookup,
@@ -97,7 +97,6 @@ class Harness:
         self.station = {"Call": mycall}
         self.contact = {}
         self.radio_state = {"mode": ""}
-        self.contact_is_dupe = 0
         self.contest = load_contest("rsgb_80m_cc", self)
 
     def log(self, call, mode, band="3.5"):

@@ -41,7 +41,7 @@ class Database:
 class Parent:
     station = {"Call": "K6GTE", "ARRLSection": "ORG"}
     contact = {}
-    contact_is_dupe = 0
+    is_dupe = 0
     contest_settings = {"SentExchange": ""}
     database = Database()
 

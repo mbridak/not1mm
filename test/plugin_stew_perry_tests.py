@@ -18,7 +18,7 @@ def _ctx(grid, my_grid="DM13"):
     # NR is the logged exchange; the entry widget is empty once a log is
     # imported, so the points have to come from the contact.
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         contact={"NR": grid},
         station={"GridSquare": my_grid},
         other_1=SimpleNamespace(text=lambda: ""),

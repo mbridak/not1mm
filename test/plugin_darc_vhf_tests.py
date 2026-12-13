@@ -15,7 +15,7 @@ from contest_harness import points_of
 
 def _contest(grid, my_grid="JN58", dupe=0):
     parent = SimpleNamespace(
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
         contact={"Exchange1": grid},
         station={"GridSquare": my_grid},
     )

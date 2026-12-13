@@ -51,7 +51,7 @@ def _make_ctx(contact=None, is_dupe=0, station_call="K6GTE"):
         }
     return SimpleNamespace(
         contact=contact,
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": station_call},
         contest_settings={"SentExchange": "001"},
         pref={"contest": "1"},

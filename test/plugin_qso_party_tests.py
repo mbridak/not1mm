@@ -39,7 +39,7 @@ SOURCES = ["qso_party_rst", "qso_party_sn"]
     ],
 )
 def test_points_follow_the_docstring(source, mode, expected):
-    ctx = SimpleNamespace(contact_is_dupe=0, contact={"Mode": mode})
+    ctx = SimpleNamespace(is_dupe=0, contact={"Mode": mode})
     assert points_of(load_contest(source, ctx)) == expected
 
 

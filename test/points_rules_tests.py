@@ -294,7 +294,7 @@ def test_a_rule_list_replaces_the_plain_points(monkeypatch):
     contest.parent = SimpleNamespace(
         contact=contact(Band=3.5),
         station=station(),
-        contact_is_dupe=0,
+        is_dupe=0,
         cty_lookup=lookup,
         contest_settings={"SentExchange": ""},
     )
