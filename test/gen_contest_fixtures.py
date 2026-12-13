@@ -4933,16 +4933,6 @@ BATCH2 = {
         ],
         mode="SSB",
     ),
-    "cq_ww_rtty": dict(
-        sent={"SENTNR": "5"},
-        x=[
-            {"ZN": "14", "EXCHANGE1": "DL"},
-            {"ZN": "25", "EXCHANGE1": "JA"},
-            {"ZN": "5", "EXCHANGE1": "TX"},
-            {"ZN": "16", "EXCHANGE1": "UA"},
-        ],
-        mode="RTTY",
-    ),
     "cq_160_cw": dict(
         sent={"SENTNR": "TX"},
         x=[{"NR": "DL"}, {"NR": "JA"}, {"NR": "TX"}, {"NR": "UA"}],
@@ -5195,11 +5185,64 @@ FIXTURES["sk_memorial"] = {
 }
 
 
+def cq_ww_rtty_qsos(my_call, sent):
+    """A CQ WW RTTY log: zone and QTH, with no QTH outside W/VE.
+
+    The shared B2 pattern cannot express a per-call exchange, and these calls
+    need their own: only the continental W/VE stations send a QTH, everyone
+    else's record carries no ``EXCHANGE1`` (the Cabrillo export writes the
+    ``DX`` placeholder), and each call's zone is the one cty.dat gives it.
+    """
+    rows = [
+        ("OK2ABC", "14.025", "001200", 15, None),
+        ("DL2ABC", "14.025", "001205", 14, None),
+        ("OK2ABC", "14.025", "001210", 15, None),  # dupe
+        ("OK2ABC", "7.030", "001215", 15, None),
+        ("DL2ABC", "7.030", "001220", 14, None),
+        ("N0AX", "14.025", "001225", 4, "MN"),
+        ("JA1ABC", "21.040", "001230", 25, None),
+        ("W1AW", "7.030", "001235", 5, "CT"),
+        ("OK2ABC", "14.025", "001240", 15, None),  # dupe
+        ("PY1ABC", "28.050", "001245", 11, None),
+    ]
+    records = []
+    for call, freq, time_on, zone, qth in rows:
+        fields = {
+            "CALL": call,
+            "QSO_DATE": DATE,
+            "TIME_ON": time_on,
+            "FREQ": freq,
+            "MODE": "RTTY",
+            "SNT": "599",
+            "RCV": "599",
+            "ZN": str(zone),
+            "STATION_CALLSIGN": my_call,
+            "SENTNR": sent,
+        }
+        if qth:
+            fields["EXCHANGE1"] = qth
+        records.append(qso(**fields))
+    return records
+
+
+FIXTURES["cq_ww_rtty"] = {
+    "K6GTE": {
+        "station": STATION,
+        "contest_settings": {**CATS, "ModeCategory": "RTTY", "SentExchange": "5 CA"},
+        "qsos": cq_ww_rtty_qsos("K6GTE", "5 CA"),
+    },
+    "DL1ABC": {
+        "station": DL["station"],
+        "contest_settings": {**CATS, "ModeCategory": "RTTY", "SentExchange": "14"},
+        "qsos": cq_ww_rtty_qsos("DL1ABC", "14 DX"),
+    },
+}
+
+
 _B2_VARIANTS = {
     "cq_wpx_cw": [DL],
     "cq_wpx_ssb": [DL],
     "cq_ww_ssb": [dln({"SENTNR": "14"})],
-    "cq_ww_rtty": [dln({"SENTNR": "14"})],
     "cq_160_cw": [dln({"SENTNR": "14"})],
     "cq_160_ssb": [dln({"SENTNR": "14"})],
     "arrl_dx_cw": [dln({"SENTNR": "100"})],

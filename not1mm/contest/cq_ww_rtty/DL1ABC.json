@@ -24,15 +24,15 @@
     "TransmitterCategory": "ONE",
     "OverlayCategory": "N/A",
     "StartDate": "2026-01-03 12:00:00",
-    "SentExchange": "5"
+    "SentExchange": "14"
   },
   "pref": {
     "contest": 1
   },
   "expected": {
     "qsos": 10,
-    "mults": 20,
-    "score": 360,
+    "mults": 18,
+    "score": 324,
     "dupes": 2
   }
 }

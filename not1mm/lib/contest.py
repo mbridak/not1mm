@@ -844,9 +844,10 @@ class ContestBase:
         """Return entry-box values to offer for *call*.
 
         Keys are contact columns (``SentNr``, ``SNT``, ``RCV``, ``NR``,
-        ``Exchange1``, ...).  *fields* is the recalled contact row.  A contest
-        returns the complete set of columns it manages; an empty string clears
-        a box.
+        ``Exchange1``, ...) or entry-box names (``Exchange1Text``,
+        ``SectText``); a box name only fills that box and is not a contact
+        column.  *fields* is the recalled contact row.  A contest returns the
+        complete set of values it manages; an empty string clears a box.
         """
         parent = self.parent
         settings = getattr(parent, "contest_settings", {}) or {}
