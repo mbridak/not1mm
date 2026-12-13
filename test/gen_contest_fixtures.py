@@ -4885,6 +4885,63 @@ JA = variant("JA1ABC", country="Japan", grid="PM95")
 SM = variant("SM5XYZ", country="Sweden", grid="JO89")
 
 
+def _ttc_spcwc_fixture():
+    """One round that exercises every stage rule.
+
+    The same call inside a 15-minute stage on the same band is a dupe; in the
+    next stage, or on the other band, it is valid.  The serially sent numbers
+    run through the round, the received ones restart with each station.
+    """
+    rounds = [
+        ("SP1ABC", "193000", "3.525", 1, "001"),
+        ("SP2DEF", "193500", "3.525", 2, "001"),
+        # the same stage and band as the first SP1ABC contact: a dupe
+        ("SP1ABC", "194000", "3.525", 3, "002"),
+        # a new 15-minute stage: valid again
+        ("SP1ABC", "194500", "3.525", 4, "003"),
+        ("DL1ABC", "195000", "7.025", 5, "001"),
+        # same stage, other band: not a dupe
+        ("SP1ABC", "195000", "7.025", 6, "004"),
+        # the next stage on 40m: not a dupe
+        ("DL1ABC", "200000", "7.025", 7, "002"),
+        ("SP2DEF", "200500", "3.525", 8, "002"),
+        # the same stage and band as the 20:00 DL1ABC contact: a dupe
+        ("DL1ABC", "201000", "7.025", 9, "003"),
+        ("JA1ABC", "201500", "3.525", 10, "001"),
+    ]
+    return {
+        "K6GTE": {
+            "station": STATION,
+            "contest_settings": {
+                **CATS,
+                "BandCategory": "ALL",
+                "ModeCategory": "CW",
+                "PowerCategory": "LOW",
+                "SentExchange": "001",
+                "StartDate": "2026-12-15 19:30:00",
+            },
+            "qsos": [
+                qso(
+                    CALL=call,
+                    QSO_DATE="20261215",
+                    TIME_ON=time_on,
+                    FREQ=freq,
+                    MODE="CW",
+                    SNT="599",
+                    RCV="599",
+                    SENTNR=f"{sent:03d}",
+                    NR=received,
+                    STATION_CALLSIGN="K6GTE",
+                )
+                for call, time_on, freq, sent, received in rounds
+            ],
+        },
+    }
+
+
+FIXTURES["ttc_spcwc"] = _ttc_spcwc_fixture()
+
+
 def b2_qsos(spec):
     bands = B2_BANDS[spec.get("bands", "default")]
     my_call = spec.get("my_call", STATION["Call"])

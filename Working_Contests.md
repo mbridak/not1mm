@@ -68,6 +68,7 @@
 - Stew Perry Topband
 - TA VHF UHF
 - Trans Tasman
+- TTC SPCWC
 - UK/EI DX
 - Weekly RTTY
 - Work All Germany
