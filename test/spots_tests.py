@@ -573,6 +573,55 @@ def test_mark_with_replace_keeps_one_spot_for_the_call():
     assert cq[0]["freq"] == 7030.0
 
 
+def test_mark_stores_the_contact_info_answers(monkeypatch):
+    """A call added at the VFO is scored like an ingested spot.
+
+    The bandmap paints a new multiplier green from ``IsMultiplierN``, so a
+    spot from ADD_SPOT/MARK_SPOT needs the multiplier columns, not just the
+    dupe and the points.
+    """
+    contest = SimpleNamespace(cabrillo_mode=lambda mode: mode)
+    main = SimpleNamespace(contest=contest, radio_state={"mode": "CW"})
+    seen = {}
+
+    def fake_build(parent, contest, call, band=None, mode=None, context=None):
+        seen.update(parent=parent, contest=contest, call=call, band=band, mode=mode)
+        return ContactInfo(
+            call=call,
+            points=1,
+            mults=(
+                MultInfo(name="Callsign", type="wpxprefix", value="B", is_new=True),
+            ),
+        )
+
+    monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
+    store = Spots(main)
+    store.mark("AA1B", 3516.05, "CW")
+
+    assert seen == {
+        "parent": main,
+        "contest": contest,
+        "call": "AA1B",
+        "band": 3.5,
+        "mode": "CW",
+    }
+    spot = store.getspots()[0]
+    assert spot["Multiplier1"] == "B"
+    assert spot["IsMultiplier1"] == 1
+    assert spot["Points"] == 1
+
+
+def test_mark_does_not_look_up_the_cq_marker(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        spots_module.contact_info, "build", lambda *args, **kwargs: seen.append(args)
+    )
+    store = Spots(SimpleNamespace(contest=object(), radio_state={"mode": "CW"}))
+    store.mark("CQ", 7020.0, "CQ CW", marked=True, replace=True)
+    assert seen == []
+    assert store.getspots()[0]["IsMultiplier1"] == 0
+
+
 def test_an_unmarked_spot_does_not_replace_a_marked_one():
     store = Spots()
     store.addspot(

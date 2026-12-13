@@ -287,6 +287,9 @@ class Spots(QObject):
         callsign on the band are dropped first so the CQ marker moves with
         the VFO instead of piling up.  Otherwise an identical callsign and
         frequency is replaced, so pressing Mark twice does not duplicate it.
+
+        The spot carries the same scoring columns as a cluster spot, so the
+        bandmap paints a call added here green when it is a new multiplier.
         """
         band = khz2banddef(freq, unknown_band=True)
         if replace:
@@ -329,8 +332,7 @@ class Spots(QObject):
                 mode=mode,
                 context=context,
             )
-            spot["IsDupe"] = int(info.is_dupe)
-            spot["Points"] = int(info.points)
+            spot.update(spot_fields(info))
         self.addspot(spot, clear_freq=True)
 
     def contact_logged(self, contest, contact: dict) -> None:
@@ -715,3 +717,10 @@ class Spots(QObject):
         self.db.commit()
         if changed:
             self.changed.emit()
+
+    def dump(self) -> None:
+        """Dump the Spots database for debugging"""
+
+        self.cursor.execute("select * from spots order by freq")
+        for row in self.cursor.fetchall():
+            print(row)
