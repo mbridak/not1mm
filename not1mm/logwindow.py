@@ -81,11 +81,12 @@ class LogWindow(QDockWidget):
         15: "M1",
         16: "ZN",
         17: "M2",
-        18: "PFX",
-        19: "PTS",
-        20: "Comment",
-        21: "UUID",
-        22: "Operator",
+        18: "M3",
+        19: "PFX",
+        20: "PTS",
+        21: "Comment",
+        22: "UUID",
+        23: "Operator",
     }
     logwindow_closed = pyqtSignal()
 
@@ -159,6 +160,7 @@ class LogWindow(QDockWidget):
             log.setColumnWidth(self.get_column("WPX"), 50)
             log.setColumnWidth(self.get_column("Power"), 50)
             log.setColumnWidth(self.get_column("M1"), 50)
+            log.setColumnWidth(self.get_column("M3"), 50)
             log.setColumnWidth(self.get_column("ZN"), 50)
             log.setColumnWidth(self.get_column("PTS"), 50)
             log.setColumnWidth(self.get_column("Name"), 75)
@@ -346,6 +348,11 @@ class LogWindow(QDockWidget):
                     self.generalLog.item(row, self.get_column("M2")).icon().isNull()
                 )
             ),
+            "IsMultiplier3": int(
+                not bool(
+                    self.generalLog.item(row, self.get_column("M3")).icon().isNull()
+                )
+            ),
             "CountryPrefix": self.generalLog.item(row, self.get_column("PFX")).text(),
             "Points": self.generalLog.item(row, self.get_column("PTS")).text(),
             "Name": self.generalLog.item(row, self.get_column("Name")).text(),
@@ -373,6 +380,7 @@ class LogWindow(QDockWidget):
             self.n1mm.contact_info["gridsquare"] = self.contact["GridSquare"]
             self.n1mm.contact_info["ismultiplier1"] = self.contact["IsMultiplier1"]
             self.n1mm.contact_info["ismultiplier2"] = self.contact["IsMultiplier2"]
+            self.n1mm.contact_info["ismultiplier3"] = self.contact["IsMultiplier3"]
             self.n1mm.contact_info["call"] = db_record["Call"]
             self.n1mm.contact_info["oldcall"] = self.contact["Call"]
             try:
@@ -460,6 +468,11 @@ class LogWindow(QDockWidget):
                     self.focusedLog.item(row, self.get_column("M2")).icon().isNull()
                 )
             ),
+            "IsMultiplier3": int(
+                not bool(
+                    self.focusedLog.item(row, self.get_column("M3")).icon().isNull()
+                )
+            ),
             "CountryPrefix": self.focusedLog.item(row, self.get_column("PFX")).text(),
             "Points": self.focusedLog.item(row, self.get_column("PTS")).text(),
             "Name": self.focusedLog.item(row, self.get_column("Name")).text(),
@@ -488,6 +501,7 @@ class LogWindow(QDockWidget):
             self.n1mm.contact_info["gridsquare"] = self.contact["GridSquare"]
             self.n1mm.contact_info["ismultiplier1"] = self.contact["IsMultiplier1"]
             self.n1mm.contact_info["ismultiplier2"] = self.contact["IsMultiplier2"]
+            self.n1mm.contact_info["ismultiplier3"] = self.contact["IsMultiplier3"]
             self.n1mm.contact_info["call"] = db_record["Call"]
             self.n1mm.contact_info["oldcall"] = self.contact["Call"]
             try:
@@ -857,6 +871,14 @@ class LogWindow(QDockWidget):
                 self.get_column("M2"),
                 item,
             )
+            item = QtWidgets.QTableWidgetItem()
+            if log_item.get("IsMultiplier3", False):
+                item.setIcon(self.checkicon)
+            self.generalLog.setItem(
+                number_of_rows,
+                self.get_column("M3"),
+                item,
+            )
             self.generalLog.setItem(
                 number_of_rows,
                 self.get_column("PFX"),
@@ -1024,6 +1046,14 @@ class LogWindow(QDockWidget):
             self.focusedLog.setItem(
                 number_of_rows,
                 self.get_column("M2"),
+                item,
+            )
+            item = QtWidgets.QTableWidgetItem()
+            if log_item.get("IsMultiplier3", False):
+                item.setIcon(self.checkicon)
+            self.focusedLog.setItem(
+                number_of_rows,
+                self.get_column("M3"),
                 item,
             )
             self.focusedLog.setItem(

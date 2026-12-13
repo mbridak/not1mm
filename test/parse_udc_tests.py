@@ -461,6 +461,12 @@ def test_log_info_names_are_translated_to_not1mm_columns():
     assert contest.LogInfo == [*BASE_LOG_COLUMNS, "Snt", "RcvNr", "Sect", "PTS"]
 
 
+def test_log_info_can_name_the_third_multiplier_mark():
+    text = MINIMAL + "LogInfo = Exchange1, 500, IsMultiplier3, 500\n"
+    contest = contest_from_udc(udc_for(text))
+    assert contest.LogInfo == [*BASE_LOG_COLUMNS, "Exchange1", "M3"]
+
+
 def test_the_log_window_always_shows_the_date_call_frequency_and_mode():
     # UDC's LogInfo table lists only exchange fields; the base columns are not
     # something a file can switch off.

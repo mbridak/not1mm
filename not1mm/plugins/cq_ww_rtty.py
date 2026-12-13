@@ -59,7 +59,10 @@ Please make sure you set the Mode to RTTY Above."""
         "Rcv",
         "SentNr",
         "ZN",
+        "M1",
+        "M2",
         "Exchange1",
+        "M3",
         "PTS",
     ]
     # Each zone, each country and each W/VE QTH, once per band.
@@ -148,15 +151,13 @@ Please make sure you set the Mode to RTTY Above."""
         parent.contact["SNT"] = parent.fields.SNTText.text()
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["ZN"] = parent.fields.Exchange1Text.text()
-        parent.contact["Exchange1"] = parent.fields.SectText.text()
+        parent.contact["Exchange1"] = parent.fields.SectText.text().strip().upper()
         sent = parent.contest_settings.get("SentExchange", 0)
         if " " in str(sent):
             parent.contact["SentNr"] = sent
         else:
             parent.contact["SentNr"] = f"{sent} DX"
-
-    def recalculate_mults(self):
-        """No marks: the multipliers are counted from the log (see show_mults)."""
+        self.mark_multipliers()
 
     def cabrillo_mode(self, mode: str) -> str:
         """The digital modes the sponsor spells RY."""
@@ -170,7 +171,7 @@ Please make sure you set the Mode to RTTY Above."""
         loggeddate = the_date_and_time[:10]
         loggedtime = the_date_and_time[11:13] + the_date_and_time[14:16]
         frequency = str(round(contact.get("Freq", "0"))).rjust(5)
-        exchange1 = contact.get("Exchange1", "")
+        exchange1 = str(contact.get("Exchange1", "") or "").upper()
         if exchange1 == "":
             exchange1 = "DX"
         return (
@@ -193,7 +194,7 @@ Please make sure you set the Mode to RTTY Above."""
         parent.contact["Call"] = the_packet.get("CALL", "")
         parent.contact["SNT"] = parent.fields.SNTText.text()
         parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip()
+        parent.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip().upper()
         parent.contact["ZN"] = the_packet.get("CQZ", "")
         parent.contact["Mode"] = the_packet.get("MODE", "ERR")
         parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
@@ -204,7 +205,7 @@ Please make sure you set the Mode to RTTY Above."""
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
         parent.fields.Exchange1Text.setText(str(the_packet.get("CQZ", "ERR")))
-        parent.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip())
+        parent.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip().upper())
         parent.save_contact()
 
     def process_esm(self, new_focused_widget=None, with_enter=False):
@@ -336,4 +337,6 @@ Please make sure you set the Mode to RTTY Above."""
             if parent.fields.Exchange1Text.text() == "":
                 parent.fields.Exchange1Text.setText(f"{result.get('CQZone', '')}")
             if parent.fields.SectText.text() == "":
-                parent.fields.SectText.setText(f"{result.get('State', '')}")
+                parent.fields.SectText.setText(
+                    f"{result.get('State', '')}".strip().upper()
+                )

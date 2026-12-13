@@ -281,6 +281,7 @@ _LOG_COLUMNS = {
     "nr": "RcvNr",
     "ismultiplier1": "M1",
     "ismultiplier2": "M2",
+    "ismultiplier3": "M3",
     "countryprefix": "PFX",
     "exchange1": "Exchange1",
     "points": "PTS",
