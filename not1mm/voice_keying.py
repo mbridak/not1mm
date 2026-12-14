@@ -64,9 +64,10 @@ class Voice(QObject):
         super().__init__()
         """setup interface"""
         self.pref = Preferences.data()
+        self.time_to_quit = False
 
     def run(self):
-        while True:
+        while not self.time_to_quit:
             keyed = False
             while len(self.voicings):
                 if not has_output_device(self.sounddevice):
