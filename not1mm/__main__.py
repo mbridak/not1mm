@@ -40,7 +40,6 @@ if sys.platform == "darwin":
 from PyQt6 import QtCore, QtGui, QtNetwork, QtWidgets
 from PyQt6.QtCore import (
     PYQT_VERSION_STR,
-    pyqtSlot,
     QT_VERSION_STR,
     QCoreApplication,
     QDir,
@@ -48,6 +47,7 @@ from PyQt6.QtCore import (
     QSettings,
     Qt,
     QThread,
+    pyqtSlot,
 )
 from PyQt6.QtGui import (
     QCloseEvent,
@@ -108,8 +108,8 @@ from not1mm.lib.i18n import (
     load_ui,
     retranslate_all,
 )
-from not1mm.lib.multicast import Multicast
 from not1mm.lib.modes import adif_mode_pair, normalize_mode
+from not1mm.lib.multicast import Multicast
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.new_contest import NewContest
 from not1mm.lib.preferences import Preferences
@@ -4750,7 +4750,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     prefix, style = "Double Mult", "color: rgb(254, 100, 11);"
                 else:
                     prefix, style = "New Mult", "color: green;"
-                message = f"{prefix}: {", ".join(new_mults)}"
+                message = f"{prefix}: {', '.join(new_mults)}"
         self.set_dupe_indicator(info.reason or message, style)
 
     def check_callsign(self, callsign: str) -> None:
