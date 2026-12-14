@@ -73,25 +73,14 @@ class Contest(ContestBase):
     MultSqlString = "Exchange"
     IsMult1Per = 4
 
-    def _is_wve(self, call):
-        """Is *call* in W/VE (rule 2.1.1)?"""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return False
-        item = result.get(next(iter(result)))
-        return item.get("primary_pfx", "") in WVE_PREFIXES
-
     def can_claim_dxcc(self):
         """May we claim DXCC multipliers -- are we the W/VE side?"""
-        return self._is_wve(self.parent.station.get("Call", ""))
+        return self.station_info.get("CountryPrefix", "") in WVE_PREFIXES
 
-    def points(self):
+    def points(self, contact):
         """2 points W/VE to W/VE, 5 to DX, nothing DX to DX (rules 5.1, 2.2)."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        mine = self._is_wve(parent.station.get("Call", ""))
-        theirs = self._is_wve(parent.contact.get("Call", ""))
+        mine = self.station_info.get("CountryPrefix", "") in WVE_PREFIXES
+        theirs = contact.get("CountryPrefix", "") in WVE_PREFIXES
         if mine and theirs:
             return 2
         if mine or theirs:

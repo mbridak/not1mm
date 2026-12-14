@@ -134,6 +134,12 @@ class FakeFields:
             return self.callsign
         return self._edits.get(name)
 
+    def __getattr__(self, name):
+        edits = self.__dict__.get("_edits", {})
+        if name in edits:
+            return edits[name]
+        raise AttributeError(name)
+
     def __iter__(self):
         for name, edit in self._edits.items():
             yield SimpleNamespace(name=name, edit=edit, spec=SimpleNamespace(column=""))
@@ -153,7 +159,7 @@ class FakeWindow:
         for index in range(1, 13):
             setattr(self, f"F{index}", FakeEdit(f"F{index}"))
         self.contact = {"Continent": "NA"}
-        self.contact_is_dupe = 0
+        self.is_dupe = 0
         self.current_widget_object = None
         self.inputs_dict = {}
         self.esm_call_sent = ""
@@ -337,6 +343,35 @@ def test_arrl_160_is_station_dependent():
     window.contact = {"CountryPrefix": "DL"}
     window.fields.edit("Exchange1Text").setText("")
     assert contest.esm_exchange_ready() is True
+
+
+@pytest.mark.parametrize("run_state", [True, False])
+@pytest.mark.parametrize(
+    "prefix, state, expected",
+    [
+        ("K", "", 0),
+        ("K", "CT", 1),
+        ("VE", "", 0),
+        ("VE", "ON", 1),
+        ("XE", "", 1),  # North America, but no QTH exchange
+        ("KL", "", 1),  # Alaska is a country multiplier only
+        ("KH", "", 1),
+        ("DL", "", 1),
+    ],
+)
+def test_cq_ww_rtty_only_wve_stations_send_a_qth(prefix, state, expected, run_state):
+    """ESM needs the QTH from a continental USA or Canadian station only."""
+    contest, window = _window_for("cq_ww_rtty")
+    window.pref["run_state"] = run_state
+    window.process_macro = lambda text: text
+    window.fldigi_util = SimpleNamespace(send_string=lambda text: None)
+    window.contact = {"CountryPrefix": prefix}
+    window.fields.edit("Exchange1Text").setText("5")
+    window.fields.edit("SectText").setText(state)
+    contest.process_esm(
+        new_focused_widget=window.fields.edit("SectText"), with_enter=True
+    )
+    assert window.saved == expected, (prefix, state, run_state)
 
 
 def test_an_explicit_empty_qso_error_string_has_no_rules():

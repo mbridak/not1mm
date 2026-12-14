@@ -15,6 +15,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins.wia_remembrance import _dupe_mode
+from contest_harness import points_of
 
 
 @pytest.fixture
@@ -68,13 +69,13 @@ def _ctx(band, mode, time_on, dupe=0):
             "Mode": mode,
             "TS": f"2026-08-08 {time_on}",
         },
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
     )
 
 
 def _points(band, mode, time_on, dupe=0):
     """The Remembrance points() is a method on the contest class now."""
-    return load_contest("wia_remembrance", _ctx(band, mode, time_on, dupe)).points()
+    return points_of(load_contest("wia_remembrance", _ctx(band, mode, time_on, dupe)))
 
 
 @pytest.mark.parametrize(
@@ -98,7 +99,3 @@ def _points(band, mode, time_on, dupe=0):
 )
 def test_points(utc_tz, band, mode, time_on, expected):
     assert _points(band, mode, time_on) == expected
-
-
-def test_a_duplicate_scores_nothing(utc_tz):
-    assert _points(1.8, "CW", "02:00:00", dupe=1) == 0

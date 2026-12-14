@@ -73,21 +73,10 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
         self.mark_multipliers()
 
-    def points(self):
+    def points(self, contact):
         """One point, but only when one end of the contact is in North America."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        my_continent = ""
-        his_continent = ""
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_continent = item.get("continent", "")
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            his_continent = item.get("continent", "")
+        my_continent = self.station_info.get("Continent", "")
+        his_continent = contact.get("Continent", "")
         if my_continent == "NA" or his_continent == "NA":
             return 1
         return 0

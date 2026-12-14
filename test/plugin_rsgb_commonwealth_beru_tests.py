@@ -4,6 +4,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins import rsgb_commonwealth_beru as beru
+from contest_harness import points_of
 
 
 class FakeField:
@@ -80,7 +81,7 @@ def make_parent(
         "IsMultiplier1": 0,
         "IsMultiplier2": 0,
     }
-    fake.contact_is_dupe = 1 if dupe else 0
+    fake.is_dupe = 1 if dupe else 0
     fake.pref = {"contest": "1"}
     fake.callsign = FakeField(their_call)
     fake.fields = SimpleNamespace(
@@ -101,6 +102,11 @@ def make_parent(
         return None
 
     fake.cty_lookup = cty_lookup
+    # A logged row carries the facts cty.dat gives; the rules read them.
+    result = cty_lookup(their_call)
+    item = (result.get(next(iter(result))) if result else None) or {}
+    fake.contact["Continent"] = item.get("continent", "")
+    fake.contact["CountryPrefix"] = item.get("primary_pfx", "")
     return fake
 
 
@@ -150,7 +156,9 @@ def test_is_hq_station(exchange, expected):
 def test_get_commonwealth_area_multi_area_countries(call, expected):
     parent = make_parent("K6GTE", call)
     assert (
-        load_contest("rsgb_commonwealth_beru", parent).get_commonwealth_area(call)
+        load_contest("rsgb_commonwealth_beru", parent).get_commonwealth_area(
+            parent.contact
+        )
         == expected
     )
 
@@ -158,39 +166,39 @@ def test_get_commonwealth_area_multi_area_countries(call, expected):
 def test_points_same_continent_commonwealth():
     parent = make_parent("K6GTE", "VE3ABC")
     parent.contact["IsMultiplier2"] = 0
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 5
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 5
 
 
 def test_points_different_continent_commonwealth():
     parent = make_parent("K6GTE", "ZL1KL")
     parent.contact["IsMultiplier2"] = 0
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 10
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 10
 
 
 def test_points_non_commonwealth_zero():
     parent = make_parent("K6GTE", "JAIABC")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 0
     parent = make_parent("G4ABC", "FABCD")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 0
 
 
 def test_points_own_call_area_zero():
     parent = make_parent("VE3ABC", "VE3XYZ")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 0
     parent = make_parent("VK3DEF", "VK3GHI")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 0
 
 
 def test_points_different_call_area_same_entity_ok():
     parent = make_parent("VE3ABC", "VE2XYZ")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 5
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 5
     parent = make_parent("VK3DEF", "VK5GHI")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 5
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 5
 
 
 def test_points_home_nations_zero():
     parent = make_parent("G4ABC", "GM3XYZ")
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(load_contest("rsgb_commonwealth_beru", parent)) == 0
 
 
 def test_points_hq_in_own_call_area():
@@ -199,12 +207,7 @@ def test_points_hq_in_own_call_area():
     contest.set_contact_vars()
     # Own area, but HQ stations are always worth points.
     assert parent.contact["IsMultiplier2"] == 1
-    assert contest.points() == 25
-
-
-def test_points_dupe():
-    parent = make_parent("K6GTE", "VE3ABC", dupe=True)
-    assert load_contest("rsgb_commonwealth_beru", parent).points() == 0
+    assert points_of(contest) == 25
 
 
 def test_bonus_flag_first_three_per_band():
@@ -212,19 +215,19 @@ def test_bonus_flag_first_three_per_band():
     contest = load_contest("rsgb_commonwealth_beru", parent)
     contest.set_contact_vars()
     assert parent.contact["IsMultiplier2"] == 1
-    assert contest.points() == 25
+    assert points_of(contest) == 25
 
     parent = make_parent("K6GTE", "VE3ABC", bonus_count=2)
     contest = load_contest("rsgb_commonwealth_beru", parent)
     contest.set_contact_vars()
     assert parent.contact["IsMultiplier2"] == 1
-    assert contest.points() == 25
+    assert points_of(contest) == 25
 
     parent = make_parent("K6GTE", "VE3ABC", bonus_count=3)
     contest = load_contest("rsgb_commonwealth_beru", parent)
     contest.set_contact_vars()
     assert parent.contact["IsMultiplier2"] == 0
-    assert contest.points() == 5
+    assert points_of(contest) == 5
 
 
 def test_no_bonus_for_non_commonwealth():
@@ -232,7 +235,7 @@ def test_no_bonus_for_non_commonwealth():
     contest = load_contest("rsgb_commonwealth_beru", parent)
     contest.set_contact_vars()
     assert parent.contact["IsMultiplier2"] == 0
-    assert contest.points() == 0
+    assert points_of(contest) == 0
 
 
 def test_set_contact_vars_stores_exchange():
@@ -251,11 +254,15 @@ def test_recalculate_mults_caps_three_bonuses_per_band():
     parent = make_parent("K6GTE", "VE3ABC")
 
     def make_contact(idx, call, band):
+        result = parent.cty_lookup(call)
+        item = (result.get(next(iter(result))) if result else None) or {}
         return {
             "Call": call,
             "Band": band,
             "TS": f"2025-03-08 12:00:0{idx}",
             "NR": "001",
+            "Continent": item.get("continent", ""),
+            "CountryPrefix": item.get("primary_pfx", ""),
             "IsMultiplier1": 1,
             "IsMultiplier2": 1,
             "Points": 999,

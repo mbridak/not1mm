@@ -145,26 +145,12 @@ class Contest(ContestBase):
     FrameText = ("SNT", "RCV", "SentNR", "Prov or SN")
     AccessibleNames = ("RST Sent", "", "Sent Number", "Province or Serial Number")
 
-    def points(self):
+    def points(self, contact):
         """Two points inside EA, three into it and one otherwise."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
+        me = self.station_info.get("CountryPrefix", "")
+        him = contact.get("CountryPrefix", "")
 
-        me = None
-        him = None
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            me = item.get("primary_pfx", "")
-
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            him = item.get("primary_pfx", "")
-
-        if me is not None and him is not None:
+        if me and him:
             if me in EA_PREFIXES and him in EA_PREFIXES:
                 return 2
             if me in EA_PREFIXES:

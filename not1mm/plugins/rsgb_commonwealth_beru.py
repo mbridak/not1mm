@@ -21,142 +21,127 @@ from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 # The seven UK home nations / crown dependencies listed in rule 4(d).
 # Contacts between any two of these areas score nothing unless the
 # distant station is an HQ station.
-HOME_NATIONS = frozenset(
+HOME_NATIONS = frozenset(("G", "GD", "GI", "GJ", "GM", "GU", "GW"))
+
+# Primary prefixes of the RSGB Commonwealth Call Areas list, in the
+# country file's spelling (the row's CountryPrefix is one of these):
+# https://www.rsgbcc.org/hf/information/codes.shtml
+COMMONWEALTH_PREFIXES = frozenset(
     (
-        "England",
-        "Northern Ireland",
-        "Scotland",
-        "Wales",
-        "Isle of Man",
-        "Jersey",
-        "Guernsey",
+        "1S",
+        "3B6",
+        "3B8",
+        "3B9",
+        "3D2",
+        "3D2/c",
+        "3D2/r",
+        "3DA",
+        "4S",
+        "5B",
+        "5H",
+        "5N",
+        "5V",
+        "5W",
+        "5X",
+        "5Z",
+        "6Y",
+        "7P",
+        "7Q",
+        "8P",
+        "8Q",
+        "8R",
+        "9G",
+        "9H",
+        "9J",
+        "9L",
+        "9M2",
+        "9M6",
+        "9V",
+        "9X",
+        "9Y",
+        "A2",
+        "A3",
+        "AP",
+        "C2",
+        "C5",
+        "C6",
+        "C9",
+        "CY0",
+        "CY9",
+        "E5/n",
+        "E5/s",
+        "E6",
+        "G",
+        "GD",
+        "GI",
+        "GJ",
+        "GM",
+        "GU",
+        "GW",
+        "H4",
+        "H40",
+        "J3",
+        "J6",
+        "J7",
+        "J8",
+        "P2",
+        "S2",
+        "S7",
+        "T2",
+        "T30",
+        "T31",
+        "T32",
+        "T33",
+        "TJ",
+        "TR",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V8",
+        "VE",
+        "VK",
+        "VK0H",
+        "VK0M",
+        "VK9C",
+        "VK9L",
+        "VK9M",
+        "VK9N",
+        "VK9W",
+        "VK9X",
+        "VP2E",
+        "VP2M",
+        "VP2V",
+        "VP5",
+        "VP6",
+        "VP6/d",
+        "VP8",
+        "VP8/g",
+        "VP8/h",
+        "VP8/o",
+        "VP8/s",
+        "VP9",
+        "VQ9",
+        "VU",
+        "VU4",
+        "VU7",
+        "YJ",
+        "ZB",
+        "ZC4",
+        "ZD7",
+        "ZD8",
+        "ZD9",
+        "ZF",
+        "ZK3",
+        "ZL",
+        "ZL7",
+        "ZL8",
+        "ZL9",
+        "ZS",
+        "ZS8",
     )
 )
 
-# DXCC entity names as they appear in data/cty.json, covering the
-# RSGB Commonwealth Call Areas list:
-# https://www.rsgbcc.org/hf/information/codes.shtml
-COMMONWEALTH_ENTITIES = frozenset(
-    (
-        # United Kingdom, Crown Dependencies and Overseas Territories
-        "England",
-        "Scotland",
-        "Wales",
-        "Northern Ireland",
-        "Isle of Man",
-        "Jersey",
-        "Guernsey",
-        "Gibraltar",
-        "Bermuda",
-        "Anguilla",
-        "Montserrat",
-        "British Virgin Islands",
-        "Turks & Caicos Islands",
-        "Cayman Islands",
-        "Falkland Islands",
-        "South Georgia Island",
-        "South Sandwich Islands",
-        "South Shetland Islands",
-        "South Orkney Islands",
-        "Pitcairn Island",
-        "Ducie Island",
-        "St. Helena",
-        "Ascension Island",
-        "Tristan da Cunha & Gough",
-        "Chagos Islands",
-        # Europe
-        "Malta",
-        "Cyprus",
-        "UK Base Areas on Cyprus",
-        # Asia
-        "India",
-        "Andaman & Nicobar Is.",
-        "Lakshadweep Islands",
-        "Pakistan",
-        "Bangladesh",
-        "Sri Lanka",
-        "Singapore",
-        "West Malaysia",
-        "East Malaysia",
-        "Maldives",
-        "Brunei Darussalam",
-        "Spratly Islands",
-        # Africa
-        "South Africa",
-        "Pr. Edward & Marion Is.",
-        "Kingdom of Eswatini",
-        "Lesotho",
-        "Malawi",
-        "Tanzania",
-        "Nigeria",
-        "Togo",
-        "Uganda",
-        "Kenya",
-        "Ghana",
-        "Sierra Leone",
-        "Zambia",
-        "Rwanda",
-        "Botswana",
-        "The Gambia",
-        "Mozambique",
-        "Namibia",
-        "Gabon",
-        "Cameroon",
-        "Agalega & St. Brandon",
-        "Mauritius",
-        "Rodriguez Island",
-        "Seychelles",
-        # Americas
-        "Canada",
-        "Sable Island",
-        "St. Paul Island",
-        "Jamaica",
-        "Barbados",
-        "Trinidad & Tobago",
-        "Antigua & Barbuda",
-        "Belize",
-        "St. Kitts & Nevis",
-        "St. Lucia",
-        "St. Vincent",
-        "Dominica",
-        "Grenada",
-        "Bahamas",
-        "Guyana",
-        # Oceania
-        "Australia",
-        "Heard Island",
-        "Macquarie Island",
-        "Cocos (Keeling) Islands",
-        "Christmas Island",
-        "Lord Howe Island",
-        "Mellish Reef",
-        "Norfolk Island",
-        "Willis Island",
-        "New Zealand",
-        "Chatham Islands",
-        "Kermadec Islands",
-        "N.Z. Subantarctic Is.",
-        "Fiji",
-        "Rotuma Island",
-        "Conway Reef",
-        "Papua New Guinea",
-        "Nauru",
-        "Tonga",
-        "Samoa",
-        "Niue",
-        "North Cook Islands",
-        "South Cook Islands",
-        "Tuvalu",
-        "Western Kiribati",
-        "Central Kiribati",
-        "Eastern Kiribati",
-        "Banaba Island",
-        "Tokelau Islands",
-        "Temotu Province",
-        "Solomon Islands",
-        "Vanuatu",
-    )
-)
 
 # Call area extraction for countries that contain multiple call areas.
 CANADA_CALLAREA_RE = re.compile(r"^(V[EOY][0-9])")
@@ -260,23 +245,13 @@ class Contest(ContestBase):
     WritesGridLocator = False
     SendsRTCScore = True
 
-    def get_entity_info(self, call: str) -> dict | None:
-        """Look up DXCC entity information for a callsign."""
-        result = self.parent.cty_lookup(get_base_call(call))
-        if result is None:
-            return None
-        try:
-            return result.get(next(iter(result)))
-        except StopIteration:
-            return None
-
-    def get_commonwealth_area(self, call: str) -> str | None:
-        """Return an identifier for the Commonwealth Call Area of a callsign.
+    def get_commonwealth_area(self, contact) -> str | None:
+        """Return an identifier for the Commonwealth Call Area of a contact.
 
         Countries containing multiple call areas are identified by their call
-        area prefix, everything else by its DXCC entity name.
+        area prefix, everything else by its primary prefix.
         """
-        base_call = get_base_call(call)
+        base_call = get_base_call(contact.get("Call", ""))
         for pattern in (
             CANADA_CALLAREA_RE,
             AUSTRALIA_CALLAREA_RE,
@@ -286,33 +261,24 @@ class Contest(ContestBase):
             match = pattern.match(base_call)
             if match:
                 return match.group(1)
-        entity_info = self.get_entity_info(base_call)
-        if entity_info is not None:
-            return entity_info.get("entity")
-        return None
+        return contact.get("CountryPrefix") or None
 
-    def scoring_info(self) -> dict | None:
-        """Gather all information needed to score the current contact.
+    def scoring_info(self, contact) -> dict | None:
+        """Gather all information needed to score *contact*.
 
         Returns a dict with keys eligible, same_continent, hq_station, or None
         when either callsign cannot be resolved to an entity.
         """
-        parent = self.parent
-        hq_station = is_hq_station(str(parent.contact.get("NR", "")))
+        hq_station = is_hq_station(str(contact.get("NR", "")))
 
-        my_info = self.get_entity_info(parent.station.get("Call", ""))
-        their_info = self.get_entity_info(parent.contact.get("Call", ""))
-        if my_info is None or their_info is None:
-            return None
+        my_continent = self.station_info.get("Continent", "")
+        their_continent = contact.get("Continent", "")
+        their_prefix = contact.get("CountryPrefix", "")
 
-        my_continent = my_info.get("continent", "")
-        their_continent = their_info.get("continent", "")
-        their_entity = their_info.get("entity", "")
+        my_area = self.get_commonwealth_area(self.station_info)
+        their_area = self.get_commonwealth_area(contact)
 
-        my_area = self.get_commonwealth_area(parent.station.get("Call", ""))
-        their_area = self.get_commonwealth_area(parent.contact.get("Call", ""))
-
-        eligible = hq_station or their_entity in COMMONWEALTH_ENTITIES
+        eligible = hq_station or their_prefix in COMMONWEALTH_PREFIXES
 
         # Rule 4(b): no contacts within your own call area.
         # Rule 4(e): HQ stations may be contacted even in your own call area.
@@ -352,7 +318,7 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         parent.contact["IsMultiplier1"] = 0
-        info = self.scoring_info()
+        info = self.scoring_info(parent.contact)
         if info is not None and info["eligible"]:
             # IsMultiplier2 marks a contact earning one of the three
             # per-band Commonwealth Call Area bonuses.
@@ -363,13 +329,9 @@ class Contest(ContestBase):
         else:
             parent.contact["IsMultiplier2"] = 0
 
-    def points(self):
+    def points(self, contact):
         """5 within a continent, 10 across it, 20 more for a bonus contact."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        info = self.scoring_info()
+        info = self.scoring_info(contact)
         if info is None or not info["eligible"]:
             return 0
 
@@ -380,7 +342,7 @@ class Contest(ContestBase):
 
         # Rule 8(c): 20 additional points for each of the first three
         # contacts with a Commonwealth Call Area on each band.
-        if int(parent.contact.get("IsMultiplier2", 0)) == 1:
+        if int(contact.get("IsMultiplier2", 0)) == 1:
             contact_points += 20
         return contact_points
 
@@ -391,12 +353,10 @@ class Contest(ContestBase):
         bonus_counts = {}
         worked = set()
         for contact in all_contacts:
-            parent.contact = contact
             key = (contact.get("Call", ""), contact.get("Band", ""))
             is_dupe = key in worked
             worked.add(key)
-            parent.contact_is_dupe = 1 if is_dupe else 0
-            info = self.scoring_info()
+            info = self.scoring_info(contact)
             earns_bonus = 0
             # A duplicate is not a valid contact, so it neither scores nor
             # takes one of the three bonus places on the band.
@@ -408,5 +368,5 @@ class Contest(ContestBase):
                 bonus_counts[band] = count + 1
             contact["IsMultiplier1"] = 0
             contact["IsMultiplier2"] = earns_bonus
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
             parent.database.change_contact(contact)

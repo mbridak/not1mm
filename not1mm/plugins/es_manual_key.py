@@ -13,7 +13,7 @@ the WPX prefix) once per band and mode.
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
-from not1mm.lib.contest import ContestBase, period_dupe_check
+from not1mm.lib.contest import ContestBase, period_dupe_check, period_key
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix
 
@@ -26,6 +26,7 @@ class Contest(ContestBase):
     Mode = "CW"  # CW SSB BOTH RTTY
     EXCHANGE_HINT = "#"
     DupeType = 5  # a call again in each 15-minute period
+    PeriodMinutes = 15
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
         "Call",
@@ -47,25 +48,22 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 3
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """A call per band and mode in each 15-minute period of the 45 minutes."""
-        return period_dupe_check(self.parent, call, 45, 15)
+        return period_dupe_check(
+            self.parent,
+            call,
+            self.PeriodMinutes,
+            contact=contact,
+            anchor=self.PeriodAnchor,
+        )
 
-    def points(self):
+    def points(self, contact):
         """The correspondent's seniority plus the low-experience bonus."""
-        parent = self.parent
-        if parent.contact_is_dupe:
-            return 0
-        if parent.contact.get("Mode", "").upper() not in (
-            "CW",
-            "CW-U",
-            "CW-L",
-            "CW-R",
-            "CWR",
-        ):
+        if contact.get("Mode", "") != "CW":
             return 0
         try:
-            seniority = int(str(parent.contact.get("NR", "")).strip()[:2])
+            seniority = int(str(contact.get("NR", "")).strip()[:2])
         except ValueError:
             seniority = 0
         if seniority < 10:
@@ -82,7 +80,7 @@ class Contest(ContestBase):
             prefix = str(contact.get("WPXPrefix", "") or "")
             if not prefix:
                 return None
-            if prefix == calculate_wpx_prefix(self.parent.station.get("Call", "")):
+            if prefix == calculate_wpx_prefix(self.station_info.get("Call", "")):
                 return None
             return prefix[2:3]
         return super().mult_value(slot, contact)
@@ -90,7 +88,7 @@ class Contest(ContestBase):
     def mult_sql(self, slot):
         """The same key as SQL, for counting the log."""
         if slot == 1:
-            own = calculate_wpx_prefix(self.parent.station.get("Call", ""))
+            own = calculate_wpx_prefix(self.station_info.get("Call", ""))
             return (
                 "CASE WHEN CountryPrefix = 'ES' AND WPXPrefix <> "
                 f"'{own}' THEN substr(WPXPrefix, 3, 1) END"
@@ -104,6 +102,9 @@ class Contest(ContestBase):
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""), self.PeriodMinutes
+        )
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
 
@@ -136,16 +137,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """Fill the call prefixes the multiplier and the ES filter read.
 
-        An imported log carries neither for sure, so both are looked up from
-        cty -- the pass the module made.  It marks no ``IsMultiplierN``: the
-        column is not in this contest's log and the score counts from the log.
+        The importer writes the country prefix; the WPX prefix is derived from
+        the call.  It marks no ``IsMultiplierN``: the column is not in this
+        contest's log and the score counts from the log.
         """
         parent = self.parent
         for contact in parent.database.fetch_all_contacts_asc():
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is None:
-                continue
-            item = result.get(next(iter(result)))
-            contact["CountryPrefix"] = item.get("primary_pfx", "")
+            contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
             contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
             parent.database.change_contact(contact)

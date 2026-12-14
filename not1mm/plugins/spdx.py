@@ -66,40 +66,21 @@ class Contest(ContestBase):
 
     def _is_sp(self) -> bool:
         """True when the entrant is a Polish station."""
-        result = self.parent.cty_lookup(self.parent.station.get("Call", ""))
-        if not result:
-            return False
-        item = result.get(next(iter(result)), {})
-        return item.get("entity", "") == "Poland"
+        return self.station_info.get("CountryPrefix", "") == "SP"
 
-    def points(self):
+    def points(self, contact):
         """The Polish/foreign ladder; a non-Polish to non-Polish QSO is nothing."""
-        parent = self.parent
-        if parent.contact_is_dupe:
-            return 0
+        my_country = self.station_info.get("CountryPrefix", "")
+        their_country = contact.get("CountryPrefix", "")
+        their_continent = contact.get("Continent", "")
 
-        my_country = ""
-        their_country = ""
-        their_continent = ""
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_country = item.get("entity", "")
-
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            their_country = item.get("entity", "")
-            their_continent = item.get("continent", "")
-
-        if my_country == "Poland":
-            if their_country == "Poland":
+        if my_country == "SP":
+            if their_country == "SP":
                 return 0
             if their_continent == "EU":
                 return 1
             return 3
-        if their_country == "Poland":
+        if their_country == "SP":
             return 3
         return 0
 

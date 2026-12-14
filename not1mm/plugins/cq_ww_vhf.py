@@ -12,25 +12,9 @@ import logging
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 logger = logging.getLogger(__name__)
-
-# The digital modes the sponsor writes as DG.
-DIGITAL_MODES = (
-    "FT8",
-    "FT4",
-    "MSK144",
-    "Q65",
-    "FSK441",
-    "JT65",
-    "JT9",
-    "PSK31",
-    "BPSK31",
-    "PSK63",
-    "BPSK63",
-    "PSK125",
-    "BPSK125",
-)
 
 
 def normalize_grid(text: str) -> str:
@@ -155,14 +139,15 @@ class Contest(ContestBase):
         """Validate the exchange entry."""
         return validate_exchange(self.parent.fields.RcvNrText.text())
 
-    def specific_contest_check_dupe(self, call):
+    def specific_contest_check_dupe(self, call, contact=None):
         """A dupe is the same call on the same band from the same grid.
 
         A rover counts the grids again from each new location, so the sent
         grid is part of the dupe rule too.
         """
         parent = self.parent
-        band = parent.contact.get("Band", "")
+        contact = contact or parent.contact
+        band = contact.get("Band", "")
         sentnr = parent.RoverLocation or parent.contest_settings.get("SentExchange", "")
         result = parent.database.exec_sql(
             "select count(*) as dupe from dxlog where ContestNR = ? "
@@ -188,11 +173,12 @@ class Contest(ContestBase):
         return category_mode(self.parent.contest_settings.get("ModeCategory", ""))
 
     def cabrillo_mode(self, mode: str) -> str:
-        """The VHF QSO mode codes: CW, PH, FM, RY and DG."""
+        """The VHF QSO mode codes: CW, PH, FM and DG."""
+        mode = normalize_mode(mode)
+        if mode == "FM":
+            return "FM"
         if mode in DIGITAL_MODES:
             return "DG"
-        if mode == "AM":
-            return "PH"
         return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):

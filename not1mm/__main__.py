@@ -16,6 +16,7 @@ import sys
 import time
 import typing
 import uuid
+from dataclasses import replace
 from json import loads
 from json.decoder import JSONDecodeError
 from logging.handlers import RotatingFileHandler
@@ -108,6 +109,7 @@ from not1mm.lib.i18n import (
     retranslate_all,
 )
 from not1mm.lib.multicast import Multicast
+from not1mm.lib.modes import adif_mode_pair, normalize_mode
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.new_contest import NewContest
 from not1mm.lib.preferences import Preferences
@@ -140,7 +142,6 @@ class MainWindow(QtWidgets.QMainWindow):
     contact: typing.ClassVar = {}
     contest = None
     contest_settings: typing.ClassVar = {}
-    contact_is_dupe = False
     pref: typing.ClassVar = {}
     station: typing.ClassVar = {}
     spaceweather = ""
@@ -155,7 +156,6 @@ class MainWindow(QtWidgets.QMainWindow):
     dbname = fsutils.USER_DATA_PATH, "/ham.db"
     radio_state: typing.ClassVar = {}
     band_memory_key: typing.ClassVar = {}
-    worked_list: typing.ClassVar = {}
     cw_entry_visible = False
     last_focus = None
     oldtext = ""
@@ -383,7 +383,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ft8.set_callback(None)
         self.mscp = SCP(fsutils.APP_DATA_PATH)
         self.next_field = self.fields.last_edit()
-        self.set_dupe_indicator("")
+        self._show_contact_status(None)
 
         self.cw_speed.valueChanged.connect(self.cwspeed_spinbox_changed)
 
@@ -865,6 +865,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+        self.station_info = {}
+        self.refresh_station_info()
         if self.rotator_window is not None:
             self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
         self.contact = self.database.empty_contact.copy()
@@ -901,7 +903,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.bandmap_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.bandmap_window)
         self.bandmap_window.hide()
-        self.bandmap_window.cluster_expire.connect(self.cluster_expire_updated)
         self.bandmap_window.message.connect(self.dockwidget_message)
         self.bandmap_window.bandmapwindow_closed.connect(self.launch_bandmap_window)
 
@@ -1286,7 +1287,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
                     if json_data.get("subject") == "ISDUPE":
                         # TODO
-                        self.contact_is_dupe = bool(json_data.get("isdupe", False))
+                        info = getattr(self, "_contact_info", None)
+                        if info is not None:
+                            self._contact_info = replace(
+                                info,
+                                is_dupe=bool(json_data.get("isdupe", False)),
+                            )
                         self._show_contact_status(getattr(self, "_contact_info", None))
 
                     if json_data.get("subject") == "POST":
@@ -1468,6 +1474,7 @@ class MainWindow(QtWidgets.QMainWindow):
             # TODO
             if msg.get("cmd", "") in ["CONTACTCHANGED", "DELETE", "DELETED"]:
                 self.recalculate_mults()
+                self.spots.refresh()
                 if self.statistics_window:
                     self.statistics_window.msg_from_main(msg)
                 if self.dxcc_window:
@@ -1506,16 +1513,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.callsign.setFocus()
                 self.callsign.activateWindow()
                 self.set_running(False)
-                return
-
-            if msg.get("cmd", "") == "GETWORKEDLIST":
-                result = self.database.get_calls_and_bands()
-                cmd = {}
-                cmd["cmd"] = "WORKED"
-                cmd["worked"] = result
-                cmd["dupe_type"] = getattr(self.contest, "dupe_type", 2)
-                if self.bandmap_window:
-                    self.bandmap_window.msg_from_main(cmd)
                 return
 
             if msg.get("cmd", "") == "SPOTNEAR":
@@ -1589,11 +1586,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 # cmd["source"] = match.group(7)
                 self.spaceweather = f"SFI: {msg.get('sfi', '')} A: {msg.get('aindex', '')} K: {msg.get('kindex', '')}"
                 self.set_window_title()
-
-    def cluster_expire_updated(self, number: str) -> None:
-        """signal from bandmap"""
-        self.pref["cluster_expire"] = int(number)
-        Preferences.save()
 
     def fldigi_qso(self, result: str) -> None:
         """
@@ -2063,6 +2055,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+            self.refresh_station_info()
             if self.rotator_window is not None:
                 self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
             self.make_op_dir()
@@ -2108,6 +2101,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
+            self.refresh_station_info()
             if self.rotator_window is not None:
                 self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
             if self.station.get("Call", "") == "":
@@ -2216,8 +2210,6 @@ class MainWindow(QtWidgets.QMainWindow):
         Preferences.save()
         logger.debug("Selected contest: %s", f"{contest}")
         self.load_contest()
-        self.worked_list = self.database.get_calls_and_bands()
-        self.send_worked_list()
 
     def refill_dropdown(self, target, source) -> None:
         """
@@ -2495,6 +2487,9 @@ class MainWindow(QtWidgets.QMainWindow):
                             if self.rig_control:
                                 self.rig_control.set_mode(self.radio_state.get("mode"))
                         self.update_rtc_xml()
+                        spots = getattr(self, "spots", None)
+                        if spots is not None:
+                            spots.refresh()
                 except ModuleNotFoundError:
                     self.pref["contest"] = 1
                     self.show_message_box("Contest not found")
@@ -2902,6 +2897,26 @@ class MainWindow(QtWidgets.QMainWindow):
         self._shutdown()
         _event.accept()
 
+    def refresh_station_info(self) -> None:
+        """Combine the station row with its cty.dat entry, once.
+
+        The station editor fills the entity and both zones as the operator
+        types their own call, so the saved row lacks only the primary prefix
+        and the continent.  The scoring rules read this instead of asking the
+        country file about the operator for every contact.
+
+        A contest may cache what it derives from the station row (WAG's
+        ``is_german``, the continent a points rule asks about), and the
+        bandmap's spots were scored against the old station, so the contest
+        and the spots are set up again whenever the station changes.
+        """
+        self.station_info = contact_info.station_facts(self.cty_lookup, self.station)
+        if self.contest is not None:
+            self.contest.init_contest()
+            spots = getattr(self, "spots", None)
+            if spots is not None:
+                spots.refresh()
+
     def cty_lookup(self, callsign: str) -> dict:
         """Lookup callsign in cty.dat file.
 
@@ -3298,27 +3313,6 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.setWindowTitle(line)
 
-    def send_worked_list(self) -> None:
-        """
-        Send message containing worked contacts and bands
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        cmd = {}
-        cmd["cmd"] = "WORKED"
-        cmd["worked"] = self.worked_list
-        cmd["dupe_type"] = getattr(self.contest, "dupe_type", 2)
-        logger.debug("%s", f"{cmd}")
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-
     def clearinputs(self) -> None:
         """
         Clears the text input fields and sets focus to callsign field.
@@ -3333,9 +3327,8 @@ class MainWindow(QtWidgets.QMainWindow):
         """
 
         self.contact = self.database.empty_contact.copy()
-        self.contact_is_dupe = False
         self._contact_info = None
-        self.set_dupe_indicator("")
+        self._show_contact_status(None)
         self.heading_distance.setText("")
         self.history_info.setText("")
         self.dx_entity.setText("")
@@ -3433,37 +3426,16 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         self.contact["TS"] = datetime.datetime.now(datetime.UTC).isoformat(" ")[:19]
         self.contact["Call"] = self.callsign.text()
-        if self.contact.get("Mode") not in (
-            "CONTESTI",
-            "DOMINO",
-            "FSQ",
-            "FT8",
-            "FT4",
-            "HELL",
-            "IFKP",
-            "RTTY",
-            "PSK",
-            "PSK31",
-            "FSK441",
-            "MFSK",
-            "MSK144",
-            "MT63",
-            "OLIVIA",
-            "JS8",
-            "JT65",
-            "JT9",
-            "Q65",
-            "SCAMP",
-            "THOR",
-            "THRB",
-        ):
+        mode = normalize_mode(self.contact.get("Mode", ""))
+        if mode not in ("FT8", "FT4", "PSK", "RTTY", "DIGI"):
             self.contact["Freq"] = round(
                 float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
             )
             self.contact["QSXFreq"] = round(
                 float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
             )
-            self.contact["Mode"] = self.radio_state.get("mode", "")
+            mode = normalize_mode(self.radio_state.get("mode", ""))
+        self.contact["Mode"] = mode
         self.contact["Freq"] = round(float(self.radio_state.get("vfoa", 0.0)) / 1000, 2)
         self.contact["QSXFreq"] = round(
             float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
@@ -3486,7 +3458,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contact["IsOriginal"] = 1
         self.contact["ID"] = uuid.uuid4().hex
         self.contest.set_contact_vars()
-        self.contact["Points"] = self.contest.points()
+        self.contact["Mode"] = normalize_mode(self.contact.get("Mode", ""))
+        # TODO: take this from contact_info.build(contact=self.contact) once a
+        # supplied contact carries the country facts a rule reads.
+        self.contact["Points"] = (
+            0 if self.is_dupe else self.contest.points(self.contact)
+        )
         debug_output = f"{self.contact}"
         logger.debug(debug_output)
 
@@ -3501,7 +3478,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.contact_info["txfreq"] = self.n1mm.contact_info["rxfreq"] = (
                     self.n1mm.radio_info["Freq"]
                 )
-                self.n1mm.contact_info["mode"] = self.contact["Mode"]
+                self.n1mm.contact_info["mode"] = adif_mode_pair(self.contact["Mode"])[0]
                 self.n1mm.contact_info["contestname"] = self.contact[
                     "ContestName"
                 ].replace("-", "")
@@ -3567,8 +3544,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.server_channel.send_as_json(self.contact)
             except OSError as err:
                 logger.warning("%s", err)
-        self.worked_list = self.database.get_calls_and_bands()
-        self.send_worked_list()
         self.clearinputs()
         self.update_rtc_xml()
         cmd = {}
@@ -3756,6 +3731,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.station["Club"] = self.settings_dialog.Club.text()
         self.station["Email"] = self.settings_dialog.Email.text()
         self.database.add_station(self.station)
+        self.refresh_station_info()
         if self.rotator_window is not None:
             self.rotator_window.set_mygrid(self.settings_dialog.GridSquare.text())
         self.settings_dialog.close()
@@ -4514,9 +4490,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if stripped_text:
             self.check_callsign(stripped_text)
         else:
-            self.contact_is_dupe = False
             self._contact_info = None
-            self.set_dupe_indicator("")
+            self._show_contact_status(None)
         if (
             self.contest
             and self.use_call_history
@@ -4739,16 +4714,18 @@ class MainWindow(QtWidgets.QMainWindow):
             self.clearinputs()
             self.macros.read()
 
-    def set_dupe_indicator(
-        self, text: str, is_invalid: bool = False, is_mult: bool = False
-    ) -> None:
-        """Show the dupe/invalid/mult status without moving the layout."""
-        if is_invalid:
-            stylesheet = "color: red;"
-        elif is_mult:
-            stylesheet = "color: green;"
-        else:
-            stylesheet = ""
+    @property
+    def is_dupe(self) -> bool:
+        """Whether the call in the entry window is a dupe right now.
+
+        The answer lives in the last :class:`ContactInfo`; the call field, the
+        ESM logic and the logger read it from here.
+        """
+        info = getattr(self, "_contact_info", None)
+        return bool(info.is_dupe) if info is not None else False
+
+    def set_dupe_indicator(self, text: str, stylesheet: str = "") -> None:
+        """Show the dupe/invalid/mult status."""
         self.dupe_indicator.setText(text)
         self.dupe_indicator.setStyleSheet(stylesheet)
         self.callsign.setStyleSheet(stylesheet)
@@ -4758,23 +4735,23 @@ class MainWindow(QtWidgets.QMainWindow):
         if info is None:
             self.set_dupe_indicator("")
             return
+
+        message, style = "", ""
         if info.is_invalid:
-            self.set_dupe_indicator(info.status or "Invalid", is_invalid=True)
-            return
-        if self.contact_is_dupe:
-            self.set_dupe_indicator(info.status or "Dupe", is_invalid=True)
-            return
-        new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
-        if not new_mults:
-            self.set_dupe_indicator("")
-            return
-        if len(new_mults) >= 3:
-            prefix = "Triple Mult"
-        elif len(new_mults) == 2:
-            prefix = "Double Mult"
+            message, style = "Invalid", "color: red;"
+        elif info.is_dupe:
+            message, style = "Dupe", "color: red;"
         else:
-            prefix = "New Mult"
-        self.set_dupe_indicator(f"{prefix}: {', '.join(new_mults)}", is_mult=True)
+            new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
+            if new_mults:
+                if len(new_mults) >= 3:
+                    prefix, style = "Triple Mult", "color: rgb(234, 118, 203);"
+                elif len(new_mults) == 2:
+                    prefix, style = "Double Mult", "color: rgb(254, 100, 11);"
+                else:
+                    prefix, style = "New Mult", "color: green;"
+                message = f"{prefix}: {", ".join(new_mults)}"
+        self.set_dupe_indicator(info.reason or message, style)
 
     def check_callsign(self, callsign: str) -> None:
         """
@@ -4805,7 +4782,6 @@ class MainWindow(QtWidgets.QMainWindow):
             mode=mode,
         )
         self._contact_info = info
-        self.contact_is_dupe = info.is_dupe
 
         self.fields.apply_prefill(info.prefill, info.mismatched)
 

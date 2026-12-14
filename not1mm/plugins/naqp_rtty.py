@@ -11,16 +11,17 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
 from not1mm.lib.contest import ContestBase
+from not1mm.plugins.na_sprint_cw import mult_key
 import logging
 
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 # NAQP and the Sprint share one multiplier taxonomy: US states plus DC, the 13
 # VE provinces/territories, and other North American countries keyed
 # "C-<prefix>" so that a country prefix cannot collide with a state
 # abbreviation (the Dominican Republic's HI against Hawaii's HI).  Reuse the
 # Sprint's tables rather than keeping a second copy.
-from not1mm.plugins.na_sprint_cw import _entity, mult_key
 
 # A North American station is "defined by the ARRL DXCC List, with the addition
 # of Hawaii".  cty.dat files Hawaii (KH6) under Oceania, so the exception has
@@ -30,15 +31,9 @@ NA_FORCED_PREFIXES = ("KH6",)
 logger = logging.getLogger(__name__)
 
 
-def _is_na(parent, call) -> bool:
-    """Return True if `call` counts as a North American station."""
-    result = parent.cty_lookup(call)
-    if result is not None:
-        item = result.get(next(iter(result)))
-        if item.get("continent", "") == "NA":
-            return True
-        return item.get("primary_pfx", "") in NA_FORCED_PREFIXES
-    return False
+def _is_na(continent, pfx) -> bool:
+    """Return True if a station counts as North American."""
+    return continent == "NA" or pfx in NA_FORCED_PREFIXES
 
 
 class Contest(ContestBase):
@@ -80,25 +75,22 @@ class Contest(ContestBase):
             return super().mult_sql(slot)
         return "NULLIF(Exchange1, '')"
 
-    def points(self):
+    def points(self, contact):
         """1 point when either end of the contact is in North America."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        if _is_na(parent, parent.station.get("Call", "")) or _is_na(
-            parent, parent.contact.get("Call", "")
+        mine = self.station_info
+        if _is_na(mine.get("Continent", ""), mine.get("CountryPrefix", "")) or _is_na(
+            contact.get("Continent", ""), contact.get("CountryPrefix", "")
         ):
             return 1
         return 0
 
     def _multiplier_key(self, contact):
         """The normalised key for a contact's raw location."""
-        parent = self.parent
-        continent, pfx = _entity(parent, contact.get("Call", ""))
-        if not pfx:
-            continent = contact.get("Continent", "")
-            pfx = contact.get("CountryPrefix", "")
-        return mult_key(contact.get("Sect", ""), continent, pfx)
+        return mult_key(
+            contact.get("Sect", ""),
+            contact.get("Continent", ""),
+            contact.get("CountryPrefix", ""),
+        )
 
     def set_contact_vars(self):
         """The received exchange, and the multiplier it is worth."""
@@ -280,20 +272,8 @@ class Contest(ContestBase):
                 parent.fldigi_util.send_string(sendstring)
 
     def cabrillo_mode(self, mode):
-        """The sponsor's digital sub-modes are all RTTY; the rest is the base's."""
-        if mode.strip() in (
-            "RTTY",
-            "RTTY-R",
-            "LSB-D",
-            "USB-D",
-            "AM-D",
-            "FM-D",
-            "DIGI-U",
-            "DIGI-L",
-            "RTTYR",
-            "PKTLSB",
-            "PKTUSB",
-        ):
+        """The sponsor's digital sub-modes are all ``RY``; the rest is the base's."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "RY"
         return super().cabrillo_mode(mode)
 

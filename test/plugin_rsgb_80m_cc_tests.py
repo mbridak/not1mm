@@ -23,7 +23,7 @@ import pytest
 import not1mm
 from not1mm.lib.database import DataBase
 
-from contest_harness import cty_lookup
+from contest_harness import cty_facts, cty_lookup, points_of
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins import rsgb_80m_cc
@@ -32,8 +32,8 @@ from not1mm.plugins import rsgb_80m_cc
 def _ctx(my_call, his_call, is_dupe=0):
     """Minimal fake main window for points()."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
-        contact={"Call": his_call},
+        is_dupe=is_dupe,
+        contact={"Call": his_call, **cty_facts(his_call)},
         station={"Call": my_call},
         cty_lookup=cty_lookup,
     )
@@ -55,7 +55,7 @@ def _ctx(my_call, his_call, is_dupe=0):
 )
 def test_ukcd_at_one_end_is_required(my_call, his_call, expected):
     parent = _ctx(my_call, his_call)
-    assert load_contest("rsgb_80m_cc", parent).points() == expected
+    assert points_of(load_contest("rsgb_80m_cc", parent)) == expected
 
 
 @pytest.mark.parametrize(
@@ -64,13 +64,13 @@ def test_ukcd_at_one_end_is_required(my_call, his_call, expected):
 )
 def test_society_station_scores_five(call):
     parent = _ctx("G3XYZ", call)
-    assert load_contest("rsgb_80m_cc", parent).points() == 5
+    assert points_of(load_contest("rsgb_80m_cc", parent)) == 5
 
 
 @pytest.mark.parametrize("call", ["M6XX", "G3XYZ", "GW3XYZ", "G6ZZ", "W6XX"])
 def test_other_stations_score_one(call):
     parent = _ctx("G3XYZ", call)
-    assert load_contest("rsgb_80m_cc", parent).points() == 1
+    assert points_of(load_contest("rsgb_80m_cc", parent)) == 1
 
 
 @pytest.mark.parametrize(
@@ -85,11 +85,6 @@ def test_is_not_rsgb_station(call):
     assert not rsgb_80m_cc.is_rsgb_station(call)
 
 
-def test_dupe_scores_nothing():
-    parent = _ctx("G3XYZ", "W1AW", is_dupe=1)
-    assert load_contest("rsgb_80m_cc", parent).points() == 0
-
-
 class Harness:
     """Just enough of MainWindow to log contacts and ask for a dupe verdict."""
 
@@ -102,7 +97,6 @@ class Harness:
         self.station = {"Call": mycall}
         self.contact = {}
         self.radio_state = {"mode": ""}
-        self.contact_is_dupe = 0
         self.contest = load_contest("rsgb_80m_cc", self)
 
     def log(self, call, mode, band="3.5"):

@@ -100,29 +100,21 @@ class Contest(ContestBase):
         zone = fields.get("ZN")
         return {"Exchange1": str(zone) if zone else ""}
 
-    def points(self):
+    def points(self, contact):
         """
         QSO Points: 1 point per QSO with same zone or with HQ stations
                     3 points per QSO with different zone on same continent
                     5 points per QSO with different zone on different continent
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        mycontinent = ""
-        if result is not None:
-            item = result.get(next(iter(result)))
-            mycontinent = item.get("continent", "")
+        mycontinent = self.station_info.get("Continent", "")
 
         try:
-            our_itu = int(str(parent.station.get("IARUZone", 0) or 0).strip())
+            our_itu = int(str(self.station_info.get("IARUZone", 0) or 0).strip())
         except ValueError:
             our_itu = 0
 
         try:
-            their_itu = int(str(parent.contact.get("ZN", "")).strip())
+            their_itu = int(str(contact.get("ZN", "")).strip())
         except ValueError:
             # An IARU member-society HQ station or official sends a society
             # abbreviation instead of a zone: one point (rule 5.1.2).
@@ -131,14 +123,7 @@ class Contest(ContestBase):
         if our_itu == their_itu:
             return 1
 
-        # The continent is normally in the contact, but an imported log need
-        # not carry a CONTINENT field - fall back to the country file.
-        hiscontinent = parent.contact.get("Continent", "")
-        if not hiscontinent:
-            result = parent.cty_lookup(parent.contact.get("Call", ""))
-            if result is not None:
-                item = result.get(next(iter(result)))
-                hiscontinent = item.get("continent", "")
+        hiscontinent = contact.get("Continent", "")
 
         if hiscontinent == mycontinent:
             return 3

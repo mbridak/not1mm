@@ -56,18 +56,11 @@ class Contest(ContestBase):
     def init_contest(self):
         """Set up the entry window, then work out which side of WAG we are on."""
         super().init_contest()
-        result = self.parent.cty_lookup(self.parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            self.is_german = item.get("primary_pfx", "") == "DL"
+        self.is_german = self.station_info.get("CountryPrefix", "") == "DL"
         logger.debug("Contest station is DL: %s", self.is_german)
 
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged: 1/3/5 from DL, 3 or 0 outside."""
-        if self.parent.contact_is_dupe > 0:
-            return 0
-
-        contact = self.parent.contact
         if not self.is_german and contact.get("CountryPrefix", "") == "DL":
             return 3
         if not self.is_german:

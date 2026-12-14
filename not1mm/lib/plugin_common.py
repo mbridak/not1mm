@@ -17,7 +17,12 @@ from PyQt6.QtWidgets import (
     QPushButton,
 )
 
-from not1mm.lib.ham_utility import get_adif_band, get_not1mm_band
+from not1mm.lib.ham_utility import (
+    calculate_wpx_prefix,
+    get_adif_band,
+    get_not1mm_band,
+)
+from not1mm.lib.modes import adif_mode_pair, normalize_adif_mode
 from not1mm.lib.preferences import Preferences
 from not1mm.lib.version import __version__
 
@@ -90,7 +95,7 @@ def get_points(self):
     return 0
 
 
-def contest_time(self):
+def contest_time(contact):
     """The time a windowed dupe rule should count from.
 
     A contact already in the log carries the time the rule is about, which is
@@ -98,7 +103,7 @@ def contest_time(self):
     timestamp yet, and then the wall clock is the time of the operation.
     Returns a naive UTC datetime, which is how the rules compare.
     """
-    stamp = str(self.contact.get("TS", "") or "")
+    stamp = str((contact or {}).get("TS", "") or "")
     if stamp:
         try:
             return datetime.datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
@@ -220,15 +225,15 @@ def gen_adif(self, cabrillo_name: str, contest_id=""):
                     ...
 
                 try:
-                    if themode in ("USB", "LSB"):
+                    adif_mode, adif_submode = adif_mode_pair(themode)
+                    print(
+                        f"<MODE:{len(adif_mode)}>{adif_mode}",
+                        end="\r\n",
+                        file=file_descriptor,
+                    )
+                    if adif_submode:
                         print(
-                            f"<MODE:3>SSB\r\n<SUBMODE:{len(themode)}>{themode}",
-                            end="\r\n",
-                            file=file_descriptor,
-                        )
-                    else:
-                        print(
-                            f"<MODE:{len(themode)}>{themode}",
+                            f"<SUBMODE:{len(adif_submode)}>{adif_submode}",
                             end="\r\n",
                             file=file_descriptor,
                         )
@@ -825,10 +830,10 @@ def imp_adif(self):
         else:
             this_contact["QSXFreq"] = 0.0
 
-        if q.get("MODE"):
-            this_contact["Mode"] = q.get("MODE")
-        elif q.get("SUBMODE"):
-            this_contact["Mode"] = q.get("SUBMODE")
+        if q.get("MODE") or q.get("SUBMODE"):
+            this_contact["Mode"] = normalize_adif_mode(
+                q.get("MODE") or q.get("SUBMODE"), q.get("SUBMODE")
+            )
         else:
             logger.debug("Mode not found in QSO #{q_num+1}")
             self.progress_dialog.close()
@@ -1004,6 +1009,32 @@ def imp_adif(self):
         elif q.get("APP_N1MM_CLAIMEDQSO"):
             this_contact["CLAIMEDQSO"] = q.get("APP_N1MM_CLAIMEDQSO")
 
+        # A live contact gets these facts when the call is entered
+        # (MainWindow.check_callsign writes the prefix, zone and continent, and
+        # save_contact the WPX prefix).  An imported log has not been through
+        # that, and ADIF makes CONTINENT and COUNTRYPREFIX optional, so fill
+        # them from the country file here -- one lookup a contact, and only for
+        # what the file did not carry.
+        if not this_contact.get("WPXPrefix"):
+            this_contact["WPXPrefix"] = calculate_wpx_prefix(this_contact["Call"])
+        zone = str(this_contact.get("ZN") or "").strip()
+        lookup = getattr(self, "cty_lookup", None)
+        if lookup is not None:
+            result = lookup(this_contact["Call"])
+            item = (result.get(next(iter(result))) if result else None) or {}
+            # The column is the entity's primary prefix, which is what a live
+            # contact stores and what the scoring rules mean by "country".  A
+            # file's COUNTRYPREFIX is often the prefix that was worked ("W"
+            # for W1AW), which would make a same-country test fail.
+            if item.get("primary_pfx"):
+                this_contact["CountryPrefix"] = item["primary_pfx"]
+            if item.get("continent"):
+                this_contact["Continent"] = item["continent"]
+            if zone in ("", "0"):
+                zone_type = getattr(self.contest, "ZoneType", "CQ")
+                value = item.get("itu") if zone_type == "IARU" else item.get("cq")
+                this_contact["ZN"] = int(value or 0)
+
         # is this record a dupe?
         theTS = this_contact["TS"]
         thecall = this_contact["Call"]
@@ -1053,6 +1084,9 @@ def imp_adif(self):
     self.progress_dialog.setValue(len(contacts))  # forces close
     # update everything
     self.contest.recalculate_mults()  # compute Points + IsMultiplier1 first
+    spots = getattr(self, "spots", None)
+    if spots is not None:
+        spots.refresh()
     self.log_window.get_log()  # then refresh log display with correct data
 
     if self.actionStatistics.isChecked():

@@ -14,6 +14,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import band_mhz_of, distance
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import gen_edi
 
 
@@ -86,19 +87,15 @@ class Contest(ContestBase):
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}
 
-    def points(self):
+    def points(self, contact):
         """The distance in kilometres times the band and mode multipliers.
 
         Points are one per kilometre on 6m, two on 2m and three on 70cm, and
         the mode multiplies that again: FM x1, SSB x2, CW x3.  The score is the
         sum of the contacts.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        their_grid = parent.contact.get("Exchange1", "")
-        kilometers = distance(parent.station.get("GridSquare", ""), their_grid)
+        their_grid = contact.get("Exchange1", "")
+        kilometers = distance(self.station_info.get("GridSquare", ""), their_grid)
 
         # The band column holds a float (144.0), so the lookup is on the
         # number: comparing it to "144" as a string never matched.
@@ -106,14 +103,20 @@ class Contest(ContestBase):
             50.0: 1,
             144.0: 2,
             432.0: 3,
-        }.get(band_mhz_of(parent.contact.get("Band", 0)), 1)
+        }.get(band_mhz_of(contact.get("Band", 0)), 1)
 
         # And the mode multiplier is FM x1, SSB x2, CW x3 (rule 6).
         mode_mult = {"FM": 1, "SSB": 2, "CW": 3}.get(
-            str(parent.contact.get("Mode", "")).upper(), 1
+            str(contact.get("Mode", "")).upper(), 1
         )
 
         return max(1, int(kilometers * band_mult * mode_mult))
+
+    def cabrillo_mode(self, mode: str) -> str:
+        """FM is its own mode in this VHF contest."""
+        if normalize_mode(mode) == "FM":
+            return "FM"
+        return super().cabrillo_mode(mode)
 
     def edi(self):
         """Write the EDI log the sponsor wants."""

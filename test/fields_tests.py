@@ -227,6 +227,25 @@ def test_prefill_fills_the_matching_column(app, window):
     assert "color: gray" in fields.SntNrText.styleSheet()
 
 
+def test_prefill_can_name_the_box_instead_of_the_column(app, window):
+    """A contest whose box column differs from the logged column names the box.
+
+    CQ WW RTTY's zone box is N1MM's ``Exchange1Text``, but the log keeps the
+    zone in ``ZN`` and the QTH in ``Exchange1``.
+    """
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(
+        parse_entry_window_info(
+            ("SNTText", 450, "RCVText", 450, "Exchange1Text", 615, "SectText", 600)
+        )
+    )
+    fields.apply_prefill({"Exchange1Text": "5", "SectText": "CT"})
+    assert fields.Exchange1Text.text() == "5"
+    assert fields.SectText.text() == "CT"
+    assert fields.field("Exchange1Text").user_filled is False
+
+
 def test_a_disputed_prefill_is_orange(app, window):
     layout, callsign_frame = window
     fields = Fields(layout, callsign_frame)

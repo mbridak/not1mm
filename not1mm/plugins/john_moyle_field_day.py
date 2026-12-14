@@ -12,21 +12,18 @@ prefix is a multiplier once per band, per mode group and per block.
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
-import datetime
-
-from not1mm.lib.contest import ContestBase
+from not1mm.lib.contest import ContestBase, period_key
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix, get_logged_band
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import contest_time
 
-_PHONE_MODES = ("LSB", "USB", "SSB", "FM", "AM")
+_PHONE_MODES = ("SSB", "AM", "FM")
 
 # primary_pfx for Australia, New Zealand and Papua New Guinea (cty.json maps
 # VK/VL/VJ/VI/AX -> VK and ZL/ZM/ZK -> ZL).  Only these stations give mults and
 # DX stations may only claim points for them.
 _OCEANIA_COUNTRY_PREFIXES = ("VK", "ZL", "P2")
-
-_OCEANIA_ENTITIES = ("Australia", "New Zealand", "Papua New Guinea")
 
 # The frequency column the sponsor's log checker expects, by band.
 _CABRILLO_FREQ = {
@@ -68,38 +65,12 @@ def _band_from_contact(contact: dict) -> str:
 
 def _mode_group(mode: str) -> str:
     """Group a radio mode into PH, CW or OTHER per the JMMFD rules."""
+    mode = normalize_mode(mode)
     if mode in _PHONE_MODES:
         return "PH"
-    if str(mode).startswith("CW"):
+    if mode == "CW":
         return "CW"
     return "OTHER"
-
-
-def _block_from_ts(ts: str) -> int:
-    """Return the 3-hour block (0-7) for a UTC timestamp string.
-
-    Blocks start at 0100 UTC: 0100-0400 is block 0, 2200-0100 is block 7.
-    """
-    if len(ts) < 13:
-        return 0
-    hour = int(ts[11:13])
-    if hour < 1:
-        return 7
-    return (hour - 1) // 3
-
-
-def _block_boundaries(now: datetime.datetime) -> tuple:
-    """Return the (start, end) UTC datetimes of the current 3-hour block."""
-    if now.hour < 1:
-        block_start = (now - datetime.timedelta(days=1)).replace(
-            hour=22, minute=0, second=0, microsecond=0
-        )
-        block_end = now.replace(hour=1, minute=0, second=0, microsecond=0)
-    else:
-        block = (now.hour - 1) // 3
-        block_start = now.replace(hour=1 + 3 * block, minute=0, second=0, microsecond=0)
-        block_end = block_start + datetime.timedelta(hours=3)
-    return block_start, block_end
 
 
 class Contest(ContestBase):
@@ -111,6 +82,8 @@ class Contest(ContestBase):
     EXCHANGE_HINT = "#"
     # A station may be worked once per band, per mode group and per block.
     DupeType = 5
+    PeriodMinutes = 180
+    PeriodAnchor = (1, 0)
     SendsRTCScore = True
     Bands = (
         1.8,
@@ -158,16 +131,11 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 1  # once per band (the mode group and block are in the key)
 
-    def _is_oceania_entity(self, call: str) -> bool:
-        """True when *call* belongs to a VK, ZL or P2 (Oceania) entity."""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return False
-        try:
-            item = result.get(next(iter(result)))
-        except (StopIteration, AttributeError):
-            return False
-        return item.get("entity", "") in _OCEANIA_ENTITIES
+    def _period_of(self, contact) -> str:
+        """The stored period, or the one derived from the timestamp."""
+        return contact.get("MiscText") or period_key(
+            contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+        )
 
     def mult_sql(self, slot: int):
         """The prefix key: per band, mode group and three-hour block.
@@ -180,12 +148,10 @@ class Contest(ContestBase):
             return super().mult_sql(slot)
         return (
             "CASE WHEN CountryPrefix IN ('VK','ZL','P2') AND WPXPrefix <> '' "
-            "AND (Mode IN ('LSB','USB','SSB','FM','AM') OR Mode LIKE 'CW%') "
+            "AND Mode IN ('SSB','AM','FM','CW') "
             "THEN WPXPrefix || ':' || "
-            "CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH' ELSE 'CW' END "
-            "|| ':' || "
-            "CASE WHEN CAST(substr(TS,12,2) AS INTEGER) < 1 THEN 7 "
-            "ELSE (CAST(substr(TS,12,2) AS INTEGER) - 1) / 3 END END"
+            "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' ELSE 'CW' END "
+            "|| ':' || MiscText END"
         )
 
     def mult_value(self, slot: int, contact):
@@ -198,7 +164,7 @@ class Contest(ContestBase):
         group = _mode_group(contact.get("Mode", ""))
         if not prefix or group == "OTHER":
             return None
-        return f"{prefix}:{group}:{_block_from_ts(contact.get('TS', ''))}"
+        return f"{prefix}:{group}:{self._period_of(contact)}"
 
     def set_contact_vars(self):
         """The exchange, the block the contact belongs to, and its multiplier."""
@@ -208,7 +174,11 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         # Record the three-hour block on the contact; the log editor shows it.
-        parent.contact["MiscText"] = str(_block_from_ts(parent.contact.get("TS", "")))
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
         self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
@@ -228,22 +198,19 @@ class Contest(ContestBase):
             serial_nr = self.sent_serial()
         return {"SentNr": serial_nr}
 
-    def points(self):
+    def points(self, contact):
         """Phone is one point and CW two; only an Oceania contact scores.
 
         Only VK, ZL and P2 stations give points, and a station outside Oceania
         can only claim points for contacts with them.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        mode_group = _mode_group(parent.contact.get("Mode", ""))
+        mode_group = _mode_group(contact.get("Mode", ""))
         if mode_group == "OTHER":
             return 0
-        if parent.contact.get(
-            "CountryPrefix", ""
-        ) not in _OCEANIA_COUNTRY_PREFIXES and not self._is_oceania_entity(
-            parent.station.get("Call", "")
+        if (
+            contact.get("CountryPrefix", "") not in _OCEANIA_COUNTRY_PREFIXES
+            and self.station_info.get("CountryPrefix", "")
+            not in _OCEANIA_COUNTRY_PREFIXES
         ):
             return 0
         return 2 if mode_group == "CW" else 1
@@ -261,26 +228,23 @@ class Contest(ContestBase):
         worked = set()
         seen = set()
         for contact in database.fetch_all_contacts_asc():
-            parent.contact = contact
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is not None:
-                item = result.get(next(iter(result)))
-                contact["CountryPrefix"] = item.get("primary_pfx", "")
-                contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
+            contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             band = str(contact.get("Band", ""))
-            block = _block_from_ts(contact.get("TS", ""))
-            contact["MiscText"] = str(block)
+            block = period_key(
+                contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+            )
+            contact["MiscText"] = block
             key = (
                 contact.get("Call", ""),
                 band,
                 _mode_group(contact.get("Mode", "")),
                 block,
             )
-            parent.contact_is_dupe = 1 if key in worked else 0
+            is_dupe = key in worked
             worked.add(key)
 
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
             value = self.mult_value(1, contact)
             if contact["Points"] > 0 and value and value not in seen:
                 contact["IsMultiplier1"] = 1
@@ -289,46 +253,43 @@ class Contest(ContestBase):
                 contact["IsMultiplier1"] = 0
             database.change_contact(contact)
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """A call is a dupe on this band and mode group inside the same block."""
         parent = self.parent
-        mode_group = _mode_group(parent.radio_state.get("mode", ""))
+        contact = contact or parent.contact
+        mode_group = _mode_group(
+            contact.get("Mode") or parent.radio_state.get("mode", "")
+        )
         if mode_group == "OTHER":
             return {"isdupe": False}
 
-        # The block is the one the contact was logged in, so a re-scored or
-        # imported log is checked against its own clock and not the wall clock.
-        block_start, block_end = _block_boundaries(contest_time(parent))
+        block = period_key(
+            contact.get("TS") or contest_time(contact).strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            anchor=self.PeriodAnchor,
+        )
         result = parent.database.exec_sql(
             """
             select count(*) as isdupe from dxlog where
             Call = ?
             and Band = ?
             and ContestNR = ?
-            and TS >= ?
-            and TS < ?
-            and CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH'
-                     WHEN Mode like 'CW%' THEN 'CW'
+            and MiscText = ?
+            and CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
+                     WHEN Mode = 'CW' THEN 'CW'
                      ELSE 'OTHER' END = ?
             ;""",
             (
                 call,
-                parent.contact.get("Band", ""),
+                contact.get("Band", ""),
                 parent.pref.get("contest", "0"),
-                block_start.strftime("%Y-%m-%d %H:%M:%S"),
-                block_end.strftime("%Y-%m-%d %H:%M:%S"),
+                block,
                 mode_group,
             ),
         )
         if result:
             return result
         return {"isdupe": False}
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """FM is a phone contact here, as the module wrote it."""
-        if mode == "FM":
-            return "PH"
-        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The JMMFD line: the sponsor's frequency token and padded serials."""

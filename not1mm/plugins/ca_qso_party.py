@@ -235,7 +235,7 @@ input each county separated by a '/'.
         A California station works everyone and counts states and provinces; a
         station elsewhere counts only the California counties it works.
         """
-        return str(self.parent.station.get("State", "")).strip().upper() == "CA"
+        return str(self.station_info.get("State", "")).strip().upper() == "CA"
 
     def multiplier_key(self, exchange: str):
         """Return the multiplier an exchange contributes, or None.
@@ -258,26 +258,18 @@ input each county separated by a '/'.
         """The mapped exchange, not the column the base would read."""
         return self.multiplier_key(contact.get("Exchange1", ""))
 
-    def cabrillo_mode(self, mode: str) -> str:
-        """Phone is ``PH``; the digital modes keep their own names."""
-        if mode in ("LSB", "USB", "SSB", "FM", "AM"):
-            return "PH"
-        return super().cabrillo_mode(mode)
-
-    def points(self):
+    def points(self, contact):
         """3 points a contact, phone and CW alike.
 
         A station outside California only scores the California stations it
         works, which send a 4-letter county: non-CA to non-CA contacts count
         for neither credit nor penalty, so they score nothing.
         """
-        if self.parent.contact_is_dupe > 0:
-            return 0
         if not self.is_ca_station() and not is_valid_ca_county(
-            self.parent.contact.get("Exchange1", "")
+            contact.get("Exchange1", "")
         ):
             return 0
-        return points_for_qso(self.parent.contact.get("Mode", ""), False)
+        return points_for_qso(contact.get("Mode", ""), False)
 
     def set_contact_vars(self):
         """The serials and the exchange, then the multiplier."""

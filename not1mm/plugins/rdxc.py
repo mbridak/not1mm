@@ -125,14 +125,8 @@ class Contest(ContestBase):
     ]
 
     def his_prefix(self, contact) -> str:
-        """The worked station's prefix, from the contact or from cty."""
-        countryprefix = contact.get("CountryPrefix", "")
-        if not countryprefix:
-            result = self.parent.cty_lookup(contact.get("Call", ""))
-            if result:
-                item = result.get(next(iter(result)))
-                countryprefix = item.get("primary_pfx", "")
-        return countryprefix
+        """The worked station's prefix, as the log stores it."""
+        return str(contact.get("CountryPrefix", "") or "")
 
     def mult_value(self, slot, contact):
         """An oblast from a Russian station, and every country, once a band."""
@@ -175,50 +169,30 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
-        if parent.contact_is_dupe == 0:
+        if not parent.is_dupe:
             self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}
 
-    def points(self):
+    def points(self, contact):
         """Calc point"""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        call = parent.contact.get("Call", "")
+        call = contact.get("Call", "")
         if call.upper().endswith("/MM"):
             return 5
 
-        mycountry = ""
-        mycontinent = ""
-        hiscountry = ""
-        hiscontinent = ""
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            mycountry = item.get("entity", "")
-            mycontinent = item.get("continent", "")
-
-        result = parent.cty_lookup(call)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            hiscountry = item.get("entity", "")
-            hiscontinent = item.get("continent", "")
+        mycountry = self.station_info.get("CountryPrefix", "")
+        mycontinent = self.station_info.get("Continent", "")
+        hiscountry = contact.get("CountryPrefix", "")
+        hiscontinent = contact.get("Continent", "")
 
         if not hiscountry:
             return 0
 
-        his_is_russian = hiscountry in (
-            "European Russia",
-            "Asiatic Russia",
-            "Kaliningrad",
-        )
+        his_is_russian = is_russian_prefix(hiscountry)
 
-        if mycountry in ("European Russia", "Asiatic Russia", "Kaliningrad"):
+        if is_russian_prefix(mycountry):
             # Russian station
             if his_is_russian:
                 if mycontinent == hiscontinent:

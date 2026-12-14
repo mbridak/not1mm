@@ -13,14 +13,13 @@ the three blocks.
 Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 """
 
-import datetime
-
-from not1mm.lib.contest import ContestBase
+from not1mm.lib.contest import ContestBase, period_key
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import calculate_wpx_prefix, get_logged_band
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.plugin_common import contest_time
 
-_PHONE_MODES = ("LSB", "USB", "SSB", "FM", "AM")
+_PHONE_MODES = ("SSB", "AM", "FM")
 
 # Prefixes used by stations operating within Australia or New Zealand and
 # their external territories (eg VK9, VK0, ZK, ZM). cty.json maps the entities
@@ -44,39 +43,12 @@ def _mode_group(mode: str) -> str:
 
     SSB, CW and Digital (RTTY/PSK) are the three allowed mode classes.
     """
+    mode = normalize_mode(mode)
     if mode in _PHONE_MODES:
         return "PH"
-    if str(mode).startswith("CW"):
+    if mode == "CW":
         return "CW"
     return "DIGI"
-
-
-def _block_from_ts(ts: str) -> int:
-    """Return the 2-hour block (0-2) for a UTC timestamp string.
-
-    Blocks run 0800-1000, 1000-1200 and 1200-1400 UTC.
-    """
-    if len(ts) < 13:
-        return 0
-    hour = int(ts[11:13])
-    if hour < 8:
-        return 0
-    if hour > 13:
-        return 2
-    return (hour - 8) // 2
-
-
-def _block_boundaries(now: datetime.datetime) -> tuple:
-    """Return the (start, end) UTC datetimes of the current 2-hour block."""
-    if now.hour < 8:
-        block = 0
-    elif now.hour > 13:
-        block = 2
-    else:
-        block = (now.hour - 8) // 2
-    block_start = now.replace(hour=8 + 2 * block, minute=0, second=0, microsecond=0)
-    block_end = block_start + datetime.timedelta(hours=2)
-    return block_start, block_end
 
 
 def _is_vk_zl_prefix(wpx: str) -> bool:
@@ -86,15 +58,6 @@ def _is_vk_zl_prefix(wpx: str) -> bool:
     ZM). ZK and ZM are New Zealand prefixes that cty.json maps to ZL.
     """
     return wpx.startswith(_VK_ZL_PREFIXES)
-
-
-def _block_sql_expr() -> str:
-    """SQL expression deriving the 2-hour block from a DXLOG TS value."""
-    return (
-        "CASE WHEN CAST(substr(TS,12,2) AS INTEGER) < 8 THEN 0 "
-        "WHEN CAST(substr(TS,12,2) AS INTEGER) > 13 THEN 2 "
-        "ELSE (CAST(substr(TS,12,2) AS INTEGER) - 8) / 2 END"
-    )
 
 
 def _vk_zl_wpx_filter(alias: str = "") -> str:
@@ -118,6 +81,8 @@ class Contest(ContestBase):
     SOAPBOX_HINT = "This has not been tested. Good Luck."
     # Rule: a station can be worked once per band per mode per 2-hour block.
     DupeType = 5
+    PeriodMinutes = 120
+    PeriodAnchor = (8, 0)
     Bands = (1.8, 3.5, 7)
     SendsRTCScore = True
     EntryWindowInfo = DEFAULT_ENTRY_WINDOW
@@ -157,17 +122,14 @@ class Contest(ContestBase):
                 serial_nr = "001"
         return {"SentNr": serial_nr}
 
-    def points(self):
+    def points(self, contact):
         """All valid VK/ZL contacts are worth one point.
 
         Points are only awarded for contacts between two VK or ZL stations.
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
+        if not _is_vk_zl_prefix(contact.get("WPXPrefix", "")):
             return 0
-        if not _is_vk_zl_prefix(parent.contact.get("WPXPrefix", "")):
-            return 0
-        my_wpx = calculate_wpx_prefix(parent.station.get("Call", ""))
+        my_wpx = calculate_wpx_prefix(self.station_info.get("Call", ""))
         if not _is_vk_zl_prefix(my_wpx):
             return 0
         return 1
@@ -181,16 +143,26 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text()
 
         # stash the 2-hour block so a replay does not have to reparse the time.
-        parent.contact["MiscText"] = str(_block_from_ts(parent.contact.get("TS", "")))
+        parent.contact["MiscText"] = period_key(
+            parent.contact.get("TS", ""),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
 
         self.mark_multipliers()
 
+    def _period_of(self, contact) -> str:
+        """The stored period, or the one derived from the timestamp."""
+        return contact.get("MiscText") or period_key(
+            contact.get("TS", ""), self.PeriodMinutes, self.PeriodAnchor
+        )
+
     def mult_sql(self, slot):
-        """The VK/ZL prefix and its block, as SQL."""
+        """The VK/ZL prefix and its period, as SQL."""
         if slot == 1:
             return (
                 f"CASE WHEN {_vk_zl_wpx_filter()} "
-                f"THEN WPXPrefix || ':' || {_block_sql_expr()} END"
+                "THEN WPXPrefix || ':' || MiscText END"
             )
         return super().mult_sql(slot)
 
@@ -200,30 +172,32 @@ class Contest(ContestBase):
             wpx = contact.get("WPXPrefix", "")
             if not _is_vk_zl_prefix(wpx):
                 return None
-            return f"{wpx}:{_block_from_ts(contact.get('TS', ''))}"
+            return f"{wpx}:{self._period_of(contact)}"
         return super().mult_value(slot, contact)
 
-    def specific_contest_check_dupe(self, call):
+    def specific_contest_check_dupe(self, call, contact=None):
         """Return dict with isdupe True if the call was worked on this band and
-        mode-group in the current 2-hour block."""
+        mode-group in the same 2-hour block."""
         parent = self.parent
-        mode = parent.radio_state.get("mode", "")
-        mode_group = _mode_group(mode)
-
-        band = parent.contact.get("Band", "")
-        # The block is the one the contact was logged in, so a re-scored or
-        # imported log is checked against its own clock and not the wall clock.
-        block_start, block_end = _block_boundaries(contest_time(parent))
+        contact = contact or parent.contact
+        mode_group = _mode_group(
+            contact.get("Mode") or parent.radio_state.get("mode", "")
+        )
+        band = contact.get("Band", "")
+        block = period_key(
+            contact.get("TS") or contest_time(contact).strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            anchor=self.PeriodAnchor,
+        )
 
         query = """
             select count(*) as isdupe from dxlog where
             Call = ?
             and Band = ?
             and ContestNR = ?
-            and TS >= ?
-            and TS < ?
-            and CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH'
-                     WHEN Mode like 'CW%' THEN 'CW'
+            and MiscText = ?
+            and CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
+                     WHEN Mode = 'CW' THEN 'CW'
                      ELSE 'DIGI' END = ?
             ;"""
 
@@ -233,8 +207,7 @@ class Contest(ContestBase):
                 call,
                 band,
                 parent.pref.get("contest", "0"),
-                block_start.strftime("%Y-%m-%d %H:%M:%S"),
-                block_end.strftime("%Y-%m-%d %H:%M:%S"),
+                block,
                 mode_group,
             ),
         )
@@ -271,11 +244,11 @@ class Contest(ContestBase):
             wpx = contact.get("WPXPrefix", "")
             if not _is_vk_zl_prefix(wpx) or not contact.get("Points", 0):
                 continue
-            block = _block_from_ts(contact.get("TS", ""))
+            block = self._period_of(contact)
             qso_count[block] = qso_count.get(block, 0) + 1
             mult_count.setdefault(block, set()).add((contact.get("Band", ""), wpx))
         score = 0
-        for block in (0, 1, 2):
+        for block in set(qso_count) | set(mult_count):
             score += qso_count.get(block, 0) * len(mult_count.get(block, ()))
         return score
 
@@ -291,27 +264,24 @@ class Contest(ContestBase):
         seen = set()
         seen_mult = set()
         for contact in parent.database.fetch_all_contacts_asc():
-            parent.contact = contact
-            result = parent.cty_lookup(contact.get("Call", ""))
-            if result is not None:
-                item = result.get(next(iter(result)))
-                contact["CountryPrefix"] = item.get("primary_pfx", "")
-                contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
+            contact["WPXPrefix"] = calculate_wpx_prefix(contact.get("Call", ""))
 
             time_stamp = contact.get("TS", "")
             band = str(contact.get("Band", ""))
-            contact["MiscText"] = str(_block_from_ts(time_stamp))
+            contact["MiscText"] = period_key(
+                time_stamp, self.PeriodMinutes, self.PeriodAnchor
+            )
 
             key = (
                 contact.get("Call", ""),
                 band,
                 _mode_group(contact.get("Mode", "")),
-                _block_from_ts(time_stamp),
+                contact["MiscText"],
             )
-            parent.contact_is_dupe = 1 if key in seen else 0
+            is_dupe = key in seen
             seen.add(key)
 
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
 
             value = self.mult_value(1, contact)
             mult_key = (value, band)
@@ -320,23 +290,6 @@ class Contest(ContestBase):
             )
             seen_mult.add(mult_key)
             parent.database.change_contact(contact)
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode groups: phone is written ``PH``, digital as Cabrillo says.
-
-        The module grouped SSB, AM and FM with the phone modes -- and anything
-        that was not CW, RTTY or PSK as well.  The base knows only
-        ``LSB``/``USB`` as phone, and it is the base that writes RTTY ``RY``
-        (the standing rule) and the PSK sub-codes ``PS``/``PM``/``PO``, so both
-        are spelled out here.
-        """
-        if mode.startswith("CW"):
-            return "CW"
-        if mode.startswith("RTTY"):
-            return "RY"
-        if mode.startswith(("PSK", "BPSK")):
-            return super().cabrillo_mode(mode)
-        return "PH"
 
     def cabrillo_qso_line(self, contact):
         """The serials are printed three digits wide, from the integer column."""

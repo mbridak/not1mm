@@ -33,6 +33,7 @@
 | REF | | |
 | Stew Perry | | |
 | SPDX | | |
+| TTC SPCWC | 1 per QSO | Each callsign once for the round |
 | UKEI DX | | |
 | Weekly RTTY Test | | |
 | Winter Field Day | | |

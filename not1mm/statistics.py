@@ -103,9 +103,9 @@ class StatsWindow(QDockWidget):
         )
 
         mode_case = (
-            "CASE WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH' "
-            "WHEN Mode IN ('CW','CW-U','CW-L','CW-R','CWR') THEN 'CW' "
-            "WHEN Mode IN ('FT8','FT4','RTTY','PSK31','FSK441','MSK144','JT65','JT9','Q65') THEN 'DI' "
+            "CASE WHEN Mode IN ('SSB','AM','FM') THEN 'PH' "
+            "WHEN Mode = 'CW' THEN 'CW' "
+            "WHEN Mode IN ('RTTY','FT8','FT4','PSK','DIGI') THEN 'DI' "
             "ELSE 'OTHER' END"
         )
 

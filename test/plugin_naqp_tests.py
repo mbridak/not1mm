@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import cty_facts, cty_lookup, points_of
 
 from not1mm.lib.contest import load_contest
 
@@ -23,9 +23,15 @@ PLUGINS = ["naqp_cw", "naqp_ssb", "naqp_rtty"]
 
 def _ctx(my_call, his_call, is_dupe=0):
     """Minimal fake main window for points()."""
+    result = cty_lookup(his_call)
+    item = result.get(next(iter(result))) if result else {}
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
-        contact={"Call": his_call},
+        is_dupe=is_dupe,
+        contact={
+            "Call": his_call,
+            "Continent": item.get("continent", ""),
+            "CountryPrefix": item.get("primary_pfx", ""),
+        },
         station={"Call": my_call},
         cty_lookup=cty_lookup,
     )
@@ -47,12 +53,7 @@ def _ctx(my_call, his_call, is_dupe=0):
     ],
 )
 def test_naqp_points(plugin, my_call, his_call, expected):
-    assert load_contest(plugin, _ctx(my_call, his_call)).points() == expected
-
-
-@pytest.mark.parametrize("plugin", PLUGINS)
-def test_naqp_dupe_scores_nothing(plugin):
-    assert load_contest(plugin, _ctx("K6GTE", "W1AW", is_dupe=1)).points() == 0
+    assert points_of(load_contest(plugin, _ctx(my_call, his_call))) == expected
 
 
 class FakeLineEdit:
@@ -84,7 +85,7 @@ def _entry_ctx(his_call, sect, band="7.0", seen=()):
         SectText = FakeLineEdit(sect)
 
     return SimpleNamespace(
-        contact={"Call": his_call, "Band": band},
+        contact={"Call": his_call, "Band": band, **cty_facts(his_call)},
         fields=Fields(),
         station={"Call": "K6GTE"},
         cty_lookup=cty_lookup,

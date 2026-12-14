@@ -31,8 +31,8 @@
   },
   "expected": {
     "qsos": 10,
-    "mults": 10,
-    "score": 240,
+    "mults": 9,
+    "score": 216,
     "dupes": 4
   }
 }

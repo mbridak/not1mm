@@ -8,14 +8,22 @@ rather than by hand, and that a key can be read off a bandmap spot.
 
 from __future__ import annotations
 
+import datetime
+import importlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from not1mm.lib import plugin_common
-from not1mm.lib.contest import contest_metadata
+from not1mm.lib.contest import (
+    ContestBase,
+    contest_metadata,
+    period_dupe_check,
+    period_key,
+)
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 CASES = {case.id: case for case in discover_cases()}
 
@@ -43,13 +51,63 @@ def loaded(case_id, headless, monkeypatch):
 
 
 def test_points_per_contact(headless, monkeypatch):
-    """OK1WC scores one point a contact, and nothing for a dupe."""
+    """OK1WC scores one point a contact.
+
+    A dupe is not scored because the caller does not ask: see
+    ``test_a_dupe_gets_no_points`` for where that decision lives.
+    """
     contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
     assert contest.PointsPerContact == 1
-    contest.parent.contact_is_dupe = 0
-    assert contest.points() == 1
-    contest.parent.contact_is_dupe = 1
-    assert contest.points() == 0
+    assert points_of(contest) == 1
+
+
+def test_no_points_rule_reaches_the_main_window():
+    """A scoring rule reads the contact it was given, never the parent.
+
+    ``points()`` takes the contact and asks the contest for the station facts,
+    so a plugin body that reaches through ``self.parent`` is a regression.
+    """
+    import ast
+
+    offenders = []
+    for path in sorted(Path("not1mm/plugins").glob("*.py")):
+        text = path.read_text()
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef) or node.name != "points":
+                continue
+            body = ast.get_source_segment(text, node) or ""
+            if "self.parent" in body:
+                offenders.append(path.name)
+    assert offenders == []
+
+
+def test_no_plugin_reads_the_window_dupe_flag():
+    """The dupe answer is on ``ContactInfo``; plugins ask the window's
+    ``is_dupe``, never the old ``contact_is_dupe`` attribute."""
+    offenders = [
+        path.name
+        for path in sorted(Path("not1mm/plugins").glob("*.py"))
+        if "contact_is_dupe" in path.read_text()
+    ]
+    assert offenders == []
+
+
+def test_station_info_prefers_the_cached_country_facts():
+    """The contest reads the station facts the main window cached."""
+    contest = object.__new__(ContestBase)
+    contest.parent = SimpleNamespace(
+        station={"Call": "K6GTE"},
+        station_info={"Call": "K6GTE", "Continent": "NA", "CountryPrefix": "K"},
+    )
+    assert contest.station_info["Continent"] == "NA"
+    assert contest.station_info["CountryPrefix"] == "K"
+
+
+def test_station_info_falls_back_to_the_station_row():
+    contest = object.__new__(ContestBase)
+    contest.parent = SimpleNamespace(station={"Call": "K6GTE"})
+    assert contest.station_info == {"Call": "K6GTE"}
 
 
 def test_multiplier_is_declared_not_hand_counted(headless, monkeypatch):
@@ -110,6 +168,119 @@ def test_wag_multiplier_depends_on_which_side_you_are_on(headless, monkeypatch):
     assert outside.mult_value(1, {"CountryPrefix": "OK", "NR": "123"}) is None
 
 
+def test_reinitialising_wag_picks_up_a_station_change(headless, monkeypatch):
+    """Editing the station call moves us to the other side of the contest.
+
+    ``refresh_station_info`` on the main window re-runs ``init_contest`` for
+    exactly this: WAG caches the side it is on, so a call change has to
+    recompute ``is_german`` rather than keep the one from the old station.
+    """
+    harness = loaded("wag/K6GTE", headless, monkeypatch)
+    contest = harness.contest
+    assert contest.is_german is False
+
+    harness.station = {"Call": "DL1ABC", "Country": "Fed. Rep. Of Germany"}
+    contest.init_contest()
+    assert contest.is_german is True
+
+
+def test_needs_refresh_tracks_the_utc_period():
+    contest = object.__new__(ContestBase)
+    contest.PeriodMinutes = 60
+    contest.PeriodAnchor = (0, 0)
+    contest.RefreshDupesEveryMinute = False
+
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 1)) is True
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 59)) is False
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 13, 0)) is True
+
+    contest.RefreshDupesEveryMinute = True
+    assert contest.needs_refresh(datetime.datetime(2026, 12, 12, 12, 59)) is True
+
+
+@pytest.mark.parametrize(
+    "ts, minutes, anchor, expected",
+    [
+        ("2026-12-12 14:07:59", 15, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 14:22:00", 30, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 14:30:00", 30, (0, 0), "2026-12-12 14:30"),
+        ("2026-12-12 14:59:59", 60, (0, 0), "2026-12-12 14:00"),
+        ("2026-12-12 02:10:00", 180, (1, 0), "2026-12-12 01:00"),
+        ("2026-12-12 00:30:00", 180, (1, 0), "2026-12-11 22:00"),
+        ("2026-12-12 09:10:00", 120, (8, 0), "2026-12-12 08:00"),
+        ("", 30, (0, 0), ""),
+        ("2026-12-12 14:00:00", 0, (0, 0), ""),
+    ],
+)
+def test_period_key_uses_utc_blocks(ts, minutes, anchor, expected):
+    assert period_key(ts, minutes, anchor) == expected
+
+
+@pytest.mark.parametrize(
+    "plugin, expected, moment",
+    [
+        (
+            "john_moyle_field_day",
+            "2026-12-12 01:00",
+            datetime.datetime(2026, 12, 12, 2, 10),
+        ),
+        (
+            "trans_tasman",
+            "2026-12-12 08:00",
+            datetime.datetime(2026, 12, 12, 9, 10),
+        ),
+    ],
+)
+def test_period_dupe_uses_now_without_a_contact_timestamp(
+    monkeypatch, plugin, expected, moment
+):
+    module = importlib.import_module(f"not1mm.plugins.{plugin}")
+    monkeypatch.setattr(module, "contest_time", lambda parent: moment)
+    seen = {}
+
+    class FakeDatabase:
+        current_contest = 1
+
+        def exec_sql(self, query, params=()):
+            seen["params"] = params
+            return {"isdupe": False}
+
+    parent = SimpleNamespace(
+        database=FakeDatabase(),
+        pref={"contest": "1"},
+        radio_state={"mode": "CW"},
+        contact={},
+    )
+    contest = module.Contest(parent)
+
+    result = contest.specific_contest_check_dupe(
+        "DL1ABC", contact={"Band": 7.0, "Mode": "CW"}
+    )
+
+    assert result == {"isdupe": False}
+    assert seen["params"][3] == expected
+
+
+def test_period_dupe_check_passes_the_contact_context():
+    database = SimpleNamespace(
+        check_dupe_on_period_mode=lambda call, band, mode, period: {
+            "isdupe": True,
+            "seen": (call, band, mode, period),
+        }
+    )
+    parent = SimpleNamespace(
+        database=database,
+        contact={},
+        radio_state={},
+        contest_settings={},
+    )
+    contact = {"Band": 14.0, "Mode": "CW", "TS": "2026-12-12 14:22:00"}
+
+    result = period_dupe_check(parent, "DL1ABC", 30, contact=contact)
+
+    assert result["seen"] == ("DL1ABC", 14.0, "CW", "2026-12-12 14:00")
+
+
 def test_is_dupe_honours_dupe_type(headless, monkeypatch):
     """DupeType 1/2/3/4 answer all bands / per band / per band+mode / never."""
     harness = loaded("cq_wpx_cw/K6GTE", headless, monkeypatch)
@@ -125,6 +296,10 @@ def test_is_dupe_honours_dupe_type(headless, monkeypatch):
     contest.DupeType = 3
     assert contest.is_dupe(call, band, mode) is True
     assert contest.is_dupe(call, band, "SSB") is False
+    # The bandmap stores Cabrillo codes, so the check accepts them too.
+    assert contest.is_dupe(call, band, "CW") is True
+    assert contest.is_dupe(call, band, "PH") is False
+    assert contest.is_dupe(call, band, "DG") is False
     contest.DupeType = 4
     assert contest.is_dupe(call, band, mode) is False
 

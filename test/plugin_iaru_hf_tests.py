@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -32,7 +32,7 @@ def _ctx(zone, zn, continent=None, his_call="N0AX", my_call="K6GTE"):
     if continent is not None:
         contact["Continent"] = continent
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         station={"Call": my_call, "IARUZone": zone},
         contact=contact,
         cty_lookup=cty,
@@ -56,22 +56,18 @@ def _ctx(zone, zn, continent=None, his_call="N0AX", my_call="K6GTE"):
     ],
 )
 def test_points(my_call, zone, zn, continent, expected):
-    assert load_contest(
-        "iaru_hf", _ctx(zone, zn, continent, my_call=my_call)
-    ).points() == (expected)
+    assert points_of(
+        load_contest("iaru_hf", _ctx(zone, zn, continent, my_call=my_call))
+    ) == (expected)
 
 
-def test_continent_falls_back_to_the_country_file():
-    # No CONTINENT in the contact: N0AX is North American, so from K6GTE (also
-    # North America) a different zone is three points.
-    assert load_contest("iaru_hf", _ctx(8, "1", None, his_call="N0AX")).points() == 3
-    assert load_contest("iaru_hf", _ctx(8, "28", None, his_call="DL1ABC")).points() == 5
+def test_continent_comes_from_the_row():
+    """The log carries the continent; the rule no longer looks it up.
 
-
-def test_a_duplicate_scores_nothing():
-    ctx = _ctx(8, "8", "NA")
-    ctx.contact_is_dupe = 1
-    assert load_contest("iaru_hf", ctx).points() == 0
+    ``imp_adif`` fills CONTINENT when the file omits it, so a row without one
+    is unknown and scores as a different continent.
+    """
+    assert points_of(load_contest("iaru_hf", _ctx(8, "1", None, his_call="N0AX"))) == 5
 
 
 def test_class_metadata():

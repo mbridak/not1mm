@@ -25,13 +25,9 @@ from not1mm.lib.plugin_common import get_points
 from not1mm.lib.version import __version__
 
 
-def _is_ja(parent, call) -> bool:
-    """True when the callsign belongs to a Japanese station."""
-    result = parent.cty_lookup(call)
-    if not result:
-        return False
-    item = result.get(next(iter(result)), {})
-    return item.get("entity", "") == "Japan"
+def _is_ja(prefix) -> bool:
+    """True when the country prefix belongs to a Japanese station."""
+    return prefix == "JA"
 
 
 class Contest(ContestBase):
@@ -94,22 +90,21 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text()
         # A JA-JA or DX-DX contact scores nothing, so it carries no multiplier;
         # the base's marking cannot see that, because Points is set after this.
-        if self.points() > 0 and parent.contact.get("NR", ""):
+        if (
+            not parent.is_dupe
+            and self.points(parent.contact) > 0
+            and parent.contact.get("NR", "")
+        ):
             self.mark_multipliers()
         else:
             parent.contact["IsMultiplier1"] = 0
 
-    def points(self):
+    def points(self, contact):
         """Calc point"""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         # Rule 5: only contacts between a JA station and a DX station score.
         # JA-JA and DX-DX contacts are worth no points and no multiplier.
-        if _is_ja(parent, parent.station.get("Call", "")) == _is_ja(
-            parent, parent.contact.get("Call", "")
-        ):
+        im_ja = _is_ja(self.station_info.get("CountryPrefix", ""))
+        if im_ja == _is_ja(contact.get("CountryPrefix", "")):
             return 0
 
         pts = {
@@ -120,7 +115,7 @@ class Contest(ContestBase):
             21: 1,
             28: 2,
         }
-        mhz = int(int(float(parent.contact.get("Freq", 0))) / 1000)
+        mhz = int(int(float(contact.get("Freq", 0))) / 1000)
         return pts.get(mhz, 0)
 
     def recalculate_mults(self):
@@ -180,11 +175,7 @@ class Contest(ContestBase):
         def line(text):
             output_cabrillo_line(text, "\r\n", file_descriptor, file_encoding)
 
-        result = parent.cty_lookup(station.get("Call", ""))
-        mycountry = ""
-        if result is not None:
-            item = result.get(next(iter(result)))
-            mycountry = item.get("entity", "")
+        mycountry = self.station_info.get("_entity", "")
 
         qsos = parent.database.fetch_qso_count().get("qsos", 0)
         raw_points = get_points(parent)

@@ -488,10 +488,16 @@ class Fields:
         return None
 
     def apply_prefill(self, values, mismatched=()) -> None:
-        """Offer contact-column *values* to the matching entry boxes."""
+        """Offer contact-column or box-name *values* to the matching boxes.
+
+        A column (``SentNr``) fills the box that carries it; a box name
+        (``SectText``) fills that box directly, for a contest whose box is
+        named after a column the value does not belong in (CQ WW RTTY keeps
+        the zone in ``ZN`` but N1MM's zone box is ``Exchange1Text``).
+        """
         mismatched = frozenset(mismatched or ())
         for column, value in (values or {}).items():
-            field = self.by_column(column)
+            field = self.field(column) or self.by_column(column)
             if field is not None:
                 field.set_prefill(
                     "" if value is None else str(value),

@@ -82,14 +82,6 @@ class Contest(ContestBase):
     IsMult2Per = 1
     SendsRTCScore = True
 
-    def _entity(self, call):
-        """Return ``(entity, continent)`` for a callsign, or ``("", "")``."""
-        result = self.parent.cty_lookup(call)
-        if not result:
-            return "", ""
-        item = result.get(next(iter(result)), {})
-        return item.get("entity", ""), item.get("continent", "")
-
     def mult_value(self, slot, contact):
         """The canton when an HB station sent one; the country is a column."""
         if slot == 1:

@@ -100,7 +100,7 @@ class Contest(ContestBase):
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}
 
-    def points(self):
+    def points(self, contact):
         """Calc point
 
         fixed stations in Europe: 2 points
@@ -108,18 +108,14 @@ class Contest(ContestBase):
         portable stations in Europe: 4 points
         portable stations outside Europe: 6 points
         """
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         their_portable = False
         im_portable = False
-        their_continent = parent.contact.get("Continent", "")
-        the_call = parent.contact.get("Call", "").upper()
+        their_continent = contact.get("Continent", "")
+        the_call = contact.get("Call", "").upper()
 
         if the_call.endswith(PORTABLE_SUFFIXES):
             their_portable = True
-        if parent.station.get("Call", "").endswith(PORTABLE_SUFFIXES):
+        if self.station_info.get("Call", "").endswith(PORTABLE_SUFFIXES):
             im_portable = True
 
         if not im_portable and not their_portable:
@@ -149,11 +145,10 @@ class Contest(ContestBase):
         worked = set()
         seen = set()
         for contact in parent.database.fetch_all_contacts_asc():
-            parent.contact = contact
             key = (contact.get("Call", ""), contact.get("Band", ""))
-            parent.contact_is_dupe = 1 if key in worked else 0
+            is_dupe = key in worked
             worked.add(key)
-            contact["Points"] = self.points()
+            contact["Points"] = 0 if is_dupe else self.points(contact)
             country = self.mult_value(1, contact)
             mult_key = (country, contact.get("Band", ""))
             contact["IsMultiplier1"] = 1 if country and mult_key not in seen else 0

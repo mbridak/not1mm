@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 SOURCES = ["qso_party_rst", "qso_party_sn"]
 
@@ -32,20 +33,14 @@ SOURCES = ["qso_party_rst", "qso_party_sn"]
         ("FT4", 2),
         ("RTTY", 2),
         ("PSK31", 2),
-        # anything the docstring does not name scores nothing
-        ("SSTV", 0),
+        # DIGI is the catch-all digital mode, so SSTV counts as digital
+        ("SSTV", 2),
         ("", 0),
     ],
 )
 def test_points_follow_the_docstring(source, mode, expected):
-    ctx = SimpleNamespace(contact_is_dupe=0, contact={"Mode": mode})
-    assert load_contest(source, ctx).points() == expected
-
-
-@pytest.mark.parametrize("source", SOURCES)
-def test_a_duplicate_scores_nothing(source):
-    ctx = SimpleNamespace(contact_is_dupe=1, contact={"Mode": "CW"})
-    assert load_contest(source, ctx).points() == 0
+    ctx = SimpleNamespace(is_dupe=0, contact={"Mode": mode})
+    assert points_of(load_contest(source, ctx)) == expected
 
 
 @pytest.mark.parametrize(

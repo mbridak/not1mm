@@ -16,11 +16,12 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 
 def _ctx(mode="CW", is_dupe=0):
     """Minimal fake `self`."""
-    return SimpleNamespace(contact_is_dupe=is_dupe, contact={"Mode": mode})
+    return SimpleNamespace(is_dupe=is_dupe, contact={"Mode": mode})
 
 
 def _arrl_fd(mode="CW", is_dupe=0):
@@ -35,40 +36,32 @@ def _wfd(mode="CW", is_dupe=0):
 
 @pytest.mark.parametrize("mode", ["SSB", "USB", "LSB", "FM", "AM", "PH", "ssb"])
 def test_arrl_field_day_phone_is_one_point(mode):
-    assert _arrl_fd(mode).points() == 1
+    assert points_of(_arrl_fd(mode)) == 1
 
 
 @pytest.mark.parametrize("mode", ["CW", "RTTY", "FT8", "FT4", "PSK31", "OLIVIA", "JS8"])
 def test_arrl_field_day_cw_and_digital_are_two_points(mode):
-    assert _arrl_fd(mode).points() == 2
+    assert points_of(_arrl_fd(mode)) == 2
 
 
 def test_arrl_field_day_empty_mode_scores_nothing():
-    assert _arrl_fd("").points() == 0
-
-
-def test_arrl_field_day_dupe_scores_nothing():
-    assert _arrl_fd("CW", is_dupe=1).points() == 0
+    assert points_of(_arrl_fd("")) == 0
 
 
 @pytest.mark.parametrize("mode", ["SSB", "USB", "LSB", "FM", "AM", "PH"])
 def test_winter_field_day_phone_is_one_point(mode):
-    assert _wfd(mode).points() == 1
+    assert points_of(_wfd(mode)) == 1
 
 
 @pytest.mark.parametrize("mode", ["CW", "RTTY", "PSK31", "OLIVIA", "JS8"])
 def test_winter_field_day_cw_and_digital_are_two_points(mode):
-    assert _wfd(mode).points() == 2
+    assert points_of(_wfd(mode)) == 2
 
 
 @pytest.mark.parametrize("mode", ["FT4", "FT8"])
 def test_winter_field_day_ft4_ft8_score_nothing(mode):
-    assert _wfd(mode).points() == 0
+    assert points_of(_wfd(mode)) == 0
 
 
 def test_winter_field_day_empty_mode_scores_nothing():
-    assert _wfd("").points() == 0
-
-
-def test_winter_field_day_dupe_scores_nothing():
-    assert _wfd("CW", is_dupe=1).points() == 0
+    assert points_of(_wfd("")) == 0

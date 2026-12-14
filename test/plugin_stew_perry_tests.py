@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 PLUGIN = "not1mm.plugins.stew_perry_topband"
 
@@ -17,7 +18,7 @@ def _ctx(grid, my_grid="DM13"):
     # NR is the logged exchange; the entry widget is empty once a log is
     # imported, so the points have to come from the contact.
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         contact={"NR": grid},
         station={"GridSquare": my_grid},
         other_1=SimpleNamespace(text=lambda: ""),
@@ -26,25 +27,19 @@ def _ctx(grid, my_grid="DM13"):
 
 def test_points_read_the_contact_not_the_entry_field():
     # The log's own grid, not whatever is in the entry widget.
-    assert load_contest("stew_perry_topband", _ctx("FN31")).points() == 8
-    assert load_contest("stew_perry_topband", _ctx("CM87")).points() == 2
+    assert points_of(load_contest("stew_perry_topband", _ctx("FN31"))) == 8
+    assert points_of(load_contest("stew_perry_topband", _ctx("CM87"))) == 2
 
 
 def test_points_add_one_for_every_500_km(monkeypatch):
     # Rule 5's own example: 1750 km is four points.
     monkeypatch.setattr(f"{PLUGIN}.distance", lambda ours, theirs: 1750)
-    assert load_contest("stew_perry_topband", _ctx("FN31")).points() == 4
+    assert points_of(load_contest("stew_perry_topband", _ctx("FN31"))) == 4
     # Exactly 500 km earns the extra point too.
     monkeypatch.setattr(f"{PLUGIN}.distance", lambda ours, theirs: 500)
-    assert load_contest("stew_perry_topband", _ctx("FN31")).points() == 2
+    assert points_of(load_contest("stew_perry_topband", _ctx("FN31"))) == 2
     monkeypatch.setattr(f"{PLUGIN}.distance", lambda ours, theirs: 499)
-    assert load_contest("stew_perry_topband", _ctx("FN31")).points() == 1
-
-
-def test_a_duplicate_scores_nothing():
-    ctx = _ctx("FN31")
-    ctx.contact_is_dupe = 1
-    assert load_contest("stew_perry_topband", ctx).points() == 0
+    assert points_of(load_contest("stew_perry_topband", _ctx("FN31"))) == 1
 
 
 @pytest.mark.parametrize(

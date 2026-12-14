@@ -8,6 +8,7 @@
 | IARU FD | RST + S/N |
 | Helvetia | RST + S/N |
 | CQWPX | RST + S/N |
+| TTC SPCWC | RST + S/N |
 | UKEI DX | RST + S/N + optional Prov |
 | RSGB IOTA | RST + S/N + optional IOTA ref |
 | ARI 40 80 | RST + Prov|

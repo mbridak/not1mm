@@ -19,7 +19,6 @@ from not1mm import fsutils
 from not1mm.lib.ham_utility import band2banddef
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
-from not1mm.lib.spots import is_new_mult_spot
 
 # from not1mm.lib.multicast import Multicast
 
@@ -120,22 +119,29 @@ class BandMapWindow(QDockWidget):
     bandwidth = 0
     bandwidth_mark = []  # noqa: RUF012
     spot_near = ("", False)
-    worked_list = {}  # noqa: RUF012
-    dupe_type = 2  # default: work each band
     multicast_interface = None
-    text_color = QColor(45, 45, 45)
-    worked_color = QColor(128, 128, 128)
 
     dark_text_color = QColor(205, 214, 244)  # Catppuccin Mocha Text
     dark_worked_color = QColor(108, 112, 134)  # Catppuccin Mocha Overlay0
     dark_marked_color = QColor(249, 226, 175)  # Catppuccin Mocha Yellow
-    dark_mult_color = QColor(166, 227, 161)  # Catppuccin Mocha Green
+    dark_mult1_color = QColor(166, 227, 161)  # Catppuccin Mocha Green
+    dark_mult2_color = QColor(250, 179, 135)  # Catppuccin Mocha Peach
+    dark_mult3_color = QColor(245, 194, 231)  # Catppuccin Mocha Pink
 
     light_text_color = QColor(76, 79, 105)  # Catppuccin Latte Text
     light_worked_color = QColor(156, 160, 176)  # Catppuccin Latte Overlay0
     light_marked_color = QColor(223, 142, 29)  # Catppuccin Latte Yellow
-    light_mult_color = QColor(64, 160, 43)  # Catppuccin Latte Green
-    cluster_expire = pyqtSignal(str)
+    light_mult1_color = QColor(64, 160, 43)  # Catppuccin Latte Green
+    light_mult2_color = QColor(254, 100, 11)  # Catppuccin Latte Peach
+    light_mult3_color = QColor(234, 118, 203)  # Catppuccin Latte Pink
+
+    text_color = light_text_color
+    worked_color = light_worked_color
+    marked_color = light_marked_color
+    mult1_color = light_mult1_color
+    mult2_color = light_mult2_color
+    mult3_color = light_mult3_color
+
     message = pyqtSignal(dict)
     bandmapwindow_closed = pyqtSignal()
 
@@ -152,9 +158,8 @@ class BandMapWindow(QDockWidget):
         # self.thefont = QFont("JetBrains Mono", 10, QFont.Weight.Thin)
         self.thefont = QFont("JetBrains Mono", 10)
         self.clear_spot_olderSpinBox.setValue(
-            int(self.settings.get("cluster_expire", 1))
+            int(self.settings.get("cluster_expire", 10))
         )
-        self.spots.set_agetime(self.clear_spot_olderSpinBox.value())
         self.clear_spot_olderSpinBox.valueChanged.connect(self.spot_aging_changed)
         self.clearButton.clicked.connect(self.clear_spots)
         pixmapi = QStyle.StandardPixmap.SP_TrashIcon
@@ -177,15 +182,9 @@ class BandMapWindow(QDockWidget):
         self.update_timer.start(UPDATE_INTERVAL)
         self.setDarkMode()
         self.update()
-        self.request_workedlist()
 
     def setActive(self, mode: bool):
         self.active = bool(mode)
-        self.request_workedlist()
-
-    def is_dupe(self, call: str) -> bool:
-        """Return True if the call is worked on the current band."""
-        return self.currentBand.band_mhz in self.worked_list.get(call, [])
 
     def spots_after(self, spots: list, call: str) -> list:
         """
@@ -233,13 +232,13 @@ class BandMapWindow(QDockWidget):
             spots,
             key=lambda spot: (
                 abs(spot.get("freq") - self.rx_freq),
-                self.is_dupe(spot.get("callsign")),
+                bool(spot.get("IsDupe")),
                 spot.get("callsign"),
             ),
             default={},
         )
         call = spot.get("callsign", "")
-        self.set_spot_near(call, self.is_dupe(call))
+        self.set_spot_near(call, bool(spot.get("IsDupe")))
 
     def tune_to_spot(self, spot: dict) -> None:
         """Tune to the spot."""
@@ -282,7 +281,7 @@ class BandMapWindow(QDockWidget):
                 )[::-1]
             # Skip the dupes.
             for spot in self.spots_after(spots, packet.get("call", "")):
-                if not self.is_dupe(spot.get("callsign")):
+                if not spot.get("IsDupe"):
                     self.tune_to_spot(spot)
                     break
             return
@@ -298,12 +297,6 @@ class BandMapWindow(QDockWidget):
                 cmd["freq"] = spot.get("freq", self.rx_freq)
                 cmd["spot"] = spot.get("callsign", "")
                 self.message.emit(cmd)
-            return
-        if packet.get("cmd", "") == "WORKED":
-            self.worked_list = packet.get("worked", {})
-            self.dupe_type = packet.get("dupe_type", 2)
-            logger.debug("%s", f"{self.worked_list}")
-            self.mark_dirty()
             return
         if packet.get("cmd", "") == "CALLCHANGED":
             call = packet.get("call", "")
@@ -336,10 +329,18 @@ class BandMapWindow(QDockWidget):
         if setdarkmode is True:
             self.text_color = self.dark_text_color
             self.worked_color = self.dark_worked_color
+            self.marked_color = self.dark_marked_color
+            self.mult1_color = self.dark_mult1_color
+            self.mult2_color = self.dark_mult2_color
+            self.mult3_color = self.dark_mult3_color
             self.update()
         else:
             self.text_color = self.light_text_color
             self.worked_color = self.light_worked_color
+            self.marked_color = self.light_marked_color
+            self.mult1_color = self.light_mult1_color
+            self.mult2_color = self.light_mult2_color
+            self.mult3_color = self.light_mult3_color
             self.update()
 
     def spot_clicked(self):
@@ -355,12 +356,6 @@ class BandMapWindow(QDockWidget):
             cmd["freq"] = item.property("freq")
             cmd["spot"] = item.toPlainText().split()[0]
             self.message.emit(cmd)
-
-    def request_workedlist(self):
-        """Request worked call list from logger"""
-        cmd = {}
-        cmd["cmd"] = "GETWORKEDLIST"
-        self.message.emit(cmd)
 
     def mark_dirty(self):
         """Note that the store changed; the refresh timer does the redraw."""
@@ -518,6 +513,32 @@ class BandMapWindow(QDockWidget):
             brush = QtGui.QBrush(color)
             currentPolygon.append(self.bandmap_scene.addPolygon(poly, pen, brush))
 
+    def contact_status(self, spot) -> None:
+        """Paint the spot in priority order: invalid, dupe, new mult, blank."""
+        message, pen_color = "", self.text_color
+        if spot.get("IsMarked"):
+            message, pen_color = "Marked", self.marked_color
+        elif spot.get("IsInvalid"):
+            message, pen_color = "Invalid", self.worked_color
+        elif spot.get("IsDupe"):
+            message, pen_color = "Dupe", self.worked_color
+        else:
+            new_mults = [
+                spot.get(f"Multiplier{n}")
+                for n in (1, 2, 3)
+                if spot.get(f"IsMultiplier{n}") and spot.get(f"Multiplier{n}")
+            ]
+            if new_mults:
+                mult_str = ", ".join(new_mults)
+                if len(new_mults) >= 3:
+                    prefix, pen_color = "Triple Mult", self.mult3_color
+                elif len(new_mults) == 2:
+                    prefix, pen_color = "Double Mult", self.mult2_color
+                else:
+                    prefix, pen_color = "New Mult", self.mult1_color
+                message = f"{prefix}: {mult_str}"
+        return message, pen_color
+
     def update_stations(self):
         """doc"""
         self.update_timer.setInterval(UPDATE_INTERVAL)
@@ -536,46 +557,30 @@ class BandMapWindow(QDockWidget):
         if result:
             # ⌾ ⦿ 🗼 ⛯ ⊕ ⊞ ⁙ ⁘ ⁕ ⌖ Ⓟ ✦ 🄿 🄿 Ⓢ 🅂 🏔
             min_y = 0.0
-            for items in result:
+            for spot in result:
+                comment = spot.get("comment")
                 flag = " @"
-                if "CW" in items.get("comment"):
+                if "CW" in comment:
                     flag = " ○"
-                if "NCDXF B" in items.get("comment"):
+                if "NCDXF B" in comment:
                     flag = " 🗼"
-                if "BCN " in items.get("comment"):
+                if "BCN " in comment:
                     flag = " 🗼"
-                if "FT8" in items.get("comment"):
+                if "FT8" in comment:
                     flag = " ⦿"
-                if "FT4" in items.get("comment"):
+                if "FT4" in comment:
                     flag = " ⦿"
-                if "RTTY" in items.get("comment"):
+                if "RTTY" in comment:
                     flag = " ⌾"
-                if "POTA" in items.get("comment"):
+                if "POTA" in comment:
                     flag += "[P]"
-                if "SOTA" in items.get("comment"):
+                if "SOTA" in comment:
                     flag += "[S]"
 
-                pen_color = self.text_color
-                if items.get("IsMarked"):
-                    setdarkmode = self.is_it_dark()
-                    if setdarkmode is True:
-                        pen_color = self.dark_marked_color
-                    else:
-                        pen_color = self.light_marked_color
-                elif is_new_mult_spot(items):
-                    if self.is_it_dark():
-                        pen_color = self.dark_mult_color
-                    else:
-                        pen_color = self.light_mult_color
-                if items.get("callsign") in self.worked_list:
-                    call_bandlist = self.worked_list.get(items.get("callsign"))
-                    if (
-                        self.dupe_type == 1
-                        or self.currentBand.band_mhz in call_bandlist
-                    ):
-                        pen_color = self.worked_color
+                message, pen_color = self.contact_status(spot)
+
                 freq_y = (
-                    (items.get("freq") - self.currentBand.start) / step
+                    (spot.get("freq") - self.currentBand.start) / step
                 ) * PIXELSPERSTEP
                 text_y = max(min_y + 5, freq_y)
                 self.lineitemlist.append(
@@ -584,11 +589,11 @@ class BandMapWindow(QDockWidget):
                     )
                 )
                 text = self.bandmap_scene.addText(
-                    items.get("callsign")
+                    spot.get("callsign")
                     + flag
                     + entity
                     + " "
-                    + items.get("ts").split()[1][:-3]
+                    + spot.get("ts").split()[1][:-3]
                 )
                 text.setFont(self.thefont)
                 text.document().setDocumentMargin(0)
@@ -598,11 +603,12 @@ class BandMapWindow(QDockWidget):
                     | QtWidgets.QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
                     | text.flags()
                 )
-                text.setProperty("callsign", items.get("callsign"))
-                text.setProperty("freq", items.get("freq"))
-                text.setProperty("rowid", items.get("rowid"))
-                text.setProperty("marked", bool(items.get("IsMarked")))
-                text.setToolTip(items.get("comment"))
+                text.setProperty("callsign", spot.get("callsign"))
+                text.setProperty("freq", spot.get("freq"))
+                text.setProperty("rowid", spot.get("rowid"))
+                text.setProperty("marked", bool(spot.get("IsMarked")))
+                tooltip = " - ".join([x for x in (comment, message) if x])
+                text.setToolTip(tooltip)
                 text.setDefaultTextColor(pen_color)
                 min_y = text_y + text.boundingRect().height() / 2
                 self.textItemList.append(text)
@@ -632,11 +638,11 @@ class BandMapWindow(QDockWidget):
 
     def clear_all_callsign_from_scene(self) -> None:
         """Remove callsigns from the scene."""
-        for items in self.textItemList:
-            self.bandmap_scene.removeItem(items)
+        for item in self.textItemList:
+            self.bandmap_scene.removeItem(item)
         self.textItemList.clear()
-        for items in self.lineitemlist:
-            self.bandmap_scene.removeItem(items)
+        for item in self.lineitemlist:
+            self.bandmap_scene.removeItem(item)
         self.lineitemlist.clear()
 
     def clear_freq_mark(self, currentPolygon) -> None:
@@ -655,9 +661,11 @@ class BandMapWindow(QDockWidget):
         self.spots.delete_marks()
 
     def spot_aging_changed(self) -> None:
-        """Called when spot aging spinbox is changed."""
-        self.spots.set_agetime(self.clear_spot_olderSpinBox.value())
-        self.cluster_expire.emit(str(self.clear_spot_olderSpinBox.value()))
+        """Apply the spot aging spinbox."""
+        minutes = int(self.clear_spot_olderSpinBox.value())
+        self.settings["cluster_expire"] = minutes
+        Preferences.save()
+        self.spots.age()
 
     def showContextMenu(self) -> None:
         """doc string for the linter"""

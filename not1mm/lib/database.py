@@ -12,6 +12,8 @@ GPL V3
 import logging
 import sqlite3
 
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode, spot_mode_queries
+
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
@@ -427,11 +429,13 @@ class DataBase:
         Inserts a contact into the db.
         pass in a dict object, see get_empty() for keys
         """
+        contact["Mode"] = normalize_mode(contact.get("Mode", ""))
         logger.info("%s", contact)
         self.exec_sql_insert("DXLOG", contact)
 
     def change_contact(self, qso: dict) -> None:
         """Update an existing contact."""
+        qso["Mode"] = normalize_mode(qso.get("Mode", ""))
         self.exec_sql_update("DXLOG", qso, "ID")
 
     def delete_contact(self, unique_id: str) -> None:
@@ -753,40 +757,27 @@ class DataBase:
         )
 
     def check_dupe_on_band_mode(self, call, band, mode) -> dict:
-        """Checks if a call is dupe on band/mode"""
-        match mode:
-            case "LSB" | "USB" | "SSB" | "FM" | "AM":
-                mode_test = "PH"
-            case "CW" | "CW-U" | "CW-L" | "CWR" | "CW-R":
-                mode_test = "CW"
-            case (
-                "FT8"
-                | "FT4"
-                | "RTTY"
-                | "PSK31"
-                | "FSK441"
-                | "MSK144"
-                | "JT65"
-                | "JT9"
-                | "Q65"
-                | "PKTUSB"
-                | "PKTLSB"
-            ):
-                mode_test = "DI"
-            case _:
-                mode_test = "OTHER"
-        # end match
+        """Checks if a call is dupe on band/mode, using the internal modes."""
+        mode = normalize_mode(mode)
+        if mode in ("SSB", "AM", "FM"):
+            mode_test = "PH"
+        elif mode == "CW":
+            mode_test = "CW"
+        elif mode in DIGITAL_MODES:
+            mode_test = "DI"
+        else:
+            mode_test = "OTHER"
 
         query = """
-                    select 
+                    select
                     count(*) as isdupe
                     from (
                             select
-                                CASE 
-                                    WHEN Mode IN ('LSB','USB','SSB','FM','AM') THEN 'PH' 
-                                    WHEN Mode like 'CW%' THEN 'CW' 
-                                    WHEN Mode In ('FT8','FT4','RTTY','PSK31','FSK441','MSK144','JT65','JT9','Q65', 'PKTUSB', 'PKTLSB') THEN 'DI' 
-                                    ELSE 'OTHER' 
+                                CASE
+                                    WHEN Mode IN ('SSB','AM','FM') THEN 'PH'
+                                    WHEN Mode = 'CW' THEN 'CW'
+                                    WHEN Mode IN ('RTTY','FT8','FT4','PSK','DIGI') THEN 'DI'
+                                    ELSE 'OTHER'
                                 END mode,
                                 *
                             from DXLOG
@@ -855,8 +846,11 @@ class DataBase:
             where.append("Band = ?")
             params.append(band)
         if "Mode" in per:
-            where.append("Mode = ?")
-            params.append(mode)
+            modes = spot_mode_queries(mode)
+            if not modes:
+                return {"count": 0}
+            where.append(f"Mode IN ({', '.join('?' for _ in modes)})")
+            params.extend(modes)
         params.append(self.current_contest)
         return self.exec_sql(
             "select count(*) as count from dxlog where "
@@ -896,35 +890,6 @@ class DataBase:
     def get_empty(self) -> dict:
         """Return a dictionary object with keys and no values."""
         return self.empty_contact
-
-    def get_calls_and_bands(self) -> dict:
-        """
-        Returns a dict like:
-        {'K5TUX': [14.0, 21.0], 'N2CQR': [14.0], 'NE4RD': [14.0]}
-        """
-        result = self.exec_sql_mult(
-            "select call, band from DXLOG where ContestNR = ?;", (self.current_contest,)
-        )
-        worked_list = {}
-        # This converts a list of dicts like:
-        # [
-        #     {"Call": "K5TUX", "Band": 14.0},
-        #     {"Call": "K5TUX", "Band": 21.0},
-        #     {"Call": "N2CQR", "Band": 14.0},
-        #     {"Call": "NE4RD", "Band": 14.0},
-        # ]
-        #
-        # To:
-        # {'K5TUX': [14.0, 21.0], 'N2CQR': [14.0], 'NE4RD': [14.0]}
-        for worked_dict in result:
-            call = worked_dict.get("Call")
-            if call in worked_list:
-                bandlist = worked_list[call]
-                bandlist.append(worked_dict["Band"])
-                worked_list[call] = bandlist
-                continue
-            worked_list[call] = [worked_dict["Band"]]
-        return worked_list
 
     def get_like_calls_and_bands(self, call: str) -> dict:
         """
@@ -970,16 +935,18 @@ class DataBase:
             (self.current_contest,),
         )
 
-    def check_dupe_on_period_mode(self, call, band, mode, period_1, period_2) -> dict:
-        """Checks if a call is dupe on band/mode within a time period.
-
-        The window is half-open - [period_1, period_2) - so that a contact
-        logged exactly on a boundary belongs to the later period only, which
-        is how the caller picks the period.
-        """
+    def check_dupe_on_period_mode(self, call, band, mode, period) -> dict:
+        """Checks if a call is dupe on band/mode in the given UTC period."""
         return self.exec_sql(
-            "select count(*) as isdupe from dxlog where Call = ? and Mode = ? and Band = ? and ContestNR = ? AND TS >= ? AND TS < ?;",
-            (call, mode, band, self.current_contest, period_1, period_2),
+            "select count(*) as isdupe from dxlog where Call = ? and Mode = ? "
+            "and Band = ? and ContestNR = ? and MiscText = ?;",
+            (
+                call,
+                normalize_mode(mode),
+                band,
+                self.current_contest,
+                period,
+            ),
         )
 
     def fetch_band_lastletter_exists(self, band, call) -> dict:

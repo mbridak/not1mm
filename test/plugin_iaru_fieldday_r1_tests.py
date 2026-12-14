@@ -10,11 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
-from not1mm.plugins.iaru_fieldday_r1_cw import Contest
 
 PLUGINS = ["iaru_fieldday_r1_cw", "iaru_fieldday_r1_ssb"]
 
@@ -39,7 +38,7 @@ def _database():
 def _ctx(my_call, his_call, continent="EU", dupe=0):
     contact = {"Call": his_call, "Continent": continent}
     return SimpleNamespace(
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
         contact=contact,
         station={"Call": my_call},
     )
@@ -69,12 +68,9 @@ def _ctx(my_call, his_call, continent="EU", dupe=0):
     ],
 )
 def test_points(plugin, my_call, his_call, continent, expected):
-    assert load_contest(plugin, _ctx(my_call, his_call, continent)).points() == expected
-
-
-@pytest.mark.parametrize("plugin", PLUGINS)
-def test_a_duplicate_scores_nothing(plugin):
-    assert load_contest(plugin, _ctx("DL1ABC", "DL3ABC/P", "EU", dupe=1)).points() == 0
+    assert (
+        points_of(load_contest(plugin, _ctx(my_call, his_call, continent))) == expected
+    )
 
 
 @pytest.mark.parametrize(
@@ -216,7 +212,7 @@ def test_recalculation_counts_same_entity_once_on_each_band(plugin):
         app = SimpleNamespace(
             database=database,
             station={"Call": "DM1ABC/P"},
-            contact_is_dupe=0,
+            is_dupe=0,
         )
         load_contest(plugin, app).recalculate_mults()
         assert [
@@ -236,7 +232,7 @@ def test_recalculation_recomputes_the_points():
         app = SimpleNamespace(
             database=database,
             station={"Call": "DL1ABC"},
-            contact_is_dupe=0,
+            is_dupe=0,
         )
         load_contest("iaru_fieldday_r1_cw", app).recalculate_mults()
         assert [item["Points"] for item in database.fetch_all_contacts_asc()] == [0, 0]

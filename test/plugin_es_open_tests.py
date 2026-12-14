@@ -11,23 +11,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import cty_facts, cty_lookup, points_of
 from not1mm.lib.contest import load_contest
 
 
 def _ctx(mycall, hiscall, mode="CW", is_dupe=0):
     """Minimal fake main window for es_open's points()."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
-        contact={"Call": hiscall, "Mode": mode},
+        contact={"Call": hiscall, "Mode": mode, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,
     )
 
 
 def _points(mycall, hiscall, mode="CW", is_dupe=0):
     ctx = _ctx(mycall, hiscall, mode, is_dupe)
-    return load_contest("es_open", ctx).points()
+    return points_of(load_contest("es_open", ctx))
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,3 @@ def test_foreign_entrant_only_scores_estonians():
 def test_estonian_entrant_scores_everyone():
     assert _points("ES1ABC", "DL1ABC") == 2
     assert _points("ES1ABC", "K6GTE") == 2
-
-
-def test_dupe_scores_nothing():
-    assert _points("ES1ABC", "ES2DEF", is_dupe=1) == 0

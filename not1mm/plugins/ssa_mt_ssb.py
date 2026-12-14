@@ -11,6 +11,7 @@ Find rules at: https://hfcontest.ssa.se/ssa-mt/regler.html
 #   QSO points: 2 per valid QSO
 
 from not1mm.lib.contest import ContestBase, output_cabrillo_line
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 from not1mm.lib.version import __version__
 
 VALID_LOCATORS = {
@@ -213,20 +214,8 @@ class Contest(ContestBase):
         return {"locator": self.show_mults()}
 
     def cabrillo_mode(self, mode):
-        """The sponsor's mode codes: every digital mode is DG, AM is phone."""
-        if mode in ("LSB", "USB", "AM"):
-            return "PH"
-        if mode in (
-            "FT8",
-            "FT4",
-            "RTTY",
-            "PSK31",
-            "FSK441",
-            "MSK144",
-            "JT65",
-            "JT9",
-            "Q65",
-        ):
+        """The sponsor's mode codes: every digital mode is DG."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "DG"
         return super().cabrillo_mode(mode)
 
@@ -343,7 +332,7 @@ class Contest(ContestBase):
                     parent.make_button_green(parent.esm_dict["CQ"])
                     buttons_to_send.append(parent.esm_dict["CQ"])
                     parent.esm_call_sent = ""
-                elif parent.contact_is_dupe:
+                elif parent.is_dupe:
                     parent.make_button_green(parent.esm_dict["QSOB4"])
                     buttons_to_send.append(parent.esm_dict["QSOB4"])
                 elif len(parent.callsign.text()) > 2:
@@ -400,13 +389,13 @@ class Contest(ContestBase):
                         if button == parent.esm_dict.get("HISCALL"):
                             parent.esm_call_sent = parent.callsign.text()
                         parent.process_function_key(button)
-                if parent.contact_is_dupe:
+                if parent.is_dupe:
                     return
                 if focused is parent.callsign and len(parent.callsign.text()) > 2:
                     parent.fields.RcvNrText.setFocus()
         else:
             if focused is parent.callsign:
-                if parent.contact_is_dupe:
+                if parent.is_dupe:
                     parent.make_button_green(parent.esm_dict["QSOB4"])
                     buttons_to_send.append(parent.esm_dict["QSOB4"])
                 elif len(parent.callsign.text()) > 2:

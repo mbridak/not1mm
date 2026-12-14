@@ -23,20 +23,15 @@ import re
 
 from not1mm.lib.contest import ContestBase, output_cabrillo_line
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
+from not1mm.lib.modes import normalize_mode
 from not1mm.lib.version import __version__
 
 # Rule 6: a UK&CD station is required at one or both ends of a contact for it
 # to count for points.  CD is the Crown Dependencies; the Republic of Ireland
 # is a separate country and is not part of UK&CD.
-UKCD_ENTITIES = (
-    "England",
-    "Scotland",
-    "Wales",
-    "Northern Ireland",
-    "Guernsey",
-    "Jersey",
-    "Isle of Man",
-)
+# The primary prefixes of the UK, the Crown Dependencies and Northern Ireland
+# (England G, Scotland GM, Wales GW, NI GI, Guernsey GU, Jersey GJ, IoM GD).
+UKCD_PREFIXES = ("G", "GM", "GW", "GI", "GU", "GJ", "GD")
 
 # The Society's station is G6XX and its regional variants.  The regional
 # secondary locator follows either G or M - Wales is GW6XX or MW6XX, Scotland
@@ -58,22 +53,16 @@ def _dupe_mode(mode: str) -> str:
     apart from each other, because rule 6 lets a station be worked "once on
     PSK63 and once on RTTY".
     """
-    upper = str(mode).upper()
-    if upper.startswith("PSK") or upper.startswith("BPSK"):
+    upper = normalize_mode(mode)
+    if upper == "PSK":
         return "PSK"
-    if upper.startswith("RTTY") or upper in ("FSK", "RY"):
+    if upper == "RTTY":
         return "RTTY"
-    if upper in ("LSB", "USB", "SSB", "FM", "AM", "PH"):
+    if upper in ("SSB", "AM", "FM"):
         return "PH"
-    if upper.startswith("CW"):
+    if upper == "CW":
         return "CW"
     return upper
-
-
-# Rule 7: "check that you have used the correct Cabrillo Mode Codes: RTTY =
-# RY, PSK63 = PS, PK or PM, SSB = PH, CW = CW".  A rig reports PSK31 rather
-# than PSK63, so the PSK family has to be matched as a group.
-CABRILLO_MODE = {"CW": "CW", "PH": "PH", "RTTY": "RY", "PSK": "PS"}
 
 
 class Contest(ContestBase):
@@ -102,52 +91,41 @@ class Contest(ContestBase):
     ]
     SendsRTCScore = True
 
-    def _is_ukcd(self, call) -> bool:
-        """Return True if `call` is in the UK, the Crown Dependencies or NI."""
-        result = self.parent.cty_lookup(call)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            return item.get("entity", "") in UKCD_ENTITIES
-        return False
+    def _is_ukcd(self, prefix) -> bool:
+        """Return True if the prefix is UK, a Crown Dependency or NI."""
+        return prefix in UKCD_PREFIXES
 
-    def specific_contest_check_dupe(self, call):
+    def specific_contest_check_dupe(self, call, contact=None):
         """Rule 6: a station may be worked once per mode in this session.
 
         The sessions are single-band, so "once per session" is once per mode.
         A duplicate still has to be logged - it just scores nothing.
         """
         parent = self.parent
+        contact = contact or parent.contact
         state = getattr(parent, "radio_state", None) or {}
-        want = _dupe_mode(state.get("mode") or parent.contact.get("Mode", ""))
-        for contact in parent.database.fetch_all_contacts_asc():
-            if str(contact.get("Call", "")).upper() != str(call).upper():
+        want = _dupe_mode(contact.get("Mode") or state.get("mode", ""))
+        for logged in parent.database.fetch_all_contacts_asc():
+            if str(logged.get("Call", "")).upper() != str(call).upper():
                 continue
-            if _dupe_mode(contact.get("Mode", "")) == want:
+            if _dupe_mode(logged.get("Mode", "")) == want:
                 return {"isdupe": True}
         return {"isdupe": False}
 
-    def points(self):
+    def points(self, contact):
         """One point, five against the Society's station, none without UK&CD."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
         # Rule 6: a UK&CD station must be at one or both ends of the contact.
         if not (
-            self._is_ukcd(parent.station.get("Call", ""))
-            or self._is_ukcd(parent.contact.get("Call", ""))
+            self._is_ukcd(self.station_info.get("CountryPrefix", ""))
+            or self._is_ukcd(contact.get("CountryPrefix", ""))
         ):
             return 0
 
         # Rule 6: QSOs with the Society's station are worth five points.
-        if is_rsgb_station(parent.contact.get("Call", "")):
+        if is_rsgb_station(contact.get("Call", "")):
             return 5
 
         return 1
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """The RSGB codes: the whole PSK family is `PS`, not Cabrillo's PM/PO."""
-        return CABRILLO_MODE.get(_dupe_mode(mode), mode)
 
     def _cabrillo_header(self, file_descriptor, file_encoding):
         """The RSGB 80m CC header: no LOCATION, five ADDRESS lines."""

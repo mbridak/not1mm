@@ -23,6 +23,7 @@ from PyQt6 import QtWidgets
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 from not1mm.lib.ham_utility import distance, khz2banddef
+from not1mm.lib.modes import normalize_mode
 
 # Points per kilometre, by band name (rules 9).  The 2026 rules list 145 MHz,
 # 435 MHz, 1.3 GHz, 5.7 GHz, 10 GHz and 24 GHz; 5.7 GHz and above all score 6.
@@ -154,15 +155,12 @@ class Contest(ContestBase):
         parent.contact["NR"] = sn
         parent.contact["Exchange1"] = grid
 
-    def points(self):
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        their_grid = str(parent.contact.get("Exchange1", "") or "").upper()
+    def points(self, contact):
+        their_grid = str(contact.get("Exchange1", "") or "").upper()
         if not their_grid:
             return 0
-        km = distance(parent.station.get("GridSquare", ""), their_grid)
-        return int(round(km) * get_band_mult(parent.contact.get("Band", "")))
+        km = distance(self.station_info.get("GridSquare", ""), their_grid)
+        return int(round(km) * get_band_mult(contact.get("Band", "")))
 
     def show_mults(self):
         """The number of distinct large squares worked.
@@ -176,6 +174,12 @@ class Contest(ContestBase):
             if square:
                 squares.add(square)
         return len(squares)
+
+    def cabrillo_mode(self, mode: str) -> str:
+        """FM is its own mode in this VHF contest."""
+        if normalize_mode(mode) == "FM":
+            return "FM"
+        return super().cabrillo_mode(mode)
 
     def cabrillo_qso_line(self, contact):
         """The locator is a field of its own in this contest's log."""
@@ -247,19 +251,9 @@ class Contest(ContestBase):
         }
         m_codes = {
             "SSB": 1,
-            "LSB": 1,
-            "USB": 1,
-            "PH": 1,
             "CW": 2,
-            "CWL": 2,
-            "CWU": 2,
-            "CW-L": 2,
-            "CW-U": 2,
-            "CWR": 2,
             "AM": 5,
             "FM": 6,
-            "FM-N": 6,
-            "NFM": 6,
             "RTTY": 7,
         }
         by_band = defaultdict(list)

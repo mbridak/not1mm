@@ -75,7 +75,7 @@ class Harness:
         )
         self.exch_label = FakeLineEdit()
         self.contact = {}
-        self.contact_is_dupe = 0
+        self.is_dupe = 0
         self.radio_state = {"vfoa": 14040000}
         self.pref = {"run_state": False}
         self.serial = 0
@@ -89,12 +89,12 @@ class Harness:
         self.callsign.setText(call)
         self.other_1.setText(str(self.serial))
         self.other_2.setText(exch)
-        continent, pfx = na_sprint_cw._entity(self, call)
+        continent, pfx = na_sprint_cw._entity(self.cty_lookup, call)
         dupe = self.database.exec_sql(
             "select count(*) as c from dxlog where Call = ? and Band = ? and ContestNR = 1;",
             (call, band),
         )["c"]
-        self.contact_is_dupe = dupe
+        self.is_dupe = dupe
         self.contact = self.database.empty_contact.copy()
         self.contact.update(
             {
@@ -113,7 +113,7 @@ class Harness:
             }
         )
         self.plugin.set_contact_vars()
-        self.contact["Points"] = self.plugin.points()
+        self.contact["Points"] = 0 if self.is_dupe else self.plugin.points(self.contact)
         self.database.log_contact(self.contact)
         return dict(self.contact)
 
@@ -181,7 +181,7 @@ def test_split_exchange(h, exch, call, expected):
     ],
 )
 def test_mult_key(h, call, sect, expected):
-    continent, pfx = na_sprint_cw._entity(h, call)
+    continent, pfx = na_sprint_cw._entity(h.cty_lookup, call)
     assert na_sprint_cw.mult_key(sect, continent, pfx) == expected
 
 

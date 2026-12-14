@@ -69,26 +69,13 @@ class Contest(ContestBase):
     IsMult2Per = 1
     SendsRTCScore = True
 
-    def points(self):
+    def points(self, contact):
         """10 points for an HA station, else 2/5 by continent."""
-        parent = self.parent
-        if parent.contact_is_dupe:
-            return 0
-        if parent.contact.get("NR", "") in HA_COUNTY:
+        if contact.get("NR", "") in HA_COUNTY:
             return 10
 
-        my_continent = ""
-        their_continent = ""
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            my_continent = item.get("continent", "")
-
-        result = parent.cty_lookup(parent.contact.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            their_continent = item.get("continent", "")
+        my_continent = self.station_info.get("Continent", "")
+        their_continent = contact.get("Continent", "")
 
         if my_continent == their_continent:
             return 2

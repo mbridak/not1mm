@@ -2,6 +2,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins import nac_vhf as nac
+from contest_harness import points_of
 
 
 class FakeDatabase:
@@ -51,7 +52,7 @@ def make_self(
         "SentNr": "001",
         "NR": "59",
     }
-    fake.contact_is_dupe = 1 if dupe else 0
+    fake.is_dupe = 1 if dupe else 0
     fake.contest_settings = {"BandCategory": band}
     fake.database = FakeDatabase(existing=existing)
     return fake
@@ -114,19 +115,14 @@ def test_bandinMHz_never_returns_literal_error():
 )
 def test_ghz_multiplier(band, expected):
     fake = make_self(band=band)
-    assert nac.ghz_multiplier(fake) == expected
-
-
-def test_points_dupe_zero():
-    fake = make_self(dupe=True)
-    assert load_contest("nac_vhf", fake).points() == 0
+    assert nac.ghz_multiplier(fake.contest_settings) == expected
 
 
 def test_points_includes_new_large_square_bonus():
     # A new large square should include the +500 bonus on top of distance.
     fake = make_self(my_grid="JO59", their_grid="JO49")
     # Distance JO59 -> JO49 is known; just verify the 500 bonus is present.
-    pts = load_contest("nac_vhf", fake).points()
+    pts = points_of(load_contest("nac_vhf", fake))
     assert pts >= 500
 
 
@@ -138,18 +134,20 @@ def test_points_no_new_large_square_bonus_when_already_worked():
         }
     ]
     fake = make_self(existing=existing)
-    pts = load_contest("nac_vhf", fake).points()
+    pts = points_of(load_contest("nac_vhf", fake))
     assert pts < 500
 
 
 def test_points_band_multiplier_applied():
     # On 2.3 GHz+ the distance points are multiplied by the GHz multiplier.
-    low = load_contest(
-        "nac_vhf", make_self(my_grid="JO59", their_grid="JO49", band="2M")
-    ).points()
-    high = load_contest(
-        "nac_vhf", make_self(my_grid="JO59", their_grid="JO49", band="2.3G")
-    ).points()
+    low = points_of(
+        load_contest("nac_vhf", make_self(my_grid="JO59", their_grid="JO49", band="2M"))
+    )
+    high = points_of(
+        load_contest(
+            "nac_vhf", make_self(my_grid="JO59", their_grid="JO49", band="2.3G")
+        )
+    )
     # Same distance: 2M gives (km*1 + bonus), 2.3G gives (km*2 + bonus)
     assert high > low
     # Difference is exactly the extra km (2x-1x)

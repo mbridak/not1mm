@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 PLUGINS = ["ssa_mt_cw", "ssa_mt_ssb"]
 
@@ -52,6 +53,7 @@ class FakeDatabase:
 
 def _ctx(contacts):
     ctx = SimpleNamespace()
+    ctx.contact = {}
     ctx.station = {"Call": "K6GTE"}
     ctx.pref = {"contest": 1}
     ctx.database = FakeDatabase(contacts)
@@ -59,15 +61,9 @@ def _ctx(contacts):
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
-@pytest.mark.parametrize(
-    "dupe,expected",
-    [(0, 2), (1, 0)],
-)
-def test_two_points_unless_a_dupe(plugin, dupe, expected):
+def test_two_points_a_contact(plugin):
     """Every valid QSO is worth two points."""
-    ctx = _ctx([])
-    ctx.contact_is_dupe = dupe
-    assert load_contest(plugin, ctx).points() == expected
+    assert points_of(load_contest(plugin, _ctx([]))) == 2
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
@@ -135,7 +131,7 @@ def test_the_sql_key_is_the_substring(plugin):
         ("RTTY", "DG"),
         ("PSK31", "DG"),
         ("FT8", "DG"),
-        ("SSB", "SSB"),
+        ("SSB", "PH"),
     ],
 )
 def test_the_cabrillo_mode_codes(plugin, mode, expected):

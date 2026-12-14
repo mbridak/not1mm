@@ -37,6 +37,7 @@ import re
 from dataclasses import dataclass, replace
 
 from not1mm.lib.ham_utility import band_mhz_of, distance, parse_band
+from not1mm.lib.modes import MODE_RULE_GROUPS, normalize_mode, rule_mode
 
 
 class PointsRulesError(ValueError):
@@ -68,35 +69,6 @@ class Points:
         return bool(self.rules or self.distance)
 
 
-_MODE_TOKENS = {
-    "cw": {"CW", "CW-U", "CW-L", "CW-R", "CWR"},
-    "ssb": {"SSB", "USB", "LSB", "PH"},
-    "usb": {"USB"},
-    "lsb": {"LSB"},
-    # DIGI is its own N1MM mode; RTTY and PSK are listed separately when a
-    # contest treats them differently, so they are not folded in here.
-    "digi": {
-        "DIGI",
-        "DATA",
-        "FT8",
-        "FT4",
-        "FSK441",
-        "MSK144",
-        "JT65",
-        "JT9",
-        "Q65",
-        "PKTUSB",
-        "PKTLSB",
-        "OLIVIA",
-        "JS8",
-    },
-    "rtty": {"RTTY", "RY"},
-    "psk": {"PSK", "PSK31"},
-    "fm": {"FM"},
-    "am": {"AM"},
-    "ft8": {"FT8"},
-    "ft4": {"FT4"},
-}
 _CONTINENTS = {"af", "as", "eu", "na", "sa", "oc", "an"}
 _BAND_TOKEN = re.compile(r"^\d+(?:\.\d+)?(?:m|cm|mm|mc)$", re.I)
 _VALUE = re.compile(r"^(\+?)(\d+)(\*?)$")
@@ -167,7 +139,7 @@ def _rule(token: str) -> Rule:
             return Rule(kind, mhz)
 
     if folded == "isdigi":
-        return Rule("mode", _MODE_TOKENS["digi"])
+        return Rule("mode", MODE_RULE_GROUPS["DIGI"])
 
     if folded in _EXPLICIT:
         kind = _EXPLICIT[folded]
@@ -177,8 +149,8 @@ def _rule(token: str) -> Rule:
             return Rule("country", "MY")
         return Rule(kind)
 
-    if folded in _MODE_TOKENS:
-        return Rule("mode", _MODE_TOKENS[folded])
+    if modes := rule_mode(folded):
+        return Rule("mode", modes)
 
     if folded in _CONTINENTS:
         return Rule("continent", folded.upper())
@@ -339,7 +311,7 @@ def _context(contact, station, lookup) -> dict:
     return {
         "contact": contact,
         "band": _band_of(contact),
-        "mode": _text(contact, "Mode").upper(),
+        "mode": normalize_mode(_text(contact, "Mode")),
         "exchange": _text(contact, "Exchange1"),
         "misc": _text(contact, "MiscText"),
         "sect": _text(contact, "Sect"),

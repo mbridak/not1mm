@@ -20,6 +20,7 @@ default_key_bindings = {
     "Ctrl+R": "TOGGLE_RUN",
     "Ctrl+L": "LOG_NOW",
     "Ctrl+=": "LOG_NOW",
+    "Ctrl+K": "TOGGLE_CW_INPUT",
     "Ctrl+Shift+K": "TOGGLE_CW_INPUT",
     "Callsign:Up": "PREV_SPOT",
     "Callsign:Down": "NEXT_SPOT",
@@ -29,6 +30,7 @@ default_key_bindings = {
     "Exchange:Down": "EXCH_DECR",
     "Ctrl+G": "FIND_DX",
     "Ctrl+M": "MARK_SPOT",
+    "Ctrl+Return": "ADD_SPOT",
     "Ctrl+Q": "JUMP_TO_CQ",
     "Ctrl+S": "SPOT_DX",
     "Ctrl+,": "VFO_DOWN",
@@ -99,6 +101,11 @@ def FIND_DX(self) -> None:
 def SPOT_DX(self) -> None:
     """Spot the callsign to the cluster"""
     self.spot_dx()
+
+
+def ADD_SPOT(self) -> None:
+    """Add callsign to local bandmap"""
+    self.mark_spot(comment=self.current_mode, marked=False)
 
 
 def MARK_SPOT(self) -> None:
@@ -292,3 +299,8 @@ def EDIT_KEYS(self) -> None:
 def SHOW_HOTKEYS(self) -> None:
     """Show the hotkeys help window"""
     hotkey_window(self, default_key_bindings)
+
+
+def DEBUG_DUMP_SPOTS(self) -> None:
+    """Dump the Spots database for debugging"""
+    self.spots.dump()

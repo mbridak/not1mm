@@ -70,6 +70,7 @@ from not1mm.lib.fields import (
     FIELD_SPECS,
     parse_entry_window_info,
 )
+from not1mm.lib.modes import default_cabrillo_mode, normalize_mode
 from not1mm.lib.plugin_common import gen_adif, get_points
 
 logger = logging.getLogger(__name__)
@@ -296,7 +297,7 @@ RTC_MULT_TYPES = {
 
 
 def dupe_result(
-    database, dupe_type: int, call: str, band, mode: str, specific=None
+    database, dupe_type: int, call: str, band, mode: str, specific=None, contact=None
 ) -> bool:
     """Is *call* a dupe on *band*/*mode*, per UDC's ``DupeType``.
 
@@ -310,45 +311,57 @@ def dupe_result(
     elif dupe_type == 3:
         result = database.check_dupe_on_band_mode(call, band, mode)
     elif dupe_type == 5 and specific is not None:
-        result = specific(call)
+        result = specific(call, contact=contact)
     else:  # 4, and anything unknown
         return False
     return bool(result.get("isdupe", False))
 
 
-def period_dupe_check(
-    parent, call: str, contest_minutes: int, period_minutes: int
-) -> dict:
-    """Dupe check for a contest split into fixed-length periods.
+def period_key(ts, period_minutes: int, anchor=(0, 0)) -> str:
+    """The ``yyyy-mm-dd hh:mm`` start of the UTC period containing *ts*.
 
-    The Estonian contests work a call again in each period of the contest, so a
-    contact is a dupe only against the same call, band and mode logged inside
-    the *same* period; outside the periods the plain band+mode rule applies.
-
-    The time is the contact's own when it has one (see
-    :func:`plugin_common.contest_time`), so a re-scored or imported log is
-    judged against the clock it was logged on rather than the wall clock.
+    The default anchor is midnight, so periods that divide an hour (15, 30,
+    60 minutes) line up automatically.  Longer blocks pass their anchor, for
+    example ``anchor=(1, 0)`` for John Moyle's 3-hour blocks from 01:00 UTC.
     """
-    mode = parent.radio_state.get("mode", "")
-    start = datetime.datetime.strptime(
-        parent.contest_settings.get("StartDate", ""), "%Y-%m-%d %H:%M:%S"
+    if period_minutes <= 0:
+        return ""
+    try:
+        moment = datetime.datetime.strptime(str(ts), "%Y-%m-%d %H:%M:%S")
+        anchor_hour, anchor_minute = anchor
+    except (TypeError, ValueError):
+        return ""
+    base = moment.replace(
+        hour=anchor_hour, minute=anchor_minute, second=0, microsecond=0
     )
-    current_time = plugin_common.contest_time(parent)
-    lower = start
-    for index in range(contest_minutes // period_minutes):
-        upper = start + datetime.timedelta(minutes=period_minutes * (index + 1))
-        if lower <= current_time < upper:
-            return parent.database.check_dupe_on_period_mode(
-                call,
-                parent.contact.get("Band", ""),
-                mode,
-                lower.strftime("%Y-%m-%d %H:%M:%S"),
-                upper.strftime("%Y-%m-%d %H:%M:%S"),
-            )
-        lower = upper
-    return parent.database.check_dupe_on_band_mode(
-        call, parent.contact.get("Band", ""), mode
-    )
+    if moment < base:
+        base -= datetime.timedelta(days=1)
+    elapsed = int((moment - base).total_seconds() // (period_minutes * 60))
+    period_start = base + datetime.timedelta(minutes=elapsed * period_minutes)
+    return period_start.strftime("%Y-%m-%d %H:%M")
+
+
+def period_dupe_check(
+    parent, call: str, period_minutes: int, contact=None, anchor=(0, 0)
+) -> dict:
+    """Dupe check for a contest split into fixed UTC periods.
+
+    A contact is a dupe only against the same call, band and mode logged in
+    the same period.  The contact's own timestamp is used when it has one, so
+    a re-scored or imported log is judged against the clock it was logged on;
+    a spot passes itself as *contact*, giving the rule its own band, mode and
+    time.
+    """
+    contact = contact or parent.contact
+    band = contact.get("Band", "")
+    mode = normalize_mode(contact.get("Mode") or parent.radio_state.get("mode", ""))
+    ts = str(contact.get("TS", "") or "")
+    if not ts:
+        ts = plugin_common.contest_time(contact).strftime("%Y-%m-%d %H:%M:%S")
+    key = period_key(ts, period_minutes, anchor)
+    if not key:
+        return parent.database.check_dupe_on_band_mode(call, band, mode)
+    return parent.database.check_dupe_on_period_mode(call, band, mode, key)
 
 
 def output_cabrillo_line(line_to_output, ending, file_descriptor, file_encoding):
@@ -420,6 +433,13 @@ class ContestBase:
     SOAPBOX_HINT = ""
     Mode = "BOTH"  # CW SSB BOTH RTTY
     DupeType = 2  # 1 contest, 2 band, 3 band+mode, 4 none, 5 plugin decides
+    # Fixed UTC period for a time-blocked dupe rule; None means none.  The
+    # default anchor is midnight, so 15/30/60-minute periods line up with the
+    # hour.  Longer blocks set their own anchor.
+    PeriodMinutes = None
+    PeriodAnchor = (0, 0)
+    # A sliding-window rule needs its spot dupe flags rebuilt every minute.
+    RefreshDupesEveryMinute = False
     # ADIF's CONTEST_ID, where it is not the Cabrillo name.  ADIF wants the
     # sponsor's contest id, which is the Cabrillo name for every contest we
     # have, so no plugin sets this.
@@ -593,6 +613,42 @@ class ContestBase:
         """The old name for :attr:`DupeType`."""
         return self.DupeType
 
+    # -- what the scoring rules are allowed to see --------------------------
+    @property
+    def station_info(self):
+        """The operator's own station: the row, with the country facts added.
+
+        The main window builds this when the station is loaded or edited, so a
+        rule that asks about our own continent or prefix does not repeat the
+        country lookup.  A bare station row -- a test's fake main window, for
+        example -- is completed once and kept for the life of the contest.
+        """
+        info = getattr(self.parent, "station_info", None)
+        if info:
+            return info
+        station = getattr(self.parent, "station", {}) or {}
+        cached = getattr(self, "_station_info", None)
+        if cached is not None and cached[0] is station:
+            return cached[1]
+        info = contact_info.station_facts(self.cty_lookup, station)
+        self._station_info = (station, info)
+        return info
+
+    @property
+    def contest_settings(self):
+        """The contest's setup, as the operator chose it."""
+        return getattr(self.parent, "contest_settings", {}) or {}
+
+    @property
+    def database(self):
+        """The log, for the few rules that ask it a question."""
+        return getattr(self.parent, "database", None)
+
+    @property
+    def cty_lookup(self):
+        """The country-file lookup, for the rules that need the raw entry."""
+        return getattr(self.parent, "cty_lookup", None)
+
     @property
     def columns(self):
         """The old name for :attr:`LogInfo`."""
@@ -725,7 +781,24 @@ class ContestBase:
             return "59"
         return "599"
 
-    def is_dupe(self, call: str, band, mode: str) -> bool:
+    def needs_refresh(self, now=None) -> bool:
+        """Whether a periodic bandmap dupe refresh is due."""
+        if self.RefreshDupesEveryMinute:
+            return True
+        if not self.PeriodMinutes:
+            return False
+
+        now = now or datetime.datetime.now(datetime.UTC)
+        key = period_key(
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
+        changed = key != getattr(self, "_refresh_period", None)
+        self._refresh_period = key
+        return changed
+
+    def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)
 
         The question the log, the bandmap and the call field all ask.  A
@@ -737,8 +810,9 @@ class ContestBase:
             self.DupeType,
             call,
             band,
-            mode,
+            normalize_mode(mode),
             self.specific_contest_check_dupe,
+            contact=contact,
         )
 
     def contact_is_invalid(
@@ -752,7 +826,7 @@ class ContestBase:
         """
         return False, ""
 
-    def specific_contest_check_dupe(self, call: str) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """The DupeType-5 hook: a contest that dupe-checks its own way."""
         return {"isdupe": False}
 
@@ -770,9 +844,10 @@ class ContestBase:
         """Return entry-box values to offer for *call*.
 
         Keys are contact columns (``SentNr``, ``SNT``, ``RCV``, ``NR``,
-        ``Exchange1``, ...).  *fields* is the recalled contact row.  A contest
-        returns the complete set of columns it manages; an empty string clears
-        a box.
+        ``Exchange1``, ...) or entry-box names (``Exchange1Text``,
+        ``SectText``); a box name only fills that box and is not a contact
+        column.  *fields* is the recalled contact row.  A contest returns the
+        complete set of values it manages; an empty string clears a box.
         """
         parent = self.parent
         settings = getattr(parent, "contest_settings", {}) or {}
@@ -794,8 +869,9 @@ class ContestBase:
                 type=self.mult_type_name(slot),
                 value=self.mult_value(slot, contact),
                 is_new=bool(self.is_new_mult(slot, contact)),
+                per=per,
             )
-            for slot, name, key, _ in self._mult_slots()
+            for slot, name, key, per in self._mult_slots()
         )
 
     def contact_info(self, call, band=None, mode=None, contact=None):
@@ -808,27 +884,23 @@ class ContestBase:
         """
         return contact_info.build(self.parent, self, call, band, mode, contact)
 
-    def points(self):
-        """Points for the contact being logged.
+    def points(self, contact):
+        """Points for a logged *contact*.
 
-        Zero for a dupe.  Otherwise :attr:`PointsRules` decides, or else
+        A dupe is not scored: the caller answers that question and does not
+        ask for points when the contact is one, so a contact that scores is
+        not a dupe.  Otherwise :attr:`PointsRules` decides, or else
         :attr:`PointsPerContact`.  A contest whose points the rule grammar
-        cannot express (WPX's North-America asymmetry, WAG's DL side) overrides
-        this.
+        cannot express (WPX's North-America asymmetry, WAG's DL side)
+        overrides this.
         """
-        if self.parent.contact_is_dupe:
-            return 0
         if self._points_rules is not None:
-            parent = self.parent
             return points_rules.score(
                 self._points_rules,
-                contact=getattr(parent, "contact", {}) or {},
-                station=getattr(parent, "station", {}) or {},
-                lookup=getattr(parent, "cty_lookup", None),
-                sent_exchange=str(
-                    getattr(parent, "contest_settings", {}).get("SentExchange", "")
-                    or ""
-                ),
+                contact=contact or {},
+                station=self.station_info,
+                lookup=self.cty_lookup,
+                sent_exchange=str(self.contest_settings.get("SentExchange", "") or ""),
             )
         return self.PointsPerContact
 
@@ -1305,27 +1377,16 @@ class ContestBase:
 
         Cabrillo knows five -- CW, PH, FM, RY and DG
         (https://wwrof.org/cabrillo/cabrillo-qso-data/) -- so RTTY is written
-        ``RY`` and never ``RTTY``.  The PSK sub-codes are a sponsor's, not
-        Cabrillo's: the Russian WW PSK Contest asks for BPSK31/BPSK63/BPSK125
-        as ``PS``/``PM``/``PO``
+        ``RY`` and never ``RTTY``.  FM is normally phone; a VHF/UHF sponsor
+        that scores it as its own mode overrides this.  The PSK sub-codes are
+        a sponsor's, not Cabrillo's: the Russian WW PSK Contest asks for
+        BPSK31/BPSK63/BPSK125 as ``PS``/``PM``/``PO``
         (https://www.rdrclub.ru/index.php/russian-ww-psk-contest/49-rus-ww-psk-rules).
         RSGB counts them differently -- PSK63 is ``PS`` there
         (https://www.rsgbcc.org/hf/rules/2025/rautumn.shtml) -- so a contest
         that follows another sponsor overrides this method.
         """
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB"):
-            return "PH"
-        if mode == "RTTY":
-            return "RY"
-        if mode in ("PSK31", "BPSK31"):
-            return "PS"
-        if mode in ("PSK63", "BPSK63"):
-            return "PM"
-        if mode in ("PSK125", "BPSK125"):
-            return "PO"
-        return mode
+        return default_cabrillo_mode(mode)
 
     def cabrillo_qso_lines(self, contact):
         """The ``QSO:`` lines for one contact.

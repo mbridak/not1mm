@@ -92,6 +92,25 @@ def test_contact_info_from_the_callsign_for_ok1wc(headless, monkeypatch):
     assert info.mults[0].type == "wpxprefix"
 
 
+def test_build_carries_the_points(headless, monkeypatch):
+    """The same ContactInfo carries what the contact scores.
+
+    A dupe is not scored: the points are zero without asking the rule, which
+    is why a contact that scores is never a dupe.
+    """
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
+    assert info.is_dupe is False
+    assert info.points == 1
+
+    existing = harness.database.fetch_all_contacts_asc()[0]
+    dupe = harness.contest.contact_info(
+        existing["Call"], band=existing["Band"], mode=existing["Mode"]
+    )
+    assert dupe.is_dupe is True
+    assert dupe.points == 0
+
+
 def test_contact_info_knows_a_dupe(headless, monkeypatch):
     """A call already in the log is a dupe on the band it was worked on."""
     harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
@@ -281,7 +300,7 @@ def test_new_contact_info_fields_default_to_empty(headless, monkeypatch):
     info = contest.contact_info("K5ABC", band=14.0, mode="CW")
     assert info.is_dupe is False
     assert info.is_invalid is False
-    assert info.status == ""
+    assert info.reason == ""
     assert info.prefill == {}
     assert info.mismatched == frozenset()
 
@@ -375,7 +394,7 @@ def test_build_runs_prefill_then_validity(headless, monkeypatch):
     assert seen["is_dupe"] is False
     assert info.prefill == {"SNT": "599"}
     assert info.is_invalid is True
-    assert info.status == "not allowed"
+    assert info.reason == "not allowed"
 
 
 @pytest.mark.parametrize("plugin", ["wag", "darc_xmas", "darc_schwaben"])
@@ -422,10 +441,10 @@ def test_build_reports_wags_invalid_status(headless, monkeypatch):
     """A non-DL entrant may only work DL stations."""
     harness = loaded("wag/K6GTE", headless, monkeypatch)
     outside = harness.contest.contact_info("K1ABC", band=3.5, mode="CW")
-    assert (outside.is_invalid, outside.status) == (True, "DL stations only!")
+    assert (outside.is_invalid, outside.reason) == (True, "DL stations only!")
 
     inside = harness.contest.contact_info("DL1ABC", band=3.5, mode="CW")
-    assert (inside.is_invalid, inside.status) == (False, "")
+    assert (inside.is_invalid, inside.reason) == (False, "")
 
 
 def test_mults_are_computed_after_the_prefill(headless, monkeypatch):

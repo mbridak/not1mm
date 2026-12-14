@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -18,7 +18,7 @@ from not1mm.plugins.rdxc import Contest
 
 CTY = {
     "K6GTE": {"entity": "United States", "continent": "NA", "primary_pfx": "K"},
-    "W1AW": {"entity": "United States", "continent": "NA", "primary_pfx": "W"},
+    "W1AW": {"entity": "United States", "continent": "NA", "primary_pfx": "K"},
     "DL1ABC": {"entity": "Germany", "continent": "EU", "primary_pfx": "DL"},
     "RA3AAA": {"entity": "European Russia", "continent": "EU", "primary_pfx": "UA"},
     "UA3ABC": {"entity": "European Russia", "continent": "EU", "primary_pfx": "UA"},
@@ -41,9 +41,17 @@ def _make_ctx(contact=None, is_dupe=0, station_call="K6GTE"):
     """Build a minimal fake main window for points()."""
     if contact is None:
         contact = {}
+    if contact.get("Call"):
+        result = _fake_cty(contact["Call"])
+        item = (result.get(next(iter(result))) if result else None) or {}
+        contact = {
+            "Continent": item.get("continent", ""),
+            "CountryPrefix": item.get("primary_pfx", ""),
+            **contact,
+        }
     return SimpleNamespace(
         contact=contact,
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": station_call},
         contest_settings={"SentExchange": "001"},
         pref={"contest": "1"},
@@ -153,19 +161,14 @@ def test_is_russian_station(prefix, call, expected):
     assert rdxc.is_russian_station(prefix, call) is expected
 
 
-def test_points_dupe_returns_zero():
-    ctx = _make_ctx(contact={"Call": "DL1ABC"}, is_dupe=1)
-    assert load_contest("rdxc", ctx).points() == 0
-
-
 def test_points_mm_returns_five():
     ctx = _make_ctx(contact={"Call": "DL1ABC/MM"}, is_dupe=0)
-    assert load_contest("rdxc", ctx).points() == 5
+    assert points_of(load_contest("rdxc", ctx)) == 5
 
 
 def test_points_unresolvable_call_returns_zero():
     ctx = _make_ctx(contact={"Call": "ZZ9ZZZ"}, is_dupe=0)
-    assert load_contest("rdxc", ctx).points() == 0
+    assert points_of(load_contest("rdxc", ctx)) == 0
 
 
 @pytest.mark.parametrize(
@@ -183,7 +186,7 @@ def test_points_unresolvable_call_returns_zero():
 )
 def test_points(his_call, my_call, expected):
     ctx = _make_ctx(contact={"Call": his_call}, station_call=my_call)
-    assert load_contest("rdxc", ctx).points() == expected
+    assert points_of(load_contest("rdxc", ctx)) == expected
 
 
 def test_set_contact_vars_captures_exchange():
@@ -274,10 +277,10 @@ def test_country_multiplier_key(contact, expected):
     assert load_contest("rdxc", SimpleNamespace()).mult_value(2, contact) == expected
 
 
-def test_the_oblast_key_falls_back_to_cty():
-    """An imported log without COUNTRYPREFIX still answers the oblast key."""
+def test_the_oblast_key_uses_the_row_prefix():
+    """The importer fills COUNTRYPREFIX, so the key reads it from the row."""
     ctx = SimpleNamespace(cty_lookup=_fake_cty)
-    contact = {"Call": "UA3ABC", "NR": "MO"}
+    contact = {"Call": "UA3ABC", "NR": "MO", "CountryPrefix": "UA"}
     assert load_contest("rdxc", ctx).mult_value(1, contact) == "MO"
 
 

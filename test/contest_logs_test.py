@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +24,7 @@ from not1mm.lib import plugin_common
 
 from contest_harness import (
     CONTEST_DIR,
+    Case,
     ContestHarness,
     DummyProgress,
     discover_cases,
@@ -84,6 +86,50 @@ def test_contest_log(case, headless, monkeypatch):
     assert (
         produced.read_bytes() == expected.read_bytes()
     ), f"{case.id}: export differs from {expected.name}"
+
+
+def test_adif_import_fills_the_country_facts(headless, monkeypatch, tmp_path):
+    """ADIF makes CONTINENT and COUNTRYPREFIX optional; the importer fills them.
+
+    A live contact gets them when the callsign is checked.  An imported log has
+    not been through that, so the importer supplies what the file did not.
+    """
+    import re
+
+    case = next(case for case in CASES if case.id == "ok1wc/K6GTE")
+    text = case.adif.read_text(encoding="ascii", errors="replace")
+    for field in ("COUNTRYPREFIX", "CONTINENT", "APP_N1MM_CONTINENT", "WPXPREFIX"):
+        text = re.sub(rf"<{field}:\d+>[^<]*", "", text)
+
+    fixture_dir = tmp_path / "stripped"
+    fixture_dir.mkdir()
+    (fixture_dir / f"{case.name}.adif").write_text(text, encoding="ascii")
+    (fixture_dir / f"{case.name}.json").write_text(
+        case.config.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    stripped = Case(case.contest, case.name, fixture_dir)
+
+    home = tmp_path / "fill-home"
+    home.mkdir()
+    harness = ContestHarness(stripped.contest, stripped, home, monkeypatch)
+    plugin_common.import_adif(harness)
+
+    rows = harness.database.fetch_all_contacts_asc()
+    assert rows
+    assert all(row.get("Continent") for row in rows)
+    assert all(row.get("CountryPrefix") for row in rows)
+    assert all(row.get("WPXPrefix") for row in rows)
+
+
+def test_adif_import_refreshes_spots(headless, monkeypatch):
+    case = CASES[0]
+    harness = ContestHarness(case.contest, case, headless, monkeypatch)
+    called = []
+    harness.spots = SimpleNamespace(refresh=lambda: called.append(True))
+
+    plugin_common.import_adif(harness)
+
+    assert called == [True]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])

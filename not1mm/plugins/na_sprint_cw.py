@@ -84,12 +84,12 @@ CALLSIGN_RE = re.compile(
 # ---------------------------------------------------------------------------
 
 
-def _entity(parent, call: str) -> tuple:
+def _entity(lookup, call: str) -> tuple:
     """Return (continent, primary_pfx) for a callsign, or ("", "")."""
-    if not call or not hasattr(parent, "cty_lookup"):
+    if not call or lookup is None:
         return ("", "")
     try:
-        result = parent.cty_lookup(call)
+        result = lookup(call)
         if result:
             item = result.get(next(iter(result)))
             return (item.get("continent", ""), item.get("primary_pfx", ""))
@@ -235,18 +235,18 @@ def _my_name_loc(parent) -> tuple:
     return (my_name, normalize_location(my_loc))
 
 
-def _qso_points(parent, call: str, band: str, is_dupe: bool) -> int:
-    if is_dupe:
+def _qso_points(contact, station) -> int:
+    """1 point for a valid QSO; a non-NA operator scores only NA contacts."""
+    if str(contact.get("Band", "")) not in SPRINT_BANDS:
         return 0
-    if str(band) not in SPRINT_BANDS:
-        return 0
-    my_cont, my_pfx = _entity(
-        parent, (getattr(parent, "station", {}) or {}).get("Call", "")
-    )
-    if not my_cont or _is_na(my_cont, my_pfx):
+    my_cont = station.get("Continent", "")
+    if not my_cont or _is_na(my_cont, station.get("CountryPrefix", "")):
         return 1
-    his_cont, his_pfx = _entity(parent, call)
-    return 1 if _is_na(his_cont, his_pfx) else 0
+    return (
+        1
+        if _is_na(contact.get("Continent", ""), contact.get("CountryPrefix", ""))
+        else 0
+    )
 
 
 class Contest(ContestBase):
@@ -381,15 +381,9 @@ S&P  F5:      {MYCALL}
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}
 
-    def points(self):
+    def points(self, contact):
         """1 point for a valid QSO; a non-NA operator scores only NA contacts."""
-        parent = self.parent
-        return _qso_points(
-            parent,
-            parent.contact.get("Call", ""),
-            parent.contact.get("Band", ""),
-            parent.contact_is_dupe > 0,
-        )
+        return _qso_points(contact, self.station_info)
 
     def mult_sql(self, slot):
         """Only a contact that scored a point and has a location counts."""
@@ -426,11 +420,9 @@ S&P  F5:      {MYCALL}
             except (TypeError, ValueError):
                 pass
 
-        continent, pfx = _entity(parent, call)
-        if not pfx:
-            continent = contact.get("Continent", "")
-            pfx = contact.get("CountryPrefix", "")
-        contact["Exchange1"] = mult_key(loc, continent, pfx)
+        contact["Exchange1"] = mult_key(
+            loc, contact.get("Continent", ""), contact.get("CountryPrefix", "")
+        )
         self.mark_multipliers()
 
         was_run = bool(contact.get("IsRunQSO", False))
@@ -452,13 +444,15 @@ S&P  F5:      {MYCALL}
             band = str(contact.get("Band", ""))
             is_dupe = (call, band) in worked
             worked.add((call, band))
-            contact["Points"] = _qso_points(parent, call, band, is_dupe)
+            contact["Points"] = (
+                0 if is_dupe else _qso_points(contact, self.station_info)
+            )
 
-            continent, pfx = _entity(parent, call)
-            if not pfx:
-                continent = contact.get("Continent", "")
-                pfx = contact.get("CountryPrefix", "")
-            key = mult_key(contact.get("Sect", ""), continent, pfx)
+            key = mult_key(
+                contact.get("Sect", ""),
+                contact.get("Continent", ""),
+                contact.get("CountryPrefix", ""),
+            )
             contact["Exchange1"] = key
             if key and contact["Points"] > 0 and key not in mults_seen:
                 contact["IsMultiplier1"] = 1
@@ -483,31 +477,6 @@ S&P  F5:      {MYCALL}
     def cabrillo_category_mode(self) -> str:
         """The Sprint is one mode: the contest's own, not the setup's."""
         return self.Mode
-
-    def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode codes: RTTY and its relatives are ``RY``."""
-        mode = (mode or "").strip()
-        if mode in ("CW", "CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "SSB", "AM", "FM"):
-            return "PH"
-        if mode in (
-            "RTTY",
-            "RTTY-R",
-            "LSB-D",
-            "USB-D",
-            "AM-D",
-            "FM-D",
-            "DIGI-U",
-            "DIGI-L",
-            "RTTYR",
-            "PKTLSB",
-            "PKTUSB",
-            "FSK",
-            "FSK-R",
-        ):
-            return "RY"
-        return mode
 
     def cabrillo_qso_line(self, contact):
         """The Sprint line: both exchanges, in four parts."""

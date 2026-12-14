@@ -8,6 +8,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest, output_cabrillo_line
 from not1mm.plugins.euhfc import Contest
+from contest_harness import points_of
 
 
 def _make_parent(contact=None, is_dupe=0, mult_count=0, fetch_points=None):
@@ -16,7 +17,7 @@ def _make_parent(contact=None, is_dupe=0, mult_count=0, fetch_points=None):
         contact = {}
     parent = SimpleNamespace()
     parent.contact = contact
-    parent.contact_is_dupe = is_dupe
+    parent.is_dupe = is_dupe
     parent.station = {"Call": "S51ZZ"}
     parent.contest_settings = {"SentExchange": "82"}
     parent.pref = {"contest": "1"}
@@ -43,19 +44,14 @@ def test_class_metadata():
 
 def test_points_eu_non_dupe_returns_one():
     contest, _ = _contest(contact={"Continent": "EU"}, is_dupe=0)
-    assert contest.points() == 1
-
-
-def test_points_dupe_returns_zero():
-    contest, _ = _contest(contact={"Continent": "EU"}, is_dupe=1)
-    assert contest.points() == 0
+    assert points_of(contest) == 1
 
 
 @pytest.mark.parametrize("continent", ["NA", "SA", "AS", "AF", "OC", ""])
 def test_points_non_eu_returns_zero(continent):
     """Rule 1: only continental Europe contacts count."""
     contest, _ = _contest(contact={"Continent": continent}, is_dupe=0)
-    assert contest.points() == 0
+    assert points_of(contest) == 0
 
 
 def test_show_mults_is_per_band_only():

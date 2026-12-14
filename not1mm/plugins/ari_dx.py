@@ -82,22 +82,10 @@ class Contest(ContestBase):
     MultSqlString2 = "CountryPrefix"
     IsMult2Per = 1
 
-    def _entity(self, call):
-        """The cty.dat entry for *call*, or None."""
-        result = self.parent.cty_lookup(call)
-        if result is None:
-            return None
-        return result.get(next(iter(result)))
-
-    def points(self):
+    def points(self, contact):
         """Points for the contact being logged (rule 8)."""
-        if self.parent.contact_is_dupe > 0:
-            return 0
-
-        me = self._entity(self.parent.station.get("Call", "")) or {}
-        them = self._entity(self.parent.contact.get("Call", "")) or {}
-        my_country = me.get("primary_pfx", "")
-        their_country = them.get("primary_pfx", "")
+        my_country = self.station_info.get("CountryPrefix", "")
+        their_country = contact.get("CountryPrefix", "")
 
         # Two Italian stations may not work each other.  Sardinia is IS, not
         # IS0, so it is matched here as well.
@@ -107,7 +95,7 @@ class Contest(ContestBase):
             return 0
         if their_country in _ITALIAN_PREFIXES:
             return 10
-        if me.get("continent", "") != them.get("continent", ""):
+        if self.station_info.get("Continent", "") != contact.get("Continent", ""):
             return 3
         return 1
 

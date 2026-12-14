@@ -11,6 +11,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 
 class Contest(ContestBase):
@@ -85,7 +86,7 @@ class Contest(ContestBase):
         frequency = str(round(contact.get("Freq", "0"))).rjust(5)
         sent = parent.contest_settings.get("SentExchange", "").ljust(9).upper()
         return (
-            f"QSO: {frequency} {self._fd_mode(contact.get('Mode', ''))} "
+            f"QSO: {frequency} {self.cabrillo_mode(contact.get('Mode', ''))} "
             f"{loggeddate} {loggedtime} "
             f"{contact.get('StationPrefix', '').ljust(13)} "
             f"{sent}"
@@ -94,15 +95,11 @@ class Contest(ContestBase):
             f"{str(contact.get('Sect', '')).ljust(6)}"
         )
 
-    def _fd_mode(self, mode):
-        """The Cabrillo mode code: CW, PH or DG."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "FM"):
-            return "PH"
-        if mode in ("FT8", "FT4", "RTTY"):
+    def cabrillo_mode(self, mode: str) -> str:
+        """Every digital mode is ``DG`` here; the rest is the base mapping."""
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "DG"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def ft8_handler(self, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""

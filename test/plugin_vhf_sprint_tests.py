@@ -10,11 +10,12 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 
 def _ctx(band, nr="FN31", my_grid="DM13", dupe=0):
     return SimpleNamespace(
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
         contact={"Band": band, "NR": nr},
         station={"GridSquare": my_grid},
     )
@@ -33,19 +34,15 @@ def _ctx(band, nr="FN31", my_grid="DM13", dupe=0):
     ],
 )
 def test_low_bands_score_one_point(band, expected):
-    assert load_contest("vhf_sprint", _ctx(band)).points() == expected
+    assert points_of(load_contest("vhf_sprint", _ctx(band))) == expected
 
 
 @pytest.mark.parametrize("band", [902.0, 1296.0, 2300.0, 10368.0])
 def test_microwave_scores_the_distance(band):
     # DM13 to FN31 is 3965 km - the Microwave Sprint is distance based, not
     # one point.
-    assert load_contest("vhf_sprint", _ctx(band)).points() == 3965
+    assert points_of(load_contest("vhf_sprint", _ctx(band))) == 3965
 
 
 def test_microwave_has_a_minimum_of_one():
-    assert load_contest("vhf_sprint", _ctx(1296.0, nr="DM13")).points() == 1
-
-
-def test_a_duplicate_scores_nothing():
-    assert load_contest("vhf_sprint", _ctx(144.0, dupe=1)).points() == 0
+    assert points_of(load_contest("vhf_sprint", _ctx(1296.0, nr="DM13"))) == 1

@@ -40,15 +40,12 @@ logger = logging.getLogger(__name__)
 # UA = European Russia, UA9 = Asiatic Russia, UA2 = Kaliningrad.
 RUSSIA_PREFIXES = ("UA", "UA9", "UA2")
 
-# Entity names used by the country file (cty.json / CTY).
-RUSSIA_ENTITIES = ("European Russia", "Asiatic Russia", "Kaliningrad")
-
 # Official C1/C2 list of rare DX entities that earn 10 points for a cross
-# continent QSO from a Russian station.  Populate this set from the current
-# year's rules; the values change from year to year.
+# continent QSO from a Russian station.  Populate this set with the entities'
+# primary prefixes from the current year's rules; the values change annually.
 SPECIAL_DX = {
-    # "Vatican",
-    # "Banaba Island",
+    # "HV",
+    # "T33",
 }
 
 # The Russian prefixes as a SQL list, for the district key.
@@ -74,15 +71,6 @@ def country_mult_prefix(prefix: str) -> str:
 def is_maritime_mobile(call: str) -> bool:
     """Return whether a callsign ends with the maritime-mobile suffix."""
     return call.strip().upper().endswith("/MM")
-
-
-def my_station_is_russian(parent) -> bool:
-    """Return True if the operating station is located in Russia."""
-    result = parent.cty_lookup(parent.station.get("Call", ""))
-    if result is None:
-        return False
-    item = result.get(next(iter(result)))
-    return item.get("entity", "") in RUSSIA_ENTITIES
 
 
 class Contest(ContestBase):
@@ -133,17 +121,11 @@ class Contest(ContestBase):
 
     def am_russian(self) -> bool:
         """True when the entrant is a Russian station."""
-        return my_station_is_russian(self.parent)
+        return is_russian_prefix(self.station_info.get("CountryPrefix", ""))
 
     def his_prefix(self, contact) -> str:
-        """The worked station's prefix, from the contact or from cty."""
-        countryprefix = contact.get("CountryPrefix", "")
-        if not countryprefix:
-            result = self.parent.cty_lookup(contact.get("Call", ""))
-            if result:
-                item = result.get(next(iter(result)))
-                countryprefix = item.get("primary_pfx", "")
-        return countryprefix
+        """The worked station's prefix, as the log stores it."""
+        return str(contact.get("CountryPrefix", "") or "")
 
     def my_sent_exchange(self) -> str:
         """The exchange this station transmits.
@@ -179,7 +161,7 @@ class Contest(ContestBase):
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
         parent.contact["IsMultiplier1"] = 0
         parent.contact["IsMultiplier2"] = 0
-        if parent.contact_is_dupe == 0:
+        if not parent.is_dupe:
             self.mark_multipliers()
 
     def mult_value(self, slot, contact):
@@ -213,36 +195,18 @@ class Contest(ContestBase):
         """The score page's two rows, under the names this contest used."""
         return {"country": self._mult_count(2), "rda": self._mult_count(1)}
 
-    def points(self):
+    def points(self, contact):
         """The Russian/foreign ladder; a non-Russian to non-Russian QSO is nothing."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-
-        call = parent.contact.get("Call", "")
-
-        mycountry = ""
-        mycontinent = ""
-        hiscountry = ""
-        hiscontinent = ""
-
-        result = parent.cty_lookup(parent.station.get("Call", ""))
-        if result is not None:
-            item = result.get(next(iter(result)))
-            mycountry = item.get("entity", "")
-            mycontinent = item.get("continent", "")
-
-        result = parent.cty_lookup(call)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            hiscountry = item.get("entity", "")
-            hiscontinent = item.get("continent", "")
+        mycountry = self.station_info.get("CountryPrefix", "")
+        mycontinent = self.station_info.get("Continent", "")
+        hiscountry = contact.get("CountryPrefix", "")
+        hiscontinent = contact.get("Continent", "")
 
         if not hiscountry:
             return 0
 
-        his_is_russian = hiscountry in RUSSIA_ENTITIES
-        my_is_russian = mycountry in RUSSIA_ENTITIES
+        his_is_russian = is_russian_prefix(hiscountry)
+        my_is_russian = is_russian_prefix(mycountry)
 
         if my_is_russian:
             # Russian station

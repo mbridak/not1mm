@@ -4,32 +4,17 @@ Find rules at: https://www.cqwwrtty.com/rules.htm
 
 80-10m, once per band.  A contact inside a country is worth 1 point, 2 within
 a continent and 3 across continents.  A W/VE station sends its state or VE
-area beside the zone, and the multipliers are each US state or VE area, each
-DXCC country and each CQ zone, all once per band.
+area beside the zone, and the multipliers are each CQ zone, each DXCC country
+and each W/VE state or VE area, all once per band.
 """
 
 import logging
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 logger = logging.getLogger(__name__)
-
-# The modes the sponsor wants written as RY; the rest of the Cabrillo mode
-# table is the base's.
-RTTY_MODES = (
-    "RTTY",
-    "RTTY-R",
-    "LSB-D",
-    "USB-D",
-    "AM-D",
-    "FM-D",
-    "DIGI-U",
-    "DIGI-L",
-    "RTTYR",
-    "PKTLSB",
-    "PKTUSB",
-)
 
 
 class Contest(ContestBase):
@@ -74,24 +59,29 @@ Please make sure you set the Mode to RTTY Above."""
         "Rcv",
         "SentNr",
         "ZN",
+        "M1",
+        "M2",
         "Exchange1",
+        "M3",
         "PTS",
     ]
-    # Each country, each W/VE state or VE area, and each zone, once per band.
+    # Each zone, each country and each W/VE QTH, once per band.
     NumMults = 3
-    Multiplier1Name = "Country"
-    MultSqlString = "CountryPrefix"
+    Multiplier1Name = "CQ Zone"
+    MultSqlString = "CQZONE"
     IsMult1Per = 1
-    Multiplier2Name = "State/VE area"
-    MultSqlString2 = "Exchange"
+    Multiplier2Name = "Country"
+    MultSqlString2 = "CountryPrefix"
     IsMult2Per = 1
-    Multiplier3Name = "CQ Zone"
-    MultSqlString3 = "CQZONE"
+    Multiplier3Name = "State/VE area"
+    MultSqlString3 = "Exchange"
     IsMult3Per = 1
 
     def mult_value(self, slot, contact):
-        """The country, the W/VE QTH, and the zone."""
+        """The zone, the country, and the W/VE QTH."""
         if slot == 1:
+            return super().mult_value(slot, contact)
+        if slot == 2:
             call = str(contact.get("Call", "")).upper()
             if call.endswith("/MM") or call.startswith("MM/"):
                 return None
@@ -99,7 +89,7 @@ Please make sure you set the Mode to RTTY Above."""
             if prefix == "I" and call[:3] in ("IG9", "IH9"):
                 prefix = call[:3]
             return prefix
-        if slot == 2:
+        if slot == 3:
             # Alaska and Hawaii are country multipliers only, never QTH ones.
             qth = str(contact.get("Exchange1", "")).upper().strip()
             if not qth or qth == "DX" or qth in ("AK", "HI"):
@@ -110,6 +100,8 @@ Please make sure you set the Mode to RTTY Above."""
     def mult_sql(self, slot):
         """The same keys as SQL, for counting the log."""
         if slot == 1:
+            return super().mult_sql(slot)
+        if slot == 2:
             return (
                 "CASE WHEN Call LIKE '%/MM' OR Call LIKE 'MM/%' THEN NULL "
                 "WHEN CountryPrefix = 'I' "
@@ -117,7 +109,7 @@ Please make sure you set the Mode to RTTY Above."""
                 "THEN upper(substr(Call, 1, 3)) "
                 "ELSE CountryPrefix END"
             )
-        if slot == 2:
+        if slot == 3:
             return (
                 "CASE WHEN upper(trim(Exchange1)) "
                 "IN ('', 'DX', 'AK', 'HI') THEN NULL "
@@ -125,41 +117,51 @@ Please make sure you set the Mode to RTTY Above."""
             )
         return super().mult_sql(slot)
 
-    def get_mults(self):
-        """The score page's two rows: countries (with the QTHs) and zones.
+    def prefill_contact(self, call, band=None, mode=None, fields=None):
+        """Offer the recalled zone and, for W/VE, the QTH in their boxes.
 
-        The count is the same as the module's; splitting the QTHs into a
-        ``state`` row of their own is the score-breakdown work, not this.
+        N1MM's zone box is ``Exchange1Text`` and the QTH box is ``SectText``,
+        while the logged row keeps the zone in ``ZN`` and the QTH in
+        ``Exchange1``, so this names the boxes rather than the columns.
+        Only a W/VE station sends a QTH; everyone else's box stays blank, and
+        a legacy ``DX`` in the log is not offered either.
         """
+        zone = fields.get("ZN")
+        qth = ""
+        if fields.get("CountryPrefix", "") in ("K", "VE"):
+            qth = (
+                str(fields.get("Exchange1") or fields.get("State") or "")
+                .strip()
+                .upper()
+            )
+            if qth == "DX":
+                qth = ""
         return {
-            "country": self._mult_count(1) + self._mult_count(2),
-            "zone": self._mult_count(3),
+            "Exchange1Text": str(zone) if zone else "",
+            "SectText": qth,
         }
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
-        """Offer the recalled zone in the received-exchange box."""
-        zone = fields.get("ZN")
-        return {"Exchange1": str(zone) if zone else ""}
-
     def set_contact_vars(self):
-        """The reports, the zone, the state/VE area and the sent exchange."""
+        """The reports, the zone, the state/VE area and the sent exchange.
+
+        A station outside W/VE has no QTH, so ``Exchange1`` stays blank; the
+        Cabrillo line writes the ``DX`` placeholder the sponsor wants.
+        """
         parent = self.parent
         parent.contact["SNT"] = parent.fields.SNTText.text()
         parent.contact["RCV"] = parent.fields.RCVText.text()
         parent.contact["ZN"] = parent.fields.Exchange1Text.text()
-        parent.contact["Exchange1"] = parent.fields.SectText.text() or "DX"
+        parent.contact["Exchange1"] = parent.fields.SectText.text().strip().upper()
         sent = parent.contest_settings.get("SentExchange", 0)
         if " " in str(sent):
             parent.contact["SentNr"] = sent
         else:
             parent.contact["SentNr"] = f"{sent} DX"
-
-    def recalculate_mults(self):
-        """No marks: the multipliers are counted from the log (see show_mults)."""
+        self.mark_multipliers()
 
     def cabrillo_mode(self, mode: str) -> str:
         """The digital modes the sponsor spells RY."""
-        if mode.strip() in RTTY_MODES:
+        if normalize_mode(mode) in DIGITAL_MODES:
             return "RY"
         return super().cabrillo_mode(mode)
 
@@ -169,7 +171,7 @@ Please make sure you set the Mode to RTTY Above."""
         loggeddate = the_date_and_time[:10]
         loggedtime = the_date_and_time[11:13] + the_date_and_time[14:16]
         frequency = str(round(contact.get("Freq", "0"))).rjust(5)
-        exchange1 = contact.get("Exchange1", "")
+        exchange1 = str(contact.get("Exchange1", "") or "").upper()
         if exchange1 == "":
             exchange1 = "DX"
         return (
@@ -192,7 +194,7 @@ Please make sure you set the Mode to RTTY Above."""
         parent.contact["Call"] = the_packet.get("CALL", "")
         parent.contact["SNT"] = parent.fields.SNTText.text()
         parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip()
+        parent.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip().upper()
         parent.contact["ZN"] = the_packet.get("CQZ", "")
         parent.contact["Mode"] = the_packet.get("MODE", "ERR")
         parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
@@ -203,7 +205,7 @@ Please make sure you set the Mode to RTTY Above."""
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
         parent.fields.Exchange1Text.setText(str(the_packet.get("CQZ", "ERR")))
-        parent.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip())
+        parent.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip().upper())
         parent.save_contact()
 
     def process_esm(self, new_focused_widget=None, with_enter=False):
@@ -247,16 +249,16 @@ Please make sure you set the Mode to RTTY Above."""
                     buttons_to_send.append(parent.esm_dict["EXCH"])
 
             elif focused in (parent.fields.Exchange1Text, parent.fields.SectText):
-                needs_qth = (
-                    parent.contact.get("Continent", "") == "NA"
-                    and parent.fields.SectText.text() == ""
-                )
+                # Only a continental USA or Canadian station sends a QTH;
+                # Alaska, Hawaii and the rest of North America send only the
+                # zone.
+                sends_qth = parent.contact.get("CountryPrefix", "") in ("K", "VE")
+                needs_qth = sends_qth and parent.fields.SectText.text() == ""
                 if needs_qth or parent.fields.Exchange1Text.text() == "":
                     parent.make_button_green(parent.esm_dict["AGN"])
                     buttons_to_send.append(parent.esm_dict["AGN"])
                 elif parent.fields.Exchange1Text.text().isnumeric() and (
-                    parent.fields.SectText.text().isalpha()
-                    or parent.contact.get("Continent", "") != "NA"
+                    parent.fields.SectText.text().isalpha() or not sends_qth
                 ):
                     self._resend_corrected_call(buttons_to_send)
                     parent.make_button_green(parent.esm_dict["QRZ"])
@@ -287,15 +289,13 @@ Please make sure you set the Mode to RTTY Above."""
                     buttons_to_send.append(parent.esm_dict["MYCALL"])
 
             elif focused in (parent.fields.Exchange1Text, parent.fields.SectText):
-                if (
-                    parent.fields.SectText.text() == ""
-                    or parent.fields.Exchange1Text.text() == ""
-                ):
+                sends_qth = parent.contact.get("CountryPrefix", "") in ("K", "VE")
+                needs_qth = sends_qth and parent.fields.SectText.text() == ""
+                if needs_qth or parent.fields.Exchange1Text.text() == "":
                     parent.make_button_green(parent.esm_dict["AGN"])
                     buttons_to_send.append(parent.esm_dict["AGN"])
-                elif (
-                    parent.fields.Exchange1Text.text().isnumeric()
-                    and parent.fields.SectText.text().isalpha()
+                elif parent.fields.Exchange1Text.text().isnumeric() and (
+                    parent.fields.SectText.text().isalpha() or not sends_qth
                 ):
                     parent.make_button_green(parent.esm_dict["EXCH"])
                     buttons_to_send.append(parent.esm_dict["EXCH"])
@@ -337,4 +337,6 @@ Please make sure you set the Mode to RTTY Above."""
             if parent.fields.Exchange1Text.text() == "":
                 parent.fields.Exchange1Text.setText(f"{result.get('CQZone', '')}")
             if parent.fields.SectText.text() == "":
-                parent.fields.SectText.setText(f"{result.get('State', '')}")
+                parent.fields.SectText.setText(
+                    f"{result.get('State', '')}".strip().upper()
+                )

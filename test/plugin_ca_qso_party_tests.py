@@ -3,6 +3,7 @@ from not1mm.lib.contest import load_contest
 from not1mm.plugins import ca_qso_party
 from not1mm.plugins.ca_qso_party import Contest
 from types import SimpleNamespace
+from contest_harness import points_of
 
 
 @pytest.mark.parametrize(
@@ -120,7 +121,7 @@ def _ctx(state, exchange, dupe=0):
     return SimpleNamespace(
         station={"State": state},
         contact={"Exchange1": exchange, "Mode": "CW"},
-        contact_is_dupe=dupe,
+        is_dupe=dupe,
     )
 
 
@@ -156,8 +157,4 @@ def test_multiplier_key(state, exchange, expected):
     ],
 )
 def test_points(state, exchange, expected):
-    assert load_contest("ca_qso_party", _ctx(state, exchange)).points() == expected
-
-
-def test_a_duplicate_scores_nothing():
-    assert load_contest("ca_qso_party", _ctx("CA", "SCLA", dupe=1)).points() == 0
+    assert points_of(load_contest("ca_qso_party", _ctx(state, exchange))) == expected

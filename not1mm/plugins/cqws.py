@@ -101,11 +101,9 @@ class Contest(ContestBase):
             return "CASE WHEN Points > 0 THEN NR END"
         return super().mult_sql(slot)
 
-    def points(self):
-        """The station type sets the points; a dupe is worth nothing."""
-        if self.parent.contact_is_dupe:
-            return 0
-        return STATION_POINTS.get(str(self.parent.contact.get("NR", "")).upper(), 0)
+    def points(self, contact):
+        """The station type sets the points."""
+        return STATION_POINTS.get(str(contact.get("NR", "")).upper(), 0)
 
     def set_contact_vars(self):
         """The reports and the station type; this contest marks no multipliers."""

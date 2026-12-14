@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 
 def _contest(ours, nr):
@@ -19,7 +20,7 @@ def _contest(ours, nr):
     parent = SimpleNamespace(
         contest_settings={"PowerCategory": ours},
         contact={"NR": nr},
-        contact_is_dupe=0,
+        is_dupe=0,
     )
     return load_contest("agcw_qrp", parent)
 
@@ -46,18 +47,12 @@ def _contest(ours, nr):
     ],
 )
 def test_power_class_points(ours, nr, expected):
-    assert _contest(ours, nr).points() == expected
+    assert points_of(_contest(ours, nr)) == expected
 
 
 def test_an_empty_exchange_does_not_crash():
     # An unparsable exchange is assumed to be QRO.  This used to raise
     # NameError: pwr_class was only bound inside the "there is an exchange"
     # branch and then read outside it.
-    assert _contest("HIGH", "").points() == 0
-    assert _contest("QRP", "").points() == 2
-
-
-def test_a_duplicate_scores_nothing():
-    contest = _contest("QRP", "002/QRP/2345")
-    contest.parent.contact_is_dupe = 1
-    assert contest.points() == 0
+    assert points_of(_contest("HIGH", "")) == 0
+    assert points_of(_contest("QRP", "")) == 2

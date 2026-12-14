@@ -10,26 +10,38 @@ import pytest
 
 from not1mm.lib.contest import load_contest
 from not1mm.plugins.rda_contest import country_mult_prefix
+from contest_harness import points_of
 
-# call -> (entity, continent), the fields the country file gives.
+# call -> (entity, continent, primary prefix), the fields the country file gives.
 _ENTITIES = {
-    "K6GTE": ("United States", "NA"),
-    "UA3ABC": ("European Russia", "EU"),
-    "UA9ABC": ("Asiatic Russia", "AS"),
-    "UA2ABC": ("Kaliningrad", "EU"),
-    "DL1ABC": ("Fed. Rep. of Germany", "EU"),
-    "N0AX": ("United States", "NA"),
+    "K6GTE": ("United States", "NA", "K"),
+    "UA3ABC": ("European Russia", "EU", "UA"),
+    "UA9ABC": ("Asiatic Russia", "AS", "UA9"),
+    "UA2ABC": ("Kaliningrad", "EU", "UA2"),
+    "DL1ABC": ("Fed. Rep. of Germany", "EU", "DL"),
+    "N0AX": ("United States", "NA", "K"),
 }
+
+
+def _facts(call):
+    entity, continent, primary_pfx = _ENTITIES[call]
+    return {"Continent": continent, "CountryPrefix": primary_pfx}
 
 
 def _ctx(my_call, his_call, dupe=0):
     def cty(call):
-        entity, continent = _ENTITIES[call]
-        return {"0": {"entity": entity, "continent": continent}}
+        entity, continent, primary_pfx = _ENTITIES[call]
+        return {
+            "0": {
+                "entity": entity,
+                "continent": continent,
+                "primary_pfx": primary_pfx,
+            }
+        }
 
     return SimpleNamespace(
-        contact_is_dupe=dupe,
-        contact={"Call": his_call},
+        is_dupe=dupe,
+        contact={"Call": his_call, **_facts(his_call)},
         station={"Call": my_call},
         cty_lookup=cty,
     )
@@ -55,11 +67,7 @@ def _ctx(my_call, his_call, dupe=0):
     ],
 )
 def test_points(my_call, his_call, expected):
-    assert load_contest("rda_contest", _ctx(my_call, his_call)).points() == expected
-
-
-def test_a_duplicate_scores_nothing():
-    assert load_contest("rda_contest", _ctx("K6GTE", "UA3ABC", dupe=1)).points() == 0
+    assert points_of(load_contest("rda_contest", _ctx(my_call, his_call))) == expected
 
 
 @pytest.mark.parametrize(

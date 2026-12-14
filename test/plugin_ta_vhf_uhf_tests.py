@@ -9,11 +9,12 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import load_contest
+from contest_harness import points_of
 
 
 def _ctx(band, mode, grid="KN50", my_grid="KN41"):
     return SimpleNamespace(
-        contact_is_dupe=0,
+        is_dupe=0,
         contact={"Band": band, "Exchange1": grid, "Mode": mode},
         station={"GridSquare": my_grid},
     )
@@ -39,10 +40,4 @@ def _ctx(band, mode, grid="KN50", my_grid="KN41"):
     ],
 )
 def test_band_and_mode_multipliers(band, mode, expected):
-    assert load_contest("ta_vhf_uhf_contest", _ctx(band, mode)).points() == expected
-
-
-def test_a_duplicate_scores_nothing():
-    ctx = _ctx(144.0, "CW")
-    ctx.contact_is_dupe = 1
-    assert load_contest("ta_vhf_uhf_contest", ctx).points() == 0
+    assert points_of(load_contest("ta_vhf_uhf_contest", _ctx(band, mode))) == expected

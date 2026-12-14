@@ -56,18 +56,12 @@ class Contest(ContestBase):
     MultSqlString = "NR"
     IsMult1Per = 3
 
-    def points(self):
+    def points(self, contact):
         """20 for a RAC official station, 10 for Canada, 2 for anywhere else."""
-        if self.parent.contact_is_dupe:
-            return 0
-        call = self.parent.contact.get("Call", "")
-        if call in RAC_OFFICIAL_STATIONS:
+        if contact.get("Call", "") in RAC_OFFICIAL_STATIONS:
             return 20
-        result = self.parent.cty_lookup(call)
-        if result is not None:
-            item = result.get(next(iter(result)))
-            if item.get("entity", "") == "Canada":
-                return 10
+        if contact.get("CountryPrefix", "") == "VE":
+            return 10
         return 2
 
     def mult_value(self, slot, contact):

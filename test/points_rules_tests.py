@@ -8,6 +8,7 @@ import pytest
 
 from not1mm.lib.parse_udc import contest_from_udc, parse_udc_text, validate_udc
 from not1mm.lib.points_rules import PointsRulesError, parse_points, score
+from contest_harness import points_of
 
 LOOKUP = {
     "K1ABC": {"primary_pfx": "K", "continent": "NA", "cq": 5, "itu": 8},
@@ -293,14 +294,11 @@ def test_a_rule_list_replaces_the_plain_points(monkeypatch):
     contest.parent = SimpleNamespace(
         contact=contact(Band=3.5),
         station=station(),
-        contact_is_dupe=0,
+        is_dupe=0,
         cty_lookup=lookup,
         contest_settings={"SentExchange": ""},
     )
-    assert contest.points() == 2
-
-    contest.parent.contact_is_dupe = 1
-    assert contest.points() == 0
+    assert points_of(contest) == 2
 
 
 def test_a_plain_number_keeps_the_simple_path():

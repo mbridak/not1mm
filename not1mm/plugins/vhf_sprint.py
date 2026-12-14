@@ -12,6 +12,7 @@ Only the parts that differ from :mod:`not1mm.lib.contest` are here.
 
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.ham_utility import band_mhz_of, distance, get_logged_band
+from not1mm.lib.modes import DIGITAL_MODES, normalize_mode
 
 
 class Contest(ContestBase):
@@ -64,17 +65,14 @@ class Contest(ContestBase):
         parent.contact["SentNr"] = parent.fields.SntNrText.text()
         parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
 
-    def points(self):
+    def points(self, contact):
         """One point a contact below 902 MHz, the distance above it."""
-        parent = self.parent
-        if parent.contact_is_dupe > 0:
-            return 0
-        band = band_mhz_of(parent.contact.get("Band"))
+        band = band_mhz_of(contact.get("Band"))
         if band in (50.0, 144.0, 222.0, 432.0):
             return 1
         if band in (902.0, 1296.0) or band >= 2300.0:
-            their_grid = str(parent.contact.get("NR", "") or "").upper()
-            return max(1, distance(parent.station.get("GridSquare", ""), their_grid))
+            their_grid = str(contact.get("NR", "") or "").upper()
+            return max(1, distance(self.station_info.get("GridSquare", ""), their_grid))
         return 0
 
     def cabrillo_qso_line(self, contact):
@@ -93,24 +91,13 @@ class Contest(ContestBase):
         )
 
     def cabrillo_mode(self, mode: str) -> str:
-        """The sponsor's mode codes: the digital modes are ``DG``."""
-        if mode in ("CW-U", "CW-L", "CW-R", "CWR"):
-            return "CW"
-        if mode in ("LSB", "USB", "AM"):
-            return "PH"
-        if mode in (
-            "FT8",
-            "FT4",
-            "RTTY",
-            "PSK31",
-            "FSK441",
-            "MSK144",
-            "JT65",
-            "JT9",
-            "Q65",
-        ):
+        """The sponsor's mode codes: FM is its own mode, digital is ``DG``."""
+        mode = normalize_mode(mode)
+        if mode == "FM":
+            return "FM"
+        if mode in DIGITAL_MODES:
             return "DG"
-        return mode
+        return super().cabrillo_mode(mode)
 
     def recalculate_mults(self):
         """The module never marked its multipliers; the count reads the log."""

@@ -136,7 +136,7 @@ def _run_fields(plugin, values, mode="CW", station=None):
     parent = SimpleNamespace(
         fields=fields,
         contact={"Call": "K1ABC", "Band": "7.0", "Mode": mode},
-        contact_is_dupe=0,
+        is_dupe=0,
         callsign=FakeLineEdit("K1ABC"),
         exch_label=FakeLineEdit(),
         history_info=FakeLineEdit(),

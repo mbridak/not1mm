@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import cty_facts, cty_lookup, points_of
 from not1mm.lib.contest import load_contest
 
 PLUGINS = ["ref_cw", "ref_ssb"]
@@ -21,9 +21,9 @@ PLUGINS = ["ref_cw", "ref_ssb"]
 def _ctx(mycall, hiscall, is_dupe=0):
     """Minimal fake main window for the contest's points()."""
     return SimpleNamespace(
-        contact_is_dupe=is_dupe,
+        is_dupe=is_dupe,
         station={"Call": mycall},
-        contact={"Call": hiscall},
+        contact={"Call": hiscall, **cty_facts(hiscall)},
         cty_lookup=cty_lookup,
     )
 
@@ -48,12 +48,7 @@ def _ctx(mycall, hiscall, is_dupe=0):
     ],
 )
 def test_points(plugin, mycall, hiscall, expected):
-    assert load_contest(plugin, _ctx(mycall, hiscall)).points() == expected
-
-
-@pytest.mark.parametrize("plugin", PLUGINS)
-def test_dupe_scores_nothing(plugin):
-    assert load_contest(plugin, _ctx("F5ABC", "F6XYZ", is_dupe=1)).points() == 0
+    assert points_of(load_contest(plugin, _ctx(mycall, hiscall))) == expected
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)

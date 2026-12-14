@@ -13,11 +13,12 @@ from types import SimpleNamespace
 import pytest
 
 from not1mm.lib.contest import contest_metadata, load_contest
+from contest_harness import points_of
 
 
 def _contest(mode, is_dupe=0):
     """The contest bound to a stand-in main window."""
-    parent = SimpleNamespace(contact_is_dupe=is_dupe, contact={"Mode": mode})
+    parent = SimpleNamespace(is_dupe=is_dupe, contact={"Mode": mode})
     return load_contest("ari_40_80", parent)
 
 
@@ -42,11 +43,7 @@ def _contest(mode, is_dupe=0):
     ],
 )
 def test_points(mode, expected):
-    assert _contest(mode).points() == expected
-
-
-def test_dupe_scores_nothing():
-    assert _contest("CW", is_dupe=1).points() == 0
+    assert points_of(_contest(mode)) == expected
 
 
 def test_cabrillo_name():
