@@ -13,7 +13,7 @@ import platform
 import sqlite3
 from datetime import UTC, datetime
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 
 from not1mm.lib import contact_info
 from not1mm.lib.ham_utility import band2banddef, khz2banddef, mode_from_freq
@@ -22,8 +22,21 @@ from not1mm.lib.preferences import Preferences
 
 logger = logging.getLogger(__name__)
 
-AGE_RUN_INTERVAL = 60_000  # expire once a minute
+AGE_RUN_INTERVAL = 60_000  # housekeeping runs once a minute
+AGE_RUN_GRACE = 250  # land just after the clock minute, not on it
 CLEAR_FREQ = 0.1  # 100 Hz
+
+
+def millis_until_next_minute(now=None) -> int:
+    """Milliseconds from *now* to just after the next clock minute.
+
+    The spots timer is aligned to the wall clock so a timed dupe period and
+    spot aging change on the minute, whenever the application was started.
+    """
+    now = now or datetime.now(UTC)
+    elapsed = now.second * 1000 + now.microsecond // 1000
+    return AGE_RUN_INTERVAL - elapsed + AGE_RUN_GRACE
+
 
 # Spot comment tokens that can sensibly appear in cluster spots that name the
 # mode.  The token is raw; the stored value is its internal normalized form.
@@ -127,21 +140,28 @@ class Spots(QObject):
         self.db.commit()
 
         self.age_timer = QTimer(self)
+        self.age_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.age_timer.setInterval(AGE_RUN_INTERVAL)
         self.age_timer.timeout.connect(self.tick)
 
     def start_aging(self) -> None:
-        """Start the timer that ages spots and refreshes timed dupe flags."""
+        """Start the housekeeping at the next clock minute."""
+        self.age_timer.setInterval(millis_until_next_minute())
         self.age_timer.start()
 
     def tick(self) -> None:
-        """Run the once-a-minute housekeeping."""
+        """Run the once-a-minute housekeeping and line up with the clock."""
+        logger.debug("Running spots housekeeping")
         self.age()
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
         needs_refresh = getattr(contest, "needs_refresh", None)
         if needs_refresh is not None and needs_refresh():
+            logger.debug(
+                "Contest period changed (or first run), triggering spots refresh"
+            )
             self.refresh()
+        self.age_timer.setInterval(millis_until_next_minute())
 
     def age(self) -> None:
         """Delete expired spots, telling the view only if a row went."""
@@ -204,6 +224,8 @@ class Spots(QObject):
         bandmap asks whether a spot is a dupe *now*, so the dupe rule uses one
         current timestamp for the whole pass.
         """
+        logger.debug("Running spots refresh")
+
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
         if main is None or contest is None:
@@ -265,6 +287,7 @@ class Spots(QObject):
 
         self.db.commit()
         if changed:
+            logger.debug("Notifying bandmap about changes")
             self.changed.emit()
 
     def mark(
@@ -701,8 +724,10 @@ class Spots(QObject):
             (f"-{minutes} minutes",),
         )
         changed = self.cursor.rowcount > 0
+        logger.debug("%d spots aged out", self.cursor.rowcount)
         self.db.commit()
         if changed:
+            logger.debug("Notifying bandmap about changes")
             self.changed.emit()
 
     def delete_marks(self) -> None:
