@@ -2496,6 +2496,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             self.set_window_title()
                             if self.rig_control:
                                 self.rig_control.set_mode(self.radio_state.get("mode"))
+                        self.get_sn()
                         self.update_rtc_xml()
                         spots = getattr(self, "spots", None)
                         if spots is not None:
@@ -3811,16 +3812,21 @@ class MainWindow(QtWidgets.QMainWindow):
         Processed macro.
         """
 
-        if self.current_sn is not None:
-            next_serial = str(self.current_sn)
-        else:
-            next_serial = ""
+        if self.current_sn is None:
+            self.get_sn()
+        next_serial = str(self.current_sn)
 
         result = self.database.get_last_serial()
         prev_serial = str(result.get("serial_nr", "1")).zfill(3)
         macro = macro.upper()
+
+        sent_exchange = (
+            self.contest_settings.get("SentExchange")
+            or getattr(self.contest, "DefaultContestExchange", "")
+            or ""
+        )
         macro = macro.replace(  # handle EXCH first so it can contain more macros
-            "{EXCH}", self.contest_settings.get("SentExchange", "xxx")
+            "{EXCH}", sent_exchange
         )
         # UDC spells the serial marker "001"; accept it as "#".
         if macro.split(" ", 1)[0] == "001":
