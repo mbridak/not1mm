@@ -511,6 +511,28 @@ def test_tick_refreshes_only_when_the_contest_asks(monkeypatch):
     assert calls == [True]
 
 
+def test_the_housekeeping_timer_lines_up_with_the_clock_minute():
+    noon = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+    assert spots_module.millis_until_next_minute(noon) == (
+        spots_module.AGE_RUN_INTERVAL + spots_module.AGE_RUN_GRACE
+    )
+
+    just_before = datetime(2026, 1, 1, 12, 0, 59, 500_000, tzinfo=UTC)
+    assert spots_module.millis_until_next_minute(just_before) == 750
+
+
+def test_tick_rearms_the_timer_for_the_next_minute(monkeypatch):
+    store = Spots()
+    monkeypatch.setattr(store, "age", lambda: None)
+    store.age_timer.setInterval(123)
+    store.tick()
+    assert (
+        spots_module.AGE_RUN_GRACE
+        <= store.age_timer.interval()
+        <= spots_module.AGE_RUN_INTERVAL + spots_module.AGE_RUN_GRACE
+    )
+
+
 def test_refresh_without_a_contest_does_nothing():
     store = Spots(SimpleNamespace(contest=None))
     store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "IsDupe": 1})

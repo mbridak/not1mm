@@ -11,6 +11,7 @@ import locale
 import logging
 import os
 import queue
+import signal
 import socket
 import sys
 import time
@@ -1849,6 +1850,15 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.rtc_service.time_to_quit = True
                 self.rtc_thread.quit()
                 self.rtc_thread.wait(1000)
+        except (RuntimeError, AttributeError):
+            ...
+
+        try:
+            if self.voice_thread.isRunning():
+                self.voice_process.stop_voice()
+                self.voice_process.time_to_quit = True
+                self.voice_thread.quit()
+                self.voice_thread.wait(1000)
         except (RuntimeError, AttributeError):
             ...
 
@@ -5275,6 +5285,21 @@ def run() -> None:
     window.callsign.setFocus()
     splash.finish(window)
     window.show()
+
+    # Ctrl-C (and SIGTERM) must not raise inside a Qt slot: PyQt turns an
+    # unhandled exception in a slot into qFatal(), which aborts the process
+    # before closeEvent()/_shutdown() can run.  Queue the normal close, and
+    # tick a no-op timer so the interpreter services the Python handler while
+    # Qt is idle.
+    def close_on_signal(*_args) -> None:
+        QtCore.QTimer.singleShot(0, window.close)
+
+    signal.signal(signal.SIGINT, close_on_signal)
+    signal.signal(signal.SIGTERM, close_on_signal)
+    signal_timer = QtCore.QTimer(window)
+    signal_timer.timeout.connect(lambda: None)
+    signal_timer.start(200)
+
     logger.debug(
         f"\nResolved OS file system paths:\nAPP_DATA_PATH {fsutils.APP_DATA_PATH}\nMODULE_PATH {fsutils.MODULE_PATH}\nUSER_DATA_PATH {fsutils.USER_DATA_PATH}\nCONFIG_PATH {fsutils.CONFIG_PATH}\nLOG_FILE {fsutils.LOG_FILE}"
     )
