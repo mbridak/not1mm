@@ -47,10 +47,9 @@ class ClusterWindow(QDockWidget):
     message = pyqtSignal(dict)
     clusterwindow_closed = pyqtSignal()
 
-    def __init__(self, action, parent, spots):
+    def __init__(self, action, spots):
         super().__init__()
         self.action = action
-        self.parent = parent
         self.spots = spots
 
         self.clustertype = "unknown"
@@ -228,7 +227,7 @@ class ClusterWindow(QDockWidget):
 
     def closeEvent(self, _event: QtGui.QCloseEvent) -> None:
         """Triggered when instance closes. Cluster connection stays open."""
-        if self.parent.main_window_closing is False:
+        if self.parent().main_window_closing is False:
             self.action.setChecked(False)
         self.clusterwindow_closed.emit()
         _event.accept()
