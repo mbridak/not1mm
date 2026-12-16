@@ -58,6 +58,9 @@ rm -rf ._rpmwheels
 # --- Source2 + spec -----------------------------------------------------
 cp requirements-rpm.txt "$SOURCES/requirements-rpm.txt"
 cp not1mm.spec "$SPECS/not1mm.spec"
+# Keep the spec's Version: in step with pyproject.toml, so the Source0/Source1
+# filenames (which use %{version}) always match the tarballs produced above.
+sed -i "s/^Version:.*/Version:        $VERSION/" "$SPECS/not1mm.spec"
 
 # --- Build --------------------------------------------------------------
 echo "==> building RPM"

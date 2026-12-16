@@ -21,7 +21,7 @@
 # network access to PyPI.
 
 Name:           not1mm
-Version:        26.12.10
+Version:        26.12.15
 Release:        1%{?dist}
 Summary:        Amateur radio contest logger
 License:        GPL-3.0-or-later
@@ -125,6 +125,9 @@ test -d %{buildroot}/opt/not1mm/vendor/rapidfuzz
 grep -q '^/opt/not1mm/vendor$' %{buildroot}%{python3_sitelib}/not1mm-vendor.pth
 
 %files -f %{pyproject_files}
+# %pyproject_save_files saves the modules and dist-info, but not the console
+# script (entry point) -- list executables explicitly.
+%{_bindir}/not1mm
 %{python3_sitelib}/not1mm-vendor.pth
 %{_datadir}/applications/k6gte-not1mm.desktop
 %{_datadir}/metainfo/io.github.mbridak.not1mm.metainfo.xml
@@ -133,5 +136,5 @@ grep -q '^/opt/not1mm/vendor$' %{buildroot}%{python3_sitelib}/not1mm-vendor.pth
 /opt/not1mm/vendor/
 
 %changelog
-* Fri Dec 11 2026 Michael Bridak <michael.bridak@gmail.com> - 26.12.10-1
+* Mon Dec 15 2026 Michael Bridak <michael.bridak@gmail.com> - 26.12.15-1
 - Initial self-contained RPM packaging for Fedora (x86_64)
