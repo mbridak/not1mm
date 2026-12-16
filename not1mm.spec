@@ -125,8 +125,8 @@ test -d %{buildroot}/opt/not1mm/vendor/rapidfuzz
 grep -q '^/opt/not1mm/vendor$' %{buildroot}%{python3_sitelib}/not1mm-vendor.pth
 
 %files -f %{pyproject_files}
-# %pyproject_save_files saves the modules and dist-info, but not the console
-# script (entry point) -- list executables explicitly.
+# Console scripts (entry points) aren't saved by the pyproject macros, so list
+# the executable explicitly.
 %{_bindir}/not1mm
 %{python3_sitelib}/not1mm-vendor.pth
 %{_datadir}/applications/k6gte-not1mm.desktop
@@ -136,5 +136,5 @@ grep -q '^/opt/not1mm/vendor$' %{buildroot}%{python3_sitelib}/not1mm-vendor.pth
 /opt/not1mm/vendor/
 
 %changelog
-* Mon Dec 15 2026 Michael Bridak <michael.bridak@gmail.com> - 26.12.15-1
+* Tue Dec 15 2026 Michael Bridak <michael.bridak@gmail.com> - 26.12.15-1
 - Initial self-contained RPM packaging for Fedora (x86_64)
