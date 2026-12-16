@@ -1,0 +1,37 @@
+[Author]
+AuthorName = not1mm
+Callsign =
+Email =
+
+[File]
+Revision = 1.0.0
+LastUpdate = 2026-12-15
+Description = 9A DX Contest (Croatian DX Contest). CW + SSB on 160-10m, 24 hours, 3rd full weekend of December. Exchange: RST + ITU zone (non-9A) or RST + 9A license-plate county (9A). Multipliers: DXCC/WAE country and the received exchange (ITU zone / 9A county), each once per band and mode.
+Note = Points are an approximation (DX perspective, by band and continent). The separate 9A-country point values and the +2 night-hour bonus (23:00-04:59 UTC) are not modelled by the UDC format.
+
+[Contest]
+Name = 9A-DX
+DisplayName = 9A DX Contest
+CabrilloName = 9A-DX
+Mode = BOTH
+DupeType = 3
+ZoneType = IARU
+
+EntryWindowInfo = SNTText, 450, RCVText, 450, Exchange1Text, 900
+FrameText = Snt Rcv Zone/Cnty
+QsoErrorString = Exchange1Text_Any_not_Empty
+LogInfo = SentReport, 500, ReceiveReport, 500, Exchange1, 900, IsMultiplier1, 500, IsMultiplier2, 500, Points, 400
+
+PointsPerContact = SameContinent+160, 2, SameContinent+80, 2, SameContinent+40, 2, SameContinent+20, 1, SameContinent+15, 1, SameContinent+10, 1, OtherContinent+160, 6, OtherContinent+80, 6, OtherContinent+40, 6, OtherContinent+20, 3, OtherContinent+15, 3, OtherContinent+10, 3
+
+NumMults = 2
+Multiplier1Name = Country
+MultSqlString = CountryPrefix
+IsMult1Per = 3
+Multiplier2Name = Zone/County
+MultSqlString2 = Exchange
+IsMult2Per = 3
+
+; The keys below are not1mm extensions, not part of N1MM's UDC format.
+ExchangeHint = ITU Zone / 9A County
+Bands = 160m, 80m, 40m, 20m, 15m, 10m
