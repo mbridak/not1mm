@@ -252,7 +252,7 @@ class RigctldCAT(CAT):
 
     def set_mode(self, mode: str) -> bool:
         """Sets the radios mode"""
-        self.rigctld_command(f"M {self.get_active_vfo()} {mode} 0")
+        self.rigctld_command(f"M {self.get_active_vfo()} {mode} -1")
         return True
 
     def set_power(self, power):
