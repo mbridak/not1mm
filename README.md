@@ -67,6 +67,10 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-15] @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
+- [2026-12-14] Merge pull request #770 from df7cb/housekeeping
+  - Align spots housekeeping with clock minutes
+  - Shut down cleanly on SIGINT and SIGTERM
 - [2026-12-13] @mbridak fix f-string formatting in MainWindow
   - Merge pull request #769 from df7cb/multis
 - [2026-12-14] Add the TTC Tuesday's Telegraphy Contest plugin
