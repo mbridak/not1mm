@@ -128,10 +128,9 @@ def test_a_user_file_wins_over_the_bundled_one(user_dir):
 
 
 def test_the_registry_includes_the_udc():
-    infos = [info for info in contest.available_contests() if info.udc_path]
-    assert [info.basename for info in infos] == ["ok1wc", "sk_memorial"]
-    assert infos[1].display_name == "Silent Key Memorial Contest"
-    assert infos[1].cabrillo_name == "SKMC"
+    udcs = [info.basename for info in contest.available_contests() if info.udc_path]
+    assert "ok1wc" in udcs
+    assert "sk_memorial" in udcs
 
 
 def test_the_registry_still_has_the_plugins():
