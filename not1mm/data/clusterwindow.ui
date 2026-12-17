@@ -31,9 +31,17 @@
      <number>0</number>
     </property>
     <item>
-     <widget class="QTextEdit" name="clusterOutput">
+     <widget class="QTextBrowser" name="clusterOutput">
+      <property name="font">
+       <font>
+        <family>Monospace</family>
+       </font>
+      </property>
       <property name="focusPolicy">
        <enum>Qt::FocusPolicy::NoFocus</enum>
+      </property>
+      <property name="readOnly">
+       <bool>true</bool>
       </property>
      </widget>
     </item>
