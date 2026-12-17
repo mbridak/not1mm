@@ -1,6 +1,10 @@
 # Changelog
 
-- [2026-12-16] Merge pull request #773 from mbridak/dont-reset-passband
+- [2026-12-17] Merge pull request #775 from df7cb/clusterspots
+  - Make DX cluster spots clickable and theme their status
+  - Centralize theme handling and spot colors in theme.py
+- [2026-12-16] Show just one splash message (and faster startup)
+  - Merge pull request #773 from mbridak/dont-reset-passband
   - @mbridak Fix set_mode command to use -1 Fixes #772
 - [2026-12-15] Update RPM spec version to 26.12.15 and synchronize with pyproject.toml
   - @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
