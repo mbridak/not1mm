@@ -16,6 +16,7 @@ from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import QDockWidget, QStyle
 
 from not1mm import fsutils
+from not1mm.lib import theme
 from not1mm.lib.ham_utility import band2banddef
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
@@ -121,31 +122,10 @@ class BandMapWindow(QDockWidget):
     spot_near = ("", False)
     multicast_interface = None
 
-    dark_text_color = QColor(205, 214, 244)  # Catppuccin Mocha Text
-    dark_worked_color = QColor(108, 112, 134)  # Catppuccin Mocha Overlay0
-    dark_marked_color = QColor(249, 226, 175)  # Catppuccin Mocha Yellow
-    dark_mult1_color = QColor(166, 227, 161)  # Catppuccin Mocha Green
-    dark_mult2_color = QColor(250, 179, 135)  # Catppuccin Mocha Peach
-    dark_mult3_color = QColor(245, 194, 231)  # Catppuccin Mocha Pink
-
-    light_text_color = QColor(76, 79, 105)  # Catppuccin Latte Text
-    light_worked_color = QColor(156, 160, 176)  # Catppuccin Latte Overlay0
-    light_marked_color = QColor(223, 142, 29)  # Catppuccin Latte Yellow
-    light_mult1_color = QColor(64, 160, 43)  # Catppuccin Latte Green
-    light_mult2_color = QColor(254, 100, 11)  # Catppuccin Latte Peach
-    light_mult3_color = QColor(234, 118, 203)  # Catppuccin Latte Pink
-
-    text_color = light_text_color
-    worked_color = light_worked_color
-    marked_color = light_marked_color
-    mult1_color = light_mult1_color
-    mult2_color = light_mult2_color
-    mult3_color = light_mult3_color
-
     message = pyqtSignal(dict)
     bandmapwindow_closed = pyqtSignal()
 
-    def __init__(self, action, spots):
+    def __init__(self, action, spots, dark: bool = False):
         super().__init__()
         self.action = action
         self.settings = Preferences.data()
@@ -153,6 +133,7 @@ class BandMapWindow(QDockWidget):
         self.active = False
         self.dirty = False
         self._udpwatch = None
+        self.spot_colors = theme.get_spot_colors(dark)
 
         load_ui(self, fsutils.APP_DATA_PATH / "bandmap.ui")
         # self.thefont = QFont("JetBrains Mono", 10, QFont.Weight.Thin)
@@ -180,7 +161,6 @@ class BandMapWindow(QDockWidget):
         self.update_timer = QtCore.QTimer()
         self.update_timer.timeout.connect(self.update_station_timer)
         self.update_timer.start(UPDATE_INTERVAL)
-        self.setDarkMode()
         self.update()
 
     def setActive(self, mode: bool):
@@ -314,33 +294,7 @@ class BandMapWindow(QDockWidget):
             self.message.emit(cmd)
             return
         if packet.get("cmd", "") == "DARKMODE":
-            self.setDarkMode()
-
-    def is_it_dark(self) -> bool:
-        """Returns if the DE has a dark theme active."""
-        hints = QtGui.QGuiApplication.styleHints()
-        scheme = hints.colorScheme()
-        return scheme == Qt.ColorScheme.Dark
-
-    def setDarkMode(self):
-        """Set dark mode"""
-
-        setdarkmode = self.is_it_dark()
-        if setdarkmode is True:
-            self.text_color = self.dark_text_color
-            self.worked_color = self.dark_worked_color
-            self.marked_color = self.dark_marked_color
-            self.mult1_color = self.dark_mult1_color
-            self.mult2_color = self.dark_mult2_color
-            self.mult3_color = self.dark_mult3_color
-            self.update()
-        else:
-            self.text_color = self.light_text_color
-            self.worked_color = self.light_worked_color
-            self.marked_color = self.light_marked_color
-            self.mult1_color = self.light_mult1_color
-            self.mult2_color = self.light_mult2_color
-            self.mult3_color = self.light_mult3_color
+            self.spot_colors = theme.get_spot_colors(bool(packet.get("state", False)))
             self.update()
 
     def spot_clicked(self):
@@ -401,7 +355,7 @@ class BandMapWindow(QDockWidget):
                 i * PIXELSPERSTEP,
                 length + 10,
                 i * PIXELSPERSTEP,
-                QtGui.QPen(self.text_color),
+                QtGui.QPen(self.spot_colors.text),
             )
             if i % 5 == 0:  # Add Frequency
                 freq = self.currentBand.start + step * i
@@ -409,7 +363,7 @@ class BandMapWindow(QDockWidget):
                 text = "{1:.{0}f}".format(_digits, freq)
                 self.something = self.bandmap_scene.addText(text)
                 self.something.setFont(self.thefont)
-                self.something.setDefaultTextColor(self.text_color)
+                self.something.setDefaultTextColor(self.spot_colors.text)
                 self.something.setPos(
                     -(self.something.boundingRect().width()) + 10,
                     i * PIXELSPERSTEP - (self.something.boundingRect().height() / 2),
@@ -513,32 +467,6 @@ class BandMapWindow(QDockWidget):
             brush = QtGui.QBrush(color)
             currentPolygon.append(self.bandmap_scene.addPolygon(poly, pen, brush))
 
-    def contact_status(self, spot) -> None:
-        """Paint the spot in priority order: invalid, dupe, new mult, blank."""
-        message, pen_color = "", self.text_color
-        if spot.get("IsMarked"):
-            message, pen_color = "Marked", self.marked_color
-        elif spot.get("IsInvalid"):
-            message, pen_color = "Invalid", self.worked_color
-        elif spot.get("IsDupe"):
-            message, pen_color = "Dupe", self.worked_color
-        else:
-            new_mults = [
-                spot.get(f"Multiplier{n}")
-                for n in (1, 2, 3)
-                if spot.get(f"IsMultiplier{n}") and spot.get(f"Multiplier{n}")
-            ]
-            if new_mults:
-                mult_str = ", ".join(new_mults)
-                if len(new_mults) >= 3:
-                    prefix, pen_color = "Triple Mult", self.mult3_color
-                elif len(new_mults) == 2:
-                    prefix, pen_color = "Double Mult", self.mult2_color
-                else:
-                    prefix, pen_color = "New Mult", self.mult1_color
-                message = f"{prefix}: {mult_str}"
-        return message, pen_color
-
     def update_stations(self):
         """doc"""
         self.update_timer.setInterval(UPDATE_INTERVAL)
@@ -577,7 +505,7 @@ class BandMapWindow(QDockWidget):
                 if "SOTA" in comment:
                     flag += "[S]"
 
-                message, pen_color = self.contact_status(spot)
+                message, pen_color = theme.spot_status(spot, self.spot_colors)
 
                 freq_y = (
                     (spot.get("freq") - self.currentBand.start) / step

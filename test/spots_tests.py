@@ -348,7 +348,7 @@ def test_addspot_stores_the_points():
 
 def test_ingest_stores_a_raw_cluster_spot():
     store = Spots()
-    store.ingest(
+    enriched = store.ingest(
         {
             "dx": "DL1ABC",
             "freq": 14020.0,
@@ -357,6 +357,8 @@ def test_ingest_stores_a_raw_cluster_spot():
             "ts": "2026-12-10 12:00:00",
         }
     )
+    assert enriched["callsign"] == "DL1ABC"
+    assert enriched["freq"] == 14020.0
     spot = store.getspots()[0]
     assert spot["callsign"] == "DL1ABC"
     assert spot["band"] == 14.0

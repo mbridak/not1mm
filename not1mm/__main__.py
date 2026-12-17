@@ -77,7 +77,7 @@ from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
 from not1mm.dxcc_tracker import DXCCWindow
-from not1mm.lib import catppuccin, contact_info, plugin_common
+from not1mm.lib import catppuccin, contact_info, plugin_common, theme
 from not1mm.lib.about import About
 from not1mm.lib.contest import (
     FALLBACK_BASENAME,
@@ -162,6 +162,7 @@ class MainWindow(QtWidgets.QMainWindow):
     oldtext = ""
     text_color = QColorConstants.Black
     current_palette = None
+    spot_colors = None
     use_esm = False
     use_call_history = False
     esm_dict: typing.ClassVar = {}
@@ -884,7 +885,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.spots = Spots(self)
         self.spots.start_aging()
 
-        self.bandmap_window = BandMapWindow(self.actionBandmap, self.spots)
+        self.bandmap_window = BandMapWindow(
+            self.actionBandmap, self.spots, dark=theme.is_it_dark()
+        )
         self.bandmap_window.setObjectName("bandmap-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.bandmap_window.setFeatures(dockfeatures)
@@ -981,7 +984,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_window.message.connect(self.dockwidget_message)
         self.log_window.logwindow_closed.connect(self.launch_log_window)
 
-        self.cluster_window = ClusterWindow(self.actionCluster, spots=self.spots)
+        self.cluster_window = ClusterWindow(
+            self.actionCluster, spots=self.spots, dark=theme.is_it_dark()
+        )
         self.cluster_window.setObjectName("cluster-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.cluster_window.setFeatures(dockfeatures)
@@ -1106,7 +1111,6 @@ class MainWindow(QtWidgets.QMainWindow):
         logger.info(f"bind {b_result}")
         self.udp_socket.readyRead.connect(self.fldigi_on_udp_socket_ready_read)
         self.resolve_dirty_records()
-        self.dark_watcher(QApplication.instance().styleHints().colorScheme())
 
     # Server stuff
 
@@ -1298,16 +1302,6 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         print(f"{datagram=}")
         self.fldigi_qso(datagram.decode())
-
-    def is_it_dark(self) -> bool:
-        """Returns if the DE has a dark theme active."""
-        hints = QtGui.QGuiApplication.styleHints()
-        scheme = hints.colorScheme()
-        return scheme == Qt.ColorScheme.Dark
-
-    def dark_watcher(self, color_scheme: Qt.ColorScheme):
-        """..."""
-        self.setDarkMode(setdarkmode=color_scheme == Qt.ColorScheme.Dark)
 
     def load_call_history(self) -> None:
         """Display filepicker and load chosen call history file."""
@@ -1599,49 +1593,6 @@ class MainWindow(QtWidgets.QMainWindow):
             if getattr(self.contest, "SupportsFT8", False):
                 self.contest.set_self()
                 self.contest.ft8_handler(datadict)
-
-    def setDarkMode(self, setdarkmode=False) -> None:
-        """Apply Catppuccin Mocha (dark) or system palette (light)."""
-
-        logger.debug(f"Dark mode set to: {setdarkmode}")
-
-        cmd = {"cmd": "DARKMODE", "state": setdarkmode}
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-
-        if setdarkmode:
-            darkPalette = catppuccin.build_palette()
-
-            self.current_palette = darkPalette
-            self.setPalette(darkPalette)
-            self.setStyleSheet(catppuccin.STYLESHEET)
-            self.text_color = QColor(catppuccin.TEXT)
-            self.menuFile.setPalette(darkPalette)
-            self.menuHelp.setPalette(darkPalette)
-            self.menuOther.setPalette(darkPalette)
-            self.menuView.setPalette(darkPalette)
-            self.menuWindow.setPalette(darkPalette)
-            self.fields.apply_palette(darkPalette)
-            self.cw_entry.setPalette(darkPalette)
-        else:
-            lightPalette = catppuccin.build_latte_palette()
-
-            self.current_palette = lightPalette
-            self.setPalette(lightPalette)
-            self.setStyleSheet(catppuccin.LATTE_STYLESHEET)
-            self.text_color = QColor(catppuccin.L_TEXT)
-            self.menuFile.setPalette(lightPalette)
-            self.menuHelp.setPalette(lightPalette)
-            self.menuOther.setPalette(lightPalette)
-            self.menuView.setPalette(lightPalette)
-            self.menuWindow.setPalette(lightPalette)
-            self.fields.apply_palette(lightPalette)
-            self.cw_entry.setPalette(lightPalette)
-
-        edit_dialog = getattr(self.log_window, "edit_contact_dialog", None)
-        if edit_dialog is not None:
-            edit_dialog.setPalette(self.current_palette)
-            edit_dialog.apply_theme()
 
     def set_radio_icon(self, state: int) -> None:
         """
@@ -2845,9 +2796,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.WindowActivate:
-            scheme = QApplication.instance().styleHints().colorScheme()
-            self.setDarkMode(setdarkmode=scheme == Qt.ColorScheme.Dark)
+            self.dark_watcher(QApplication.instance().styleHints().colorScheme())
         super().changeEvent(event)
+
+    def dark_watcher(self, color_scheme: Qt.ColorScheme):
+        """React to a desktop light/dark color scheme change."""
+        theme.setDarkMode(self, setdarkmode=color_scheme == Qt.ColorScheme.Dark)
 
     def closeEvent(self, _event: QCloseEvent) -> None:
         """
@@ -4703,25 +4657,38 @@ class MainWindow(QtWidgets.QMainWindow):
         self.callsign.setStyleSheet(stylesheet)
 
     def _show_contact_status(self, info) -> None:
-        """Paint the status in priority order: invalid, dupe, new mult, blank."""
-        if info is None:
+        """Paint the status in priority order: invalid, dupe, new mult, blank.
+
+        Invalid and dupe use the alert (red) color here because the operator
+        is about to work a contact that does not count. In the bandmap and
+        cluster window those states use the unobtrusive worked color instead
+        so they do not distract from the more interesting spots.
+        """
+        if info is None or self.spot_colors is None:
             self.set_dupe_indicator("")
             return
 
+        colors = self.spot_colors
         message, style = "", ""
         if info.is_invalid:
-            message, style = "Invalid", "color: red;"
+            message, style = "Invalid", f"color: {colors.alert.name()};"
         elif info.is_dupe:
-            message, style = "Dupe", "color: red;"
+            message, style = "Dupe", f"color: {colors.alert.name()};"
         else:
             new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
             if new_mults:
                 if len(new_mults) >= 3:
-                    prefix, style = "Triple Mult", "color: rgb(234, 118, 203);"
+                    prefix, style = (
+                        "Triple Mult",
+                        f"color: {colors.mult3.name()};",
+                    )
                 elif len(new_mults) == 2:
-                    prefix, style = "Double Mult", "color: rgb(254, 100, 11);"
+                    prefix, style = (
+                        "Double Mult",
+                        f"color: {colors.mult2.name()};",
+                    )
                 else:
-                    prefix, style = "New Mult", "color: green;"
+                    prefix, style = "New Mult", f"color: {colors.mult1.name()};"
                 message = f"{prefix}: {', '.join(new_mults)}"
         self.set_dupe_indicator(info.reason or message, style)
 
