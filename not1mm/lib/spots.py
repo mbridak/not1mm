@@ -176,12 +176,13 @@ class Spots(QObject):
             return ""
         return getattr(main, "radio_state", {}).get("mode", "")
 
-    def ingest(self, spot: dict) -> None:
+    def ingest(self, spot: dict) -> dict:
         """Take a raw cluster spot: enrich it, store it, notify the view.
 
         The cluster window passes the fields it parsed from a ``DX de`` line;
         the spot still carries ``dx`` rather than ``callsign``.  Enrichment is
-        skipped when there is no contest to answer for the call.
+        skipped when there is no contest to answer for the call.  Returns the
+        enriched spot so the caller can tell how it was scored.
         """
         spot = dict(spot)
         spot["callsign"] = spot.get("dx") or spot.get("callsign", "")
@@ -190,6 +191,7 @@ class Spots(QObject):
             spot,
             clear_freq=self.settings.get("bandmap_spots_clear_freq", False),
         )
+        return spot
 
     def enrich(self, spot: dict) -> None:
         """Tag *spot* with its contact_info answers.

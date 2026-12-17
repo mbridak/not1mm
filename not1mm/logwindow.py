@@ -16,6 +16,7 @@ from PyQt6.QtCore import QItemSelectionModel, Qt, pyqtSignal
 from PyQt6.QtWidgets import QDockWidget
 
 from not1mm import fsutils
+from not1mm.lib import theme
 from not1mm.lib.database import DataBase
 from not1mm.lib.edit_contact import EditContact
 from not1mm.lib.i18n import load_ui
@@ -118,7 +119,7 @@ class LogWindow(QDockWidget):
         self.gcheckmark = QtGui.QPixmap(str(fsutils.APP_DATA_PATH / "check.png"))
         self.rcheckmark = QtGui.QPixmap(str(fsutils.APP_DATA_PATH / "rcheck.png"))
         self.checkicon = QtGui.QIcon()
-        setdarkmode = self.is_it_dark()
+        setdarkmode = theme.is_it_dark()
         if setdarkmode is True:
             self.checkicon.addPixmap(self.gcheckmark)
         else:
@@ -535,12 +536,6 @@ class LogWindow(QDockWidget):
 
     def dummy(self):
         """the dummy"""
-
-    def is_it_dark(self) -> bool:
-        """Returns if the DE has a dark theme active."""
-        hints = QtGui.QGuiApplication.styleHints()
-        scheme = hints.colorScheme()
-        return scheme == Qt.ColorScheme.Dark
 
     def edit_focused_contact_selected(self, clicked_cell) -> None:
         """

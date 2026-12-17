@@ -77,7 +77,7 @@ from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
 from not1mm.dxcc_tracker import DXCCWindow
-from not1mm.lib import catppuccin, contact_info, plugin_common
+from not1mm.lib import catppuccin, contact_info, plugin_common, theme
 from not1mm.lib.about import About
 from not1mm.lib.contest import (
     FALLBACK_BASENAME,
@@ -162,6 +162,7 @@ class MainWindow(QtWidgets.QMainWindow):
     oldtext = ""
     text_color = QColorConstants.Black
     current_palette = None
+    spot_colors = None
     use_esm = False
     use_call_history = False
     esm_dict: typing.ClassVar = {}
@@ -249,16 +250,9 @@ class MainWindow(QtWidgets.QMainWindow):
         level = logging.DEBUG if action.isChecked() else logging.NOTSET
         action.logger.setLevel(level)
 
-    def __init__(self, splash):
+    def __init__(self):
         super().__init__()
         logger.info("MainWindow: __init__")
-        self.splash = splash
-        self.dock_loc = {
-            "Top": Qt.DockWidgetArea.TopDockWidgetArea,
-            "Right": Qt.DockWidgetArea.RightDockWidgetArea,
-            "Left": Qt.DockWidgetArea.LeftDockWidgetArea,
-            "Bottom": Qt.DockWidgetArea.BottomDockWidgetArea,
-        }
 
         self.setCorner(Qt.Corner.TopRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
         self.setCorner(
@@ -813,8 +807,6 @@ class MainWindow(QtWidgets.QMainWindow):
             self.setWindowIcon(QIcon(f"{fsutils.APP_DATA_PATH}/k6gte.not1mm-32.png"))
         # self.setWindowIcon(QIcon(str(fsutils.APP_DATA_PATH / "k6gte.not1mm-32.png")))
 
-        self.show_splash_msg("Loading CTY file.")
-
         try:
             with open(
                 fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8"
@@ -826,7 +818,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 "There ws an error parsing the BigCity file.", blocking=False
             )
 
-        self.show_splash_msg("Reading preferences.")
         self.pref = Preferences.load()
 
         # Migrate legacy short-form band names ("160") to ADIF form ("160m")
@@ -841,14 +832,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.apply_preferences()
 
-        self.show_splash_msg("Starting LookUp Service.")
         self.lookup_service = LookupService()
         self.lookup_service.message.connect(self.dockwidget_message)
         self.lookup_service.hide()
 
         self.server_seen = datetime.datetime.now(tz=datetime.UTC)
 
-        self.show_splash_msg("Starting voice thread.")
         self.voice_process = Voice()
         self.voice_process.moveToThread(self.voice_thread)
         self.voice_thread.started.connect(self.voice_process.run)
@@ -893,12 +882,12 @@ class MainWindow(QtWidgets.QMainWindow):
             | QtWidgets.QDockWidget.DockWidgetFeature.DockWidgetMovable
         )
 
-        self.show_splash_msg("Setting up spots.")
         self.spots = Spots(self)
         self.spots.start_aging()
 
-        self.show_splash_msg("Setting up BandMapWindow.")
-        self.bandmap_window = BandMapWindow(self.actionBandmap, self.spots)
+        self.bandmap_window = BandMapWindow(
+            self.actionBandmap, self.spots, dark=theme.is_it_dark()
+        )
         self.bandmap_window.setObjectName("bandmap-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.bandmap_window.setFeatures(dockfeatures)
@@ -907,7 +896,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.bandmap_window.message.connect(self.dockwidget_message)
         self.bandmap_window.bandmapwindow_closed.connect(self.launch_bandmap_window)
 
-        self.show_splash_msg("Setting up CheckWindow.")
         self.check_window = CheckWindow(self.actionCheck_Window)
         self.check_window.setObjectName("check-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -917,7 +905,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.check_window.message.connect(self.dockwidget_message)
         self.check_window.checkwindow_closed.connect(self.launch_check_window)
 
-        self.show_splash_msg("Setting up RateWindow.")
         self.rate_window = RateWindow(self.actionRate_Window)
         self.rate_window.setObjectName("rate-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -927,7 +914,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rate_window.message.connect(self.dockwidget_message)
         self.rate_window.ratewindow_closed.connect(self.launch_rate_window)
 
-        self.show_splash_msg("Setting up StatisticsWindow.")
         self.statistics_window = StatsWindow(self.actionStatistics)
         self.statistics_window.setObjectName("statistics-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -939,7 +925,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statistics_window.message.connect(self.dockwidget_message)
         self.statistics_window.statisticswindow_closed.connect(self.launch_stats_window)
 
-        self.show_splash_msg("Setting up GroupChatWindow.")
         self.chat_window = ChatWindow(self.actionGroup_Chat)
         self.chat_window.setObjectName("chat-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -949,7 +934,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.chat_window.message.connect(self.dockwidget_message)
         self.chat_window.chatwindow_closed.connect(self.launch_chat_window)
 
-        self.show_splash_msg("Setting up DXCCWindow.")
         self.dxcc_window = DXCCWindow(self.actionDXCC)
         self.dxcc_window.setObjectName("dxcc-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -959,7 +943,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.dxcc_window.message.connect(self.dockwidget_message)
         self.dxcc_window.dxcc_trackerwindow_closed.connect(self.launch_dxcc_window)
 
-        self.show_splash_msg("Setting up ZoneWindow.")
         self.zone_window = ZoneWindow(self.actionZone)
         self.zone_window.setObjectName("zone-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -969,7 +952,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.zone_window.message.connect(self.dockwidget_message)
         self.zone_window.zone_trackerwindow_closed.connect(self.launch_zone_window)
 
-        self.show_splash_msg("Setting up RotatorWindow.")
         self.rotator_window = RotatorWindow(
             self.actionRotator,
             host=self.pref.get("rotctld_address", "127.0.0.1"),
@@ -985,7 +967,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
         self.rotator_window.rotatorwindow_closed.connect(self.launch_rotator_window)
 
-        self.show_splash_msg("Setting up VFOWindow.")
         self.vfo_window = VfoWindow(self.actionVFO)
         self.vfo_window.setObjectName("vfo-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -994,7 +975,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.vfo_window.hide()
         self.vfo_window.vfowindow_closed.connect(self.launch_vfo)
 
-        self.show_splash_msg("Setting up LogWindow.")
         self.log_window = LogWindow(self.actionLog_Window)
         self.log_window.setObjectName("log-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -1004,9 +984,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_window.message.connect(self.dockwidget_message)
         self.log_window.logwindow_closed.connect(self.launch_log_window)
 
-        self.show_splash_msg("Setting up ClusterWindow.")
         self.cluster_window = ClusterWindow(
-            self.actionCluster, parent=self, spots=self.spots
+            self.actionCluster, spots=self.spots, dark=theme.is_it_dark()
         )
         self.cluster_window.setObjectName("cluster-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -1017,13 +996,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cluster_window.clusterwindow_closed.connect(self.launch_cluster_window)
 
         self.clearinputs()
-        self.show_splash_msg("Loading contest.")
         self.load_contest()
-        self.show_splash_msg("Reading macros.")
         self.macros.read()
         self.setup_language_menu()
 
-        self.show_splash_msg("Restoring window states.")
         self.settings = QSettings("K6GTE", "not1mm")
         if self.settings.value("windowState") is not None:
             self.restoreState(self.settings.value("windowState"))
@@ -1135,7 +1111,6 @@ class MainWindow(QtWidgets.QMainWindow):
         logger.info(f"bind {b_result}")
         self.udp_socket.readyRead.connect(self.fldigi_on_udp_socket_ready_read)
         self.resolve_dirty_records()
-        self.dark_watcher(QApplication.instance().styleHints().colorScheme())
 
     # Server stuff
 
@@ -1328,16 +1303,6 @@ class MainWindow(QtWidgets.QMainWindow):
         print(f"{datagram=}")
         self.fldigi_qso(datagram.decode())
 
-    def is_it_dark(self) -> bool:
-        """Returns if the DE has a dark theme active."""
-        hints = QtGui.QGuiApplication.styleHints()
-        scheme = hints.colorScheme()
-        return scheme == Qt.ColorScheme.Dark
-
-    def dark_watcher(self, color_scheme: Qt.ColorScheme):
-        """..."""
-        self.setDarkMode(setdarkmode=color_scheme == Qt.ColorScheme.Dark)
-
     def load_call_history(self) -> None:
         """Display filepicker and load chosen call history file."""
         filename = self.filepicker("other")
@@ -1425,15 +1390,6 @@ class MainWindow(QtWidgets.QMainWindow):
         """Check for ESM."""
         if self.use_esm and getattr(self.contest, "UsesESM", False):
             self.contest.process_esm()
-
-    def show_splash_msg(self, msg: str) -> None:
-        """Show text message in the splash window."""
-        self.splash.showMessage(
-            msg,
-            alignment=Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignCenter,
-            color=QColor(255, 255, 0),
-        )
-        QCoreApplication.processEvents()
 
     def dockwidget_message(self, msg: dict) -> None:
         """incomming signals from widgets"""
@@ -1637,49 +1593,6 @@ class MainWindow(QtWidgets.QMainWindow):
             if getattr(self.contest, "SupportsFT8", False):
                 self.contest.set_self()
                 self.contest.ft8_handler(datadict)
-
-    def setDarkMode(self, setdarkmode=False) -> None:
-        """Apply Catppuccin Mocha (dark) or system palette (light)."""
-
-        logger.debug(f"Dark mode set to: {setdarkmode}")
-
-        cmd = {"cmd": "DARKMODE", "state": setdarkmode}
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-
-        if setdarkmode:
-            darkPalette = catppuccin.build_palette()
-
-            self.current_palette = darkPalette
-            self.setPalette(darkPalette)
-            self.setStyleSheet(catppuccin.STYLESHEET)
-            self.text_color = QColor(catppuccin.TEXT)
-            self.menuFile.setPalette(darkPalette)
-            self.menuHelp.setPalette(darkPalette)
-            self.menuOther.setPalette(darkPalette)
-            self.menuView.setPalette(darkPalette)
-            self.menuWindow.setPalette(darkPalette)
-            self.fields.apply_palette(darkPalette)
-            self.cw_entry.setPalette(darkPalette)
-        else:
-            lightPalette = catppuccin.build_latte_palette()
-
-            self.current_palette = lightPalette
-            self.setPalette(lightPalette)
-            self.setStyleSheet(catppuccin.LATTE_STYLESHEET)
-            self.text_color = QColor(catppuccin.L_TEXT)
-            self.menuFile.setPalette(lightPalette)
-            self.menuHelp.setPalette(lightPalette)
-            self.menuOther.setPalette(lightPalette)
-            self.menuView.setPalette(lightPalette)
-            self.menuWindow.setPalette(lightPalette)
-            self.fields.apply_palette(lightPalette)
-            self.cw_entry.setPalette(lightPalette)
-
-        edit_dialog = getattr(self.log_window, "edit_contact_dialog", None)
-        if edit_dialog is not None:
-            edit_dialog.setPalette(self.current_palette)
-            edit_dialog.apply_theme()
 
     def set_radio_icon(self, state: int) -> None:
         """
@@ -2883,9 +2796,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.WindowActivate:
-            scheme = QApplication.instance().styleHints().colorScheme()
-            self.setDarkMode(setdarkmode=scheme == Qt.ColorScheme.Dark)
+            self.dark_watcher(QApplication.instance().styleHints().colorScheme())
         super().changeEvent(event)
+
+    def dark_watcher(self, color_scheme: Qt.ColorScheme):
+        """React to a desktop light/dark color scheme change."""
+        theme.setDarkMode(self, setdarkmode=color_scheme == Qt.ColorScheme.Dark)
 
     def closeEvent(self, _event: QCloseEvent) -> None:
         """
@@ -4741,25 +4657,38 @@ class MainWindow(QtWidgets.QMainWindow):
         self.callsign.setStyleSheet(stylesheet)
 
     def _show_contact_status(self, info) -> None:
-        """Paint the status in priority order: invalid, dupe, new mult, blank."""
-        if info is None:
+        """Paint the status in priority order: invalid, dupe, new mult, blank.
+
+        Invalid and dupe use the alert (red) color here because the operator
+        is about to work a contact that does not count. In the bandmap and
+        cluster window those states use the unobtrusive worked color instead
+        so they do not distract from the more interesting spots.
+        """
+        if info is None or self.spot_colors is None:
             self.set_dupe_indicator("")
             return
 
+        colors = self.spot_colors
         message, style = "", ""
         if info.is_invalid:
-            message, style = "Invalid", "color: red;"
+            message, style = "Invalid", f"color: {colors.alert.name()};"
         elif info.is_dupe:
-            message, style = "Dupe", "color: red;"
+            message, style = "Dupe", f"color: {colors.alert.name()};"
         else:
             new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
             if new_mults:
                 if len(new_mults) >= 3:
-                    prefix, style = "Triple Mult", "color: rgb(234, 118, 203);"
+                    prefix, style = (
+                        "Triple Mult",
+                        f"color: {colors.mult3.name()};",
+                    )
                 elif len(new_mults) == 2:
-                    prefix, style = "Double Mult", "color: rgb(254, 100, 11);"
+                    prefix, style = (
+                        "Double Mult",
+                        f"color: {colors.mult2.name()};",
+                    )
                 else:
-                    prefix, style = "New Mult", "color: green;"
+                    prefix, style = "New Mult", f"color: {colors.mult1.name()};"
                 message = f"{prefix}: {', '.join(new_mults)}"
         self.set_dupe_indicator(info.reason or message, style)
 
@@ -5259,20 +5188,50 @@ def install_icons() -> None:
         QtGui.QGuiApplication.setDesktopFileName("k6gte-not1mm")
 
 
+def wait_for_expose(window: QtWidgets.QWidget, timeout_ms: int = 1000) -> None:
+    """Block in a local event loop until *window* is exposed, or timeout.
+
+    On Wayland the first frame cannot be committed until the compositor
+    answers the initial surface configure, and that reply only arrives
+    while events are being processed.  A single processEvents() returns
+    before the reply has had a chance to arrive, so a splash shown that
+    way stays unpainted while MainWindow() blocks the main thread.
+    """
+    handle = window.windowHandle()
+    if handle is None or handle.isExposed():
+        return
+    loop = QtCore.QEventLoop()
+    poll = QtCore.QTimer()
+    poll.setInterval(10)
+    deadline = time.monotonic() + timeout_ms / 1000
+
+    def check() -> None:
+        if handle.isExposed() or time.monotonic() >= deadline:
+            loop.quit()
+
+    poll.timeout.connect(check)
+    poll.start()
+    loop.exec()
+    poll.stop()
+
+
 def run() -> None:
     """
     Main Entry
     """
 
+    pixmap = QPixmap(f"{os.fspath(fsutils.APP_DATA_PATH)}/splash.png")
+    splash = QSplashScreen(pixmap)
+
     install_icons()
     splash.show()
-    # app.processEvents()
     splash.showMessage(
-        "Starting Up",
+        "Starting Not1MM... good DX!",
         alignment=Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignCenter,
         color=QColor(255, 255, 0),
     )
     QCoreApplication.processEvents()
+    wait_for_expose(splash)
 
     # Install the interface translator before any widgets are built so the
     # chosen language applies to everything shown on screen.
@@ -5281,10 +5240,10 @@ def run() -> None:
 
     # families = load_fonts_from_dir(os.fspath(fsutils.APP_DATA_PATH))
     # logger.info(f"font families {families}")
-    window = MainWindow(splash)
+    window = MainWindow()
     window.callsign.setFocus()
-    splash.finish(window)
     window.show()
+    wait_for_expose(window)
 
     # Ctrl-C (and SIGTERM) must not raise inside a Qt slot: PyQt turns an
     # unhandled exception in a slot into qFatal(), which aborts the process
@@ -5303,6 +5262,7 @@ def run() -> None:
     logger.debug(
         f"\nResolved OS file system paths:\nAPP_DATA_PATH {fsutils.APP_DATA_PATH}\nMODULE_PATH {fsutils.MODULE_PATH}\nUSER_DATA_PATH {fsutils.USER_DATA_PATH}\nCONFIG_PATH {fsutils.CONFIG_PATH}\nLOG_FILE {fsutils.LOG_FILE}"
     )
+    splash.finish(window)
     sys.exit(app.exec())
 
 
@@ -5329,8 +5289,6 @@ if sys.platform == "darwin":
     app.setWindowIcon(QIcon(f"{fsutils.APP_DATA_PATH}/macosicon.png"))
 else:
     app.setWindowIcon(QIcon(f"{fsutils.APP_DATA_PATH}/k6gte.not1mm-128.png"))
-pixmap = QPixmap(f"{os.fspath(fsutils.APP_DATA_PATH)}/splash.png")
-splash = QSplashScreen(pixmap)
 
 if __name__ == "__main__":
     run()

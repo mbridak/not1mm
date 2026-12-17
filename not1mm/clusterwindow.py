@@ -6,16 +6,19 @@ Class: ClusterWindow
 Purpose: Standalone dock widget for DX cluster traffic.
 """
 
+import html
 import logging
 import re
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import quote, unquote
 
 from PyQt6 import QtGui, QtNetwork
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import QUrl, pyqtSignal
 from PyQt6.QtWidgets import QDockWidget
 
 from not1mm import fsutils
+from not1mm.lib import theme
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
 
@@ -41,23 +44,47 @@ def parse_cluster_spot(data: str) -> dict | None:
     }
 
 
+def spot_href(spot: dict) -> str:
+    """Build the anchor href that identifies *spot*."""
+    call = spot.get("callsign") or spot.get("dx", "")
+    return f"spot:{spot.get('freq')}:{quote(call, safe='')}"
+
+
+def parse_spot_href(href: str) -> dict | None:
+    """Turn a spot href back into a TUNE command, or None."""
+    parts = href.split(":", 2)
+    if len(parts) != 3 or parts[0] != "spot":
+        return None
+    try:
+        freq = float(parts[1])
+    except ValueError:
+        return None
+    call = unquote(parts[2])
+    if not call:
+        return None
+    return {"cmd": "TUNE", "freq": freq, "spot": call}
+
+
 class ClusterWindow(QDockWidget):
     """The Cluster window."""
 
     message = pyqtSignal(dict)
     clusterwindow_closed = pyqtSignal()
 
-    def __init__(self, action, parent, spots):
+    def __init__(self, action, spots, dark: bool = False):
         super().__init__()
         self.action = action
-        self.parent = parent
         self.spots = spots
+        self.spot_colors = theme.get_spot_colors(dark)
+        self.login_done = False
 
         self.clustertype = "unknown"
         self.pref = Preferences.data()
         load_ui(self, fsutils.APP_DATA_PATH / "clusterwindow.ui")
         self.setObjectName("cluster-window")
         self.clusterOutput.document().setMaximumBlockCount(1000)
+        self.clusterOutput.setOpenLinks(False)
+        self.clusterOutput.anchorClicked.connect(self._spot_clicked)
         self.clusterInput.returnPressed.connect(self.input_to_cluster)
         self.connectButton.clicked.connect(self.cluster_connect)
         self.fontSizeMinus.clicked.connect(lambda: self._change_font_size(-1))
@@ -76,15 +103,38 @@ class ClusterWindow(QDockWidget):
         self.socket.disconnected.connect(self.cluster_disconnected)
         self.socket.errorOccurred.connect(self.cluster_socket_error)
 
-    def append_message(self, message: str) -> None:
+    def append_message(
+        self,
+        message: str,
+        color: QtGui.QColor | None = None,
+        title: str = "",
+        spot: dict | None = None,
+    ) -> None:
         sb = self.clusterOutput.verticalScrollBar()
         # tolerance of 4 px to account for overscroll/elastic scrolling
         at_bottom = sb.value() >= sb.maximum() - 4
 
+        if color is not None:
+            message = (
+                f"<span style='color: {color.name()}; white-space: pre-wrap;' "
+                f"title='{html.escape(title)}'>"
+                f"{html.escape(message)}</span>"
+            )
+            if spot is not None:
+                message = (
+                    f"<a href='{html.escape(spot_href(spot))}' "
+                    f"style='text-decoration: none;'>{message}</a>"
+                )
         self.clusterOutput.append(message)
 
         if at_bottom:
             sb.setValue(sb.maximum())
+
+    def _spot_clicked(self, url: QUrl) -> None:
+        """Tune to the spot behind a clicked DX line."""
+        cmd = parse_spot_href(url.toString())
+        if cmd is not None:
+            self.message.emit(cmd)
 
     def _change_font_size(self, delta: int) -> None:
         font = self.clusterOutput.font()
@@ -103,6 +153,7 @@ class ClusterWindow(QDockWidget):
         port = self.pref.get("cluster_port", 7373)
         logger.info(f"connecting to dx cluster {server} {port}")
         self.socket.connectToHost(server, port)
+        self.login_done = False
         self.test_for_data = self.socket.bytesAvailable
         self.setWindowTitle(f"Cluster: {server}")
         time = datetime.now(UTC).strftime("%H:%M")
@@ -121,6 +172,7 @@ class ClusterWindow(QDockWidget):
     def cluster_disconnected(self) -> None:
         """Called when socket is disconnected."""
         self.connected = False
+        self.login_done = False
         self.setWindowTitle("Cluster")
         time = datetime.now(UTC).strftime("%H:%M")
         self.append_message(f"[{time}] Disconnected.")
@@ -146,56 +198,64 @@ class ClusterWindow(QDockWidget):
             data = self.socket.readLine()
 
             try:  # strip BEL chars from messages, no one wants these
-                data = str(data, "utf-8").replace("\x07", "").strip()
+                data = str(data, "utf-8").replace("\x07", "").rstrip()
             except UnicodeDecodeError:
                 continue
 
             logger.debug(f"< {data}")
-            self.append_message(data)
 
             if data.startswith("DX de"):
                 spot = parse_cluster_spot(data)
+                color = self.spot_colors.text
+                message = ""
+                stored = None
                 if spot is not None:
                     logger.debug(f"{spot}")
-                    self.spots.ingest(spot)
+                    stored = self.spots.ingest(spot)
+                    message, color = theme.spot_status(stored, self.spot_colors)
+                self.append_message(data, color, title=message, spot=stored)
                 continue
 
-            if "ar-cluster" in data.lower():
-                self.clustertype = "ar-cluster"
-            if "dxspider" in data.lower():
-                self.clustertype = "dxspider"
+            self.append_message(data)
 
-            if (
-                "login:" in data.lower()
-                or "call:" in data.lower()
-                or "callsign:" in data.lower()
-            ):
-                login = self.pref.get("cluster_login", "") or self.pref.get(
-                    "current_op", ""
-                )
-                self.cluster_send(login)
+            if not self.login_done:
+                if "ar-cluster" in data.lower():
+                    self.clustertype = "ar-cluster"
+                if "dxspider" in data.lower():
+                    self.clustertype = "dxspider"
 
-            if "password:" in data.lower():
-                self.cluster_send(self.pref.get("cluster_password", ""))
-
-            if "HELLO" in data.upper():
-                self.test_for_data = self.socket.canReadLine
-                self.connectButton.setText("Connected")
-                self.cluster_send(self.pref.get("cluster_filter", ""))
-                if self.clustertype == "ar-cluster":
-                    self.cluster_send("set dx extension Section")
-                    self.cluster_send(
-                        "set dx mode " + self.pref.get("cluster_mode", "OPEN")
+                if data.lower().startswith(("login:", "call:", "callsign:")):
+                    login = self.pref.get("cluster_login", "") or self.pref.get(
+                        "current_op", ""
                     )
-                    self.cluster_send("sh wwv 1")
-                else:
-                    self.cluster_send("show/wwv 1")
-                logger.debug(f"callsign login acknowledged {data}")
+                    self.cluster_send(login)
+
+                if data.lower().startswith("password:"):
+                    self.cluster_send(self.pref.get("cluster_password", ""))
+
+                if data.lower().startswith("hello"):
+                    self.test_for_data = self.socket.canReadLine
+                    self.connectButton.setText("Connected")
+                    self.cluster_send(self.pref.get("cluster_filter", ""))
+
+                    if self.clustertype == "ar-cluster":
+                        self.cluster_send("set dx extension Section")
+                        self.cluster_send(
+                            "set dx mode " + self.pref.get("cluster_mode", "OPEN")
+                        )
+                        self.cluster_send("sh wwv 1")
+                    else:
+                        self.cluster_send("show/wwv 1")
+
+                    self.login_done = True
+                    logger.debug(f"callsign login acknowledged {data}")
 
             if "BEACON" in data:
                 pass
 
             # wwv data
+            # Date        Hour   SFI   A   K Forecast                              Logger
+            # 16-Dec-2026   18    93  13   2 No Storms -> No Storms                <AE5E>
             if match := re.search(
                 r"(\d{2}-\w{3}-\d{4})\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*?)\s+<(\w+)>",
                 data,
@@ -219,6 +279,9 @@ class ClusterWindow(QDockWidget):
     def msg_from_main(self, packet):
         """Process messages from the main screen."""
 
+        if packet.get("cmd", "") == "DARKMODE":
+            self.spot_colors = theme.get_spot_colors(bool(packet.get("state", False)))
+            return
         if packet.get("cmd", "") == "SPOTDX":
             if "dx" in packet and "freq" in packet:
                 dx = packet.get("dx")
@@ -228,7 +291,7 @@ class ClusterWindow(QDockWidget):
 
     def closeEvent(self, _event: QtGui.QCloseEvent) -> None:
         """Triggered when instance closes. Cluster connection stays open."""
-        if self.parent.main_window_closing is False:
+        if self.parent().main_window_closing is False:
             self.action.setChecked(False)
         self.clusterwindow_closed.emit()
         _event.accept()

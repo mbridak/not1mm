@@ -576,7 +576,7 @@ CONTEST_DATA = {
 @pytest.fixture
 def app(qtbot):
     # Qbot setup
-    not1mm_app = not1mm.MainWindow(not1mm.splash)
+    not1mm_app = not1mm.MainWindow()
     not1mm_app.show()
     qtbot.addWidget(not1mm_app)
 

@@ -1,8 +1,8 @@
 """Edit Contact Dialog"""
 
-from PyQt6 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
-from not1mm.lib import catppuccin
+from not1mm.lib import catppuccin, theme
 from not1mm.lib.i18n import load_ui
 
 _RETHEME_EVENTS = frozenset(
@@ -22,11 +22,6 @@ class EditContact(QtWidgets.QDialog):
         self.buttonBox.clicked.connect(self.store)
         self.apply_theme()
 
-    def is_it_dark(self) -> bool:
-        """Returns if the DE has a dark theme active."""
-        hints = QtGui.QGuiApplication.styleHints()
-        return hints.colorScheme() == QtCore.Qt.ColorScheme.Dark
-
     def apply_theme(self) -> None:
         """
         Dress the dialog in the active Catppuccin theme.
@@ -37,7 +32,7 @@ class EditContact(QtWidgets.QDialog):
         for the active flavour, and the ID selector outranks the base
         sheet's bare QPushButton type selector, so only Delete is affected.
         """
-        dark = self.is_it_dark()
+        dark = theme.is_it_dark()
         base = catppuccin.STYLESHEET if dark else catppuccin.LATTE_STYLESHEET
         accent = catppuccin.accent_for(dark)
         stylesheet = f"{base}\nQPushButton#delete_2 {{ color: {accent}; }}\n"
