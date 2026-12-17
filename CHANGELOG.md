@@ -1,6 +1,9 @@
 # Changelog
 
-- [2026-12-15] @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
+- [2026-12-16] Merge pull request #773 from mbridak/dont-reset-passband
+  - @mbridak Fix set_mode command to use -1 Fixes #772
+- [2026-12-15] Update RPM spec version to 26.12.15 and synchronize with pyproject.toml
+  - @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
 - [2026-12-14] Merge pull request #770 from df7cb/housekeeping
   - Align spots housekeeping with clock minutes
   - Shut down cleanly on SIGINT and SIGTERM
