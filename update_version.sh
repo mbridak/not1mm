@@ -21,3 +21,7 @@ sed_replace "s/$str/$tnlz/" pyproject.toml
 str=$(cat not1mm/lib/version.py | grep __version__)
 tnlz=$(echo __version__ = \"$today_no_leading_zeros\")
 sed_replace "s/$str/$tnlz/" not1mm/lib/version.py
+
+tnlz=$(echo Version:\ \ \ \ \ \ \ \ $today_no_leading_zeros)
+str=$(cat not1mm.spec | grep Version)
+sed_replace "s/$str/$tnlz/" not1mm.spec
