@@ -3446,7 +3446,12 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.contact_info["ck"] = self.contact["CK"]
                 self.n1mm.contact_info["zone"] = self.contact["ZN"]
                 self.n1mm.contact_info["power"] = self.contact["Power"]
-                self.n1mm.contact_info["band"] = self.contact["Band"]
+                if float(self.contact["Band"]) <= 3.5:
+                    self.n1mm.contact_info["band"] = self.contact["Band"]
+                else:
+                    self.n1mm.contact_info["band"] = str(
+                        int(float(self.contact["Band"]))
+                    )
                 logger.debug("%s", f"{self.n1mm.contact_info}")
                 self.n1mm.send_contact_info()
 
