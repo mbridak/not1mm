@@ -67,6 +67,11 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-19] Merge pull request #777 from df7cb/hide_worked
+- [2026-12-05] Allow selecting which spots to show in bandmap and cluster windows
+- [2026-12-17] @mbridak Refine band information handling in contact_info. UDP contactinfo: <band> sen...
+  - Merge pull request #776 from df7cb/housekeeping
+- [2026-12-18] Relax tests to allow new UDC files
 - [2026-12-17] Merge pull request #775 from df7cb/clusterspots
   - Make DX cluster spots clickable and theme their status
   - Centralize theme handling and spot colors in theme.py
