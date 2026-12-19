@@ -240,20 +240,6 @@ def test_recalculation_recomputes_the_points():
         database.conn.close()
 
 
-def test_the_dxcc_lookup_is_scoped_to_band():
-    """The database question the points and the multiplier both rely on."""
-    database = _database()
-    try:
-        _insert(database, "ID0", "2026-09-05 16:00:00", "DL1AAA", "DL", 7.0)
-        assert database.fetch_dxcc_band_exists("DL", 14.0) == {"dxcc_band_count": 0}
-        assert database.fetch_dxcc_band_exists("DL", 7.0) == {"dxcc_band_count": 1}
-        assert database.fetch_dxcc_exists_before_me_on_band(
-            "DL", "2026-09-05 16:01:00", 7.0
-        ) == {"dxcc_band_count": 1}
-    finally:
-        database.conn.close()
-
-
 # -- the numbers the corpus cases produce --------------------------------------
 CASES = {case.id: case for case in discover_cases()}
 

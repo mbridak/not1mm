@@ -76,7 +76,7 @@ from not1mm.bandmap import BandMapWindow
 from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
-from not1mm.dxcc_tracker import DXCCWindow
+from not1mm.multiplierwindow import MultiplierWindow
 from not1mm.spotlistwindow import SpotListWindow
 from not1mm.lib import catppuccin, contact_info, plugin_common, theme
 from not1mm.lib.about import About
@@ -130,7 +130,6 @@ from not1mm.rtc_service import RTCService
 from not1mm.statistics import StatsWindow
 from not1mm.vfo import VfoWindow
 from not1mm.voice_keying import Voice, has_output_device
-from not1mm.zone_tracker import ZoneWindow
 
 poll_time = datetime.datetime.now(tz=datetime.UTC)
 
@@ -227,6 +226,7 @@ class MainWindow(QtWidgets.QMainWindow):
     statistics_window = None
     dxcc_window = None
     zone_window = None
+    multiplier_window = None
     rotator_window = None
     settings = None
     lookup_service = None
@@ -937,23 +937,40 @@ class MainWindow(QtWidgets.QMainWindow):
         self.chat_window.message.connect(self.dockwidget_message)
         self.chat_window.chatwindow_closed.connect(self.launch_chat_window)
 
-        self.dxcc_window = DXCCWindow(self.actionDXCC)
+        self.dxcc_window = MultiplierWindow(
+            self.actionDXCC, self, slot_keys=("CountryPrefix",)
+        )
         self.dxcc_window.setObjectName("dxcc-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.dxcc_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dxcc_window)
         self.dxcc_window.hide()
         self.dxcc_window.message.connect(self.dockwidget_message)
-        self.dxcc_window.dxcc_trackerwindow_closed.connect(self.launch_dxcc_window)
+        self.dxcc_window.multiplierwindow_closed.connect(self.launch_dxcc_window)
 
-        self.zone_window = ZoneWindow(self.actionZone)
+        self.zone_window = MultiplierWindow(
+            self.actionZone, self, slot_keys=("CQZONE", "IARUZONE")
+        )
         self.zone_window.setObjectName("zone-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.zone_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.zone_window)
         self.zone_window.hide()
         self.zone_window.message.connect(self.dockwidget_message)
-        self.zone_window.zone_trackerwindow_closed.connect(self.launch_zone_window)
+        self.zone_window.multiplierwindow_closed.connect(self.launch_zone_window)
+
+        self.multiplier_window = MultiplierWindow(self.actionMultipliers, self)
+        if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
+            self.multiplier_window.setFeatures(dockfeatures)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.multiplier_window)
+        self.multiplier_window.hide()
+        self.multiplier_window.message.connect(self.dockwidget_message)
+        self.actionMultipliers.triggered.connect(
+            self.multiplier_window.toggle_visibility
+        )
+        self.multiplier_window.multiplierwindow_closed.connect(
+            self.multiplier_window.toggle_visibility
+        )
 
         self.rotator_window = RotatorWindow(
             self.actionRotator,
@@ -1098,6 +1115,15 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             self.zone_window.hide()
             self.zone_window.setActive(False)
+
+        self.actionMultipliers.setChecked(self.pref.get("multiplierwindow", False))
+        if self.actionMultipliers.isChecked():
+            self.multiplier_window.show()
+            self.multiplier_window.setActive(True)
+            self.multiplier_window.get_log()
+        else:
+            self.multiplier_window.hide()
+            self.multiplier_window.setActive(False)
 
         self.actionRotator.setChecked(self.pref.get("rotatorwindow", False))
         if self.actionRotator.isChecked():
@@ -1460,6 +1486,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.dxcc_window.msg_from_main(msg)
                 if self.zone_window:
                     self.zone_window.msg_from_main(msg)
+                if self.multiplier_window:
+                    self.multiplier_window.msg_from_main(msg)
                 if self.rate_window:
                     self.rate_window.msg_from_main(msg)
                 self.check_callsign(self.callsign.text())
@@ -2016,6 +2044,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.dxcc_window.msg_from_main(cmd)
             if self.zone_window:
                 self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
             self.clearinputs()
             self.edit_station_settings()
@@ -2064,6 +2094,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.dxcc_window.msg_from_main(cmd)
             if self.zone_window:
                 self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
             self.clearinputs()
             self.open_contest()
@@ -2483,6 +2515,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.dxcc_window.msg_from_main(cmd)
                 if self.zone_window:
                     self.zone_window.msg_from_main(cmd)
+                if self.multiplier_window:
+                    self.multiplier_window.msg_from_main(cmd)
                 # server
                 if (
                     self.pref.get("useserver", False) is True
@@ -2821,6 +2855,13 @@ class MainWindow(QtWidgets.QMainWindow):
             for indicator in indicators.values():
                 indicator.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
                 indicator.setStyleSheet(f"color: {self.text_color.name()};")
+
+    def mark_multiplier_windows_dirty(self) -> None:
+        """Let the multiplier windows pick up a band change on their timer."""
+        for name in ("dxcc_window", "zone_window", "multiplier_window"):
+            window = getattr(self, name, None)
+            if window is not None:
+                window.mark_dirty()
 
     def set_band_indicator(self, band: str) -> None:
         """
@@ -3538,6 +3579,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.dxcc_window.msg_from_main(cmd)
         if self.zone_window:
             self.zone_window.msg_from_main(cmd)
+        if self.multiplier_window:
+            self.multiplier_window.msg_from_main(cmd)
         if self.rate_window:
             self.rate_window.msg_from_main(cmd)
 
@@ -4581,12 +4624,15 @@ class MainWindow(QtWidgets.QMainWindow):
             return
 
         band = getband(str(vfo))
+        band_changed = self.radio_state.get("band", "") != band
         self.set_band_indicator(band)
         self.radio_state["vfoa"] = vfo
         self.radio_state["band"] = band
         self.contact["Band"] = get_logged_band(str(vfo))
         self.set_window_title()
         self.clearinputs()
+        if band_changed:
+            self.mark_multiplier_windows_dirty()
 
         cmd = {}
         cmd["cmd"] = "RADIO_STATE"
@@ -4789,21 +4835,31 @@ class MainWindow(QtWidgets.QMainWindow):
                 f"{info.prefix}: {info.continent}/{info.entity} "
                 f"cq:{info.cq_zone} itu:{info.itu_zone}"
             )
-
-            if self.dxcc_window:
-                cmd = {}
-                cmd["cmd"] = "SCROLLTODXCC"
-                cmd["dxcc"] = info.prefix
-                self.dxcc_window.msg_from_main(cmd)
-
-            if self.zone_window:
-                cmd = {}
-                cmd["cmd"] = "SCROLLTOZone"
-                cmd["cq"] = info.cq_zone
-                cmd["itu"] = info.itu_zone
-                self.zone_window.msg_from_main(cmd)
         else:
             self.dx_entity.setText("")
+
+        if (
+            (self.dxcc_window or self.zone_window or self.multiplier_window)
+            and self.contest is not None
+        ):
+            mults = {}
+            for (slot, _name, _key, _per), mult in zip(
+                self.contest.multiplier_slots(), info.mults
+            ):
+                mults[str(slot)] = "" if mult.value is None else str(mult.value)
+            cmd = {
+                "cmd": "SCROLLTOMULT",
+                "mults": mults,
+                "dxcc": "" if info.prefix is None else str(info.prefix),
+                "cq": "" if info.cq_zone is None else str(info.cq_zone),
+                "itu": "" if info.itu_zone is None else str(info.itu_zone),
+            }
+            if self.dxcc_window:
+                self.dxcc_window.msg_from_main(cmd)
+            if self.zone_window:
+                self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
         if info.beam is not None and info.distance is not None:
             self.heading_distance.setText(
@@ -5002,9 +5058,12 @@ class MainWindow(QtWidgets.QMainWindow):
             ):
                 self.set_running(False)
         band = getband(str(vfo))
+        band_changed = self.radio_state.get("band", "") != band
         self.radio_state["band"] = band
         self.contact["Band"] = get_logged_band(str(vfo))
         self.set_band_indicator(band)
+        if band_changed:
+            self.mark_multiplier_windows_dirty()
 
         if self.radio_state.get("mode") != mode:
             info_dirty = True

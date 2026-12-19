@@ -787,6 +787,41 @@ class Spots(QObject):
         )
         return self.cursor.fetchall()
 
+    def get_new_mult_spot_counts(self, slot: int) -> list:
+        """Return new-mult spot counts grouped by value, band, and mode."""
+        if slot not in (1, 2, 3):
+            return []
+        column = f"Multiplier{slot}"
+        self.cursor.execute(
+            f"select {column} as mult, band, mode, count(*) as count "
+            f"from spots where IsMultiplier{slot} = 1 "
+            f"group by {column}, band, mode;"
+        )
+        return self.cursor.fetchall()
+
+    def get_new_mult_spot(
+        self, slot: int, value, band=None, modes=None
+    ) -> dict | None:
+        """Return the newest new-mult spot for a multiplier cell."""
+        if slot not in (1, 2, 3):
+            return None
+        column = f"Multiplier{slot}"
+        where = [f"{column} = ?", f"IsMultiplier{slot} = 1"]
+        params = [str(value)]
+        if band is not None:
+            where.append("band = ?")
+            params.append(float(band))
+        mode_list = tuple(modes or ())
+        if mode_list:
+            where.append(f"mode IN ({', '.join('?' for _ in mode_list)})")
+            params.extend(mode_list)
+        self.cursor.execute(
+            f"select * from spots where {' and '.join(where)} "
+            "order by ts desc limit 1;",
+            tuple(params),
+        )
+        return self.cursor.fetchone()
+
     def get_spot_by_rowid(self, rowid: int) -> dict | None:
         """Return the current row for *rowid*, or None if it is gone."""
         self.cursor.execute("select rowid, * from spots where rowid = ?;", (rowid,))

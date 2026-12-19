@@ -79,6 +79,69 @@ def test_an_untagged_spot_defaults_its_multiplier_answers():
     assert spot["IsMarked"] == 0
 
 
+def test_new_mult_spot_counts_group_by_value_band_and_mode():
+    store = Spots()
+    rows = [
+        ("DL1AAA", 14020.0, "CW", "DL", 1),
+        ("DL2AAA", 14021.0, "CW", "DL", 1),
+        ("DL3AAA", 14025.0, "SSB", "DL", 1),
+        ("DL4AAA", 7020.0, "CW", "DL", 1),
+        ("JA1AAA", 14030.0, "CW", "DL", 0),
+    ]
+    for call, freq, mode, mult, is_new in rows:
+        store.addspot(
+            {
+                "callsign": call,
+                "freq": freq,
+                "mode": mode,
+                "Multiplier1": mult,
+                "IsMultiplier1": is_new,
+            }
+        )
+    counts = store.get_new_mult_spot_counts(1)
+    assert {
+        (row["mult"], row["band"], row["mode"], row["count"]) for row in counts
+    } == {
+        ("DL", 14.0, "CW", 2),
+        ("DL", 14.0, "SSB", 1),
+        ("DL", 7.0, "CW", 1),
+    }
+    assert store.get_new_mult_spot_counts(2) == []
+
+
+def test_new_mult_spot_click_finds_latest_matching_cell():
+    store = Spots()
+    rows = [
+        ("OLD", 14020.0, "CW", "2026-12-19 12:00:00", "DL", 1),
+        ("NEW", 14021.0, "CW", "2026-12-19 12:05:00", "DL", 1),
+        ("PHONE", 14200.0, "SSB", "2026-12-19 12:06:00", "DL", 1),
+        ("OTHERBAND", 7021.0, "CW", "2026-12-19 12:07:00", "DL", 1),
+        ("NOTNEW", 14022.0, "CW", "2026-12-19 12:08:00", "DL", 0),
+    ]
+    for call, freq, mode, ts, mult, is_new in rows:
+        store.addspot(
+            {
+                "callsign": call,
+                "freq": freq,
+                "mode": mode,
+                "ts": ts,
+                "Multiplier1": mult,
+                "IsMultiplier1": is_new,
+            }
+        )
+    assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("CW",))[
+        "callsign"
+    ] == "NEW"
+    assert store.get_new_mult_spot(
+        1, "DL", band=14.0, modes=("SSB", "AM", "FM")
+    )["callsign"] == "PHONE"
+    assert store.get_new_mult_spot(1, "DL")["callsign"] == "OTHERBAND"
+    assert store.get_new_mult_spot(1, "DL", band=7.0, modes=("CW",))[
+        "callsign"
+    ] == "OTHERBAND"
+    assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("RTTY",)) is None
+
+
 def _mults(*values, per=("Band",)):
     return [
         MultInfo(name="M", type="m", value=value, is_new=True, per=per)
