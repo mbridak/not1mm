@@ -47,6 +47,7 @@ Not1MM is -- at times -- fairly stable. Recently, it would seem that I'm despera
     \item 10 10 Spring CW
     \item 10 10 Summer Phone
     \item 10 10 Winter Phone
+    \item 9A DX Contest
     \item AADX
     \item AGCW QRP
     \item ARI 40 80
@@ -137,6 +138,17 @@ Once downloaded you can install the flatpak with:
 \end{verbatim}
  
 Or find it in your launcher.
+
+\subsection{Installing via RPM}
+Not1MM can now be installed via an RPM for Fedora on x86\_64. The RPM
+ships the Qt6/PyQt6 runtime and every other Python dependency under
+\texttt{/opt/not1mm/vendor}, so installing it does not pull in the
+distribution's \texttt{python3-*} packages.
+
+Download it from the github releases.
+
+The only system packages it needs at runtime are \texttt{portaudio} (for the
+soundcard) and the X11/GL libraries a desktop Fedora already provides.
 
 \subsection{Installing via uv}
 Install these software packages through your distribution package manager before continuing:
@@ -698,6 +710,10 @@ The Cluster window is used to connect to the cluster node specified in the Confi
 \includegraphics[width=0.5\linewidth]{pic/cluster_spots.png}
 \vspace{0.5cm}
 
+\subsubsection{Limiting What's Displayed}
+You can Right-Click in the Bandmap and Cluster windows to select what spots will be visible, New Mults, New QSO's, Already worked.
+
+\subsubsection{VFO and Bandwidth Markers}
 The VFO\index{VFO} frequency is indicated with a small green triangle above the tick marks. A vertical blue bar displays the receive filter bandwidth\index{bandwidth} reported by the radio if available via CAT\index{CAT}.
 
 \vspace{0.5cm}
