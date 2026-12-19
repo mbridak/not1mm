@@ -1729,6 +1729,7 @@
      <string>Window</string>
     </property>
     <addaction name="actionBandmap" />
+    <addaction name="actionSpot_List" />
     <addaction name="actionCluster" />
     <addaction name="actionCheck_Window" />
     <addaction name="actionLog_Window" />
@@ -2214,6 +2215,19 @@
    </property>
    <property name="shortcut">
     <string>Alt+B</string>
+   </property>
+  </action>
+  <action name="actionSpot_List">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Spot List</string>
+   </property>
+   <property name="font">
+    <font>
+     <family>JetBrains Mono</family>
+    </font>
    </property>
   </action>
   <action name="actionCluster">

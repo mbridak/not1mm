@@ -36,6 +36,7 @@ def test_the_spots_table_carries_the_multiplier_columns():
         "IsDupe",
         "IsInvalid",
         "IsMarked",
+        "bearing",
     } <= columns
 
 
@@ -248,6 +249,7 @@ def test_spot_fields_carry_one_pair_per_multiplier():
         "IsDupe": 0,
         "IsInvalid": 0,
         "Points": 0,
+        "bearing": None,
         "Multiplier1": "DL",
         "Multiplier2": "14",
         "IsMultiplier1": 1,
@@ -273,11 +275,16 @@ def test_spot_fields_carry_the_dupe_and_invalid_flags():
     assert fields["IsInvalid"] == 1
 
 
+def test_spot_fields_carry_the_bearing():
+    assert spot_fields(ContactInfo(call="K5ABC", beam=123.4))["bearing"] == 123
+
+
 def test_spot_fields_of_a_contest_without_mults():
     assert spot_fields(ContactInfo(call="K5ABC")) == {
         "IsDupe": 0,
         "IsInvalid": 0,
         "Points": 0,
+        "bearing": None,
     }
 
 
@@ -845,3 +852,100 @@ def test_spot_matches_level_filters_by_status():
 
     mult = {**plain, "IsMultiplier2": 1}
     assert spot_matches_level(mult, 3)
+
+
+def test_ingest_stores_the_bearing(monkeypatch):
+    contest = SimpleNamespace(cabrillo_mode=lambda mode: mode)
+    main = SimpleNamespace(contest=contest, radio_state={"mode": "CW"})
+    monkeypatch.setattr(
+        spots_module.contact_info,
+        "build",
+        lambda *args, **kwargs: ContactInfo(call="DL1ABC", beam=123),
+    )
+    store = Spots(main)
+    store.ingest(
+        {"callsign": "DL1ABC", "freq": 14020.0, "comment": "CW", "spotter": "N0AA"}
+    )
+    assert store.getspots()[0]["bearing"] == 123
+
+
+def test_refresh_updates_the_bearing(monkeypatch):
+    contest = SimpleNamespace(cabrillo_mode=lambda mode: mode)
+    main = SimpleNamespace(contest=contest, radio_state={"mode": "CW"})
+    store = Spots(main)
+    store.addspot({"callsign": "DL1ABC", "freq": 14020.0, "comment": "CW"})
+    monkeypatch.setattr(
+        spots_module.contact_info,
+        "build",
+        lambda *args, **kwargs: ContactInfo(call="DL1ABC", beam=200),
+    )
+    store.refresh()
+    assert store.getspots()[0]["bearing"] == 200
+
+
+def _list_store():
+    store = Spots()
+    store.addspot(
+        {
+            "callsign": "AAA",
+            "freq": 7000.0,
+            "band": "40m",
+            "ts": "2026-01-01 00:00:00",
+            "Points": 1,
+            "bearing": 200,
+            "IsInvalid": 1,
+        }
+    )
+    store.addspot(
+        {
+            "callsign": "BBB",
+            "freq": 14000.0,
+            "band": "20m",
+            "ts": "2026-01-02 00:00:00",
+            "Points": 5,
+            "bearing": 10,
+            "IsDupe": 1,
+        }
+    )
+    store.addspot(
+        {
+            "callsign": "CCC",
+            "freq": 21000.0,
+            "band": "15m",
+            "ts": "2026-01-03 00:00:00",
+            "Points": 3,
+            "IsMultiplier1": 1,
+        }
+    )
+    store.addspot(
+        {
+            "callsign": "DDD",
+            "freq": 28000.0,
+            "band": "10m",
+            "ts": "2026-01-04 00:00:00",
+            "Points": 9,
+            "bearing": 300,
+            "IsMarked": 1,
+            "IsMultiplier2": 1,
+        }
+    )
+    return store
+
+
+def test_getspots_for_list_filters_by_level_and_shows_all_bands():
+    store = _list_store()
+    calls = lambda rows: [row["callsign"] for row in rows]
+    assert calls(store.getspots_for_list(0)) == ["DDD", "AAA", "BBB", "CCC"]
+    assert calls(store.getspots_for_list(1)) == ["DDD", "BBB", "CCC"]
+    assert calls(store.getspots_for_list(2)) == ["DDD", "CCC"]
+    assert calls(store.getspots_for_list(3)) == ["DDD", "CCC"]
+    assert calls(store.getspots_for_list(4)) == ["DDD"]
+
+
+def test_getspots_for_list_sorts():
+    store = _list_store()
+    calls = lambda sort: [row["callsign"] for row in store.getspots_for_list(0, sort)]
+    assert calls("frequency") == ["DDD", "AAA", "BBB", "CCC"]
+    assert calls("age") == ["DDD", "CCC", "BBB", "AAA"]
+    assert calls("points") == ["DDD", "CCC", "BBB", "AAA"]
+    assert calls("bearing") == ["DDD", "BBB", "AAA", "CCC"]

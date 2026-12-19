@@ -9,11 +9,12 @@ timer, and tells the view when the contents changed.
 from __future__ import annotations
 
 import logging
-import platform
 import sqlite3
 from datetime import UTC, datetime
+from urllib.parse import quote, unquote
 
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QTextBlockUserData
 
 from not1mm.lib import contact_info
 from not1mm.lib.ham_utility import band2banddef, khz2banddef, mode_from_freq
@@ -34,11 +35,38 @@ SPOTS_LEVEL = {
     0: "Show all spots",
 }
 
+SPOT_SORT_ORDER = {
+    "frequency": "freq ASC, callsign ASC",
+    "age": "ts DESC, rowid DESC",
+    "points": (
+        "IsMultiplier1 + IsMultiplier2 + IsMultiplier3 DESC, "
+        "Points DESC, freq ASC, callsign ASC"
+    ),
+    "bearing": "bearing IS NULL, bearing ASC, freq ASC, callsign ASC",
+}
+
+
+def _level_predicate(level: int) -> str:
+    if level == 4:
+        return "false"
+    if level == 3:
+        return "IsMultiplier1 = 1 or IsMultiplier2 = 1 or IsMultiplier3 = 1"
+    if level == 2:
+        return "IsDupe = 0 and IsInvalid = 0"
+    if level == 1:
+        return "IsInvalid = 0"
+    return "true"
+
 
 def spot_matches_level(spot: dict | None, level: int) -> bool:
     """Whether a spot is shown at the given visibility *level*."""
     if spot is None:
         return True
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        level = 0
+
     if level == 4:
         return bool(spot.get("IsMarked"))
     if level == 3:
@@ -52,6 +80,27 @@ def spot_matches_level(spot: dict | None, level: int) -> bool:
     if level == 1:
         return not spot.get("IsInvalid")
     return True
+
+
+def spot_href(spot: dict) -> str:
+    """Build the anchor href that identifies *spot*."""
+    call = spot.get("callsign") or ""
+    return f"spot:{spot.get('freq')}:{quote(call, safe='')}"
+
+
+def parse_spot_href(href: str) -> dict | None:
+    """Turn a spot href back into a TUNE command, or None."""
+    parts = href.split(":", 2)
+    if len(parts) != 3 or parts[0] != "spot":
+        return None
+    try:
+        freq = float(parts[1])
+    except ValueError:
+        return None
+    call = unquote(parts[2])
+    if not call:
+        return None
+    return {"cmd": "TUNE", "freq": freq, "spot": call}
 
 
 def millis_until_next_minute(now=None) -> int:
@@ -102,24 +151,33 @@ def spot_mode(spot: dict, radio_mode: str, freq_khz=None) -> str:
 
 
 def spot_fields(info) -> dict:
-    """The spots scoring columns for a :class:`ContactInfo`.
+    """The spots columns derived from a :class:`ContactInfo`.
 
     One ``Multiplier<N>``/``IsMultiplier<N>`` pair per multiplier the contest
-    declares, in its own slot order, plus the points, dupe and invalid flags.
-    A multiplier with no value cannot be matched and cleared later, so it is
-    never flagged as new; a slot the contest does not declare is left to the
-    column default.
+    declares, in its own slot order, plus the points, dupe and invalid flags
+    and the bearing.  A multiplier with no value cannot be matched and cleared
+    later, so it is never flagged as new; a slot the contest does not declare
+    is left to the column default.
     """
     fields = {
         "IsDupe": int(info.is_dupe),
         "IsInvalid": int(info.is_invalid),
         "Points": int(info.points),
+        "bearing": None if info.beam is None else int(info.beam),
     }
     for slot, mult in enumerate(info.mults, start=1):
         value = "" if mult.value is None else str(mult.value)
         fields[f"Multiplier{slot}"] = value
         fields[f"IsMultiplier{slot}"] = int(bool(value) and mult.is_new)
     return fields
+
+
+class SpotLineData(QTextBlockUserData):
+    """Spot data attached to a rendered line in the cluster or spot list."""
+
+    def __init__(self, spot: dict):
+        super().__init__()
+        self.spot = dict(spot)
 
 
 class Spots(QObject):
@@ -143,6 +201,7 @@ class Spots(QObject):
             "mode VARCHAR(6), "
             "spotter VARCHAR(15) NOT NULL, "
             "comment VARCHAR(45), "
+            "bearing INTEGER, "
             "Points INTEGER DEFAULT 0, "
             "Multiplier1 VARCHAR(15), "
             "Multiplier2 VARCHAR(15), "
@@ -241,7 +300,9 @@ class Spots(QObject):
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
         if main is None or contest is None:
+            spot["bearing"] = None
             return
+
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
         call = spot.get("callsign", "")
         context = {"Call": call, "TS": now}
@@ -367,6 +428,7 @@ class Spots(QObject):
             "comment": comment,
             "IsMarked": marked,
             "ts": now,
+            "bearing": None,
         }
         main = self.main_window
         contest = getattr(main, "contest", None) if main is not None else None
@@ -494,18 +556,19 @@ class Spots(QObject):
 
             self.cursor.execute(
                 "INSERT INTO spots(callsign, ts, freq, band, mode, spotter, "
-                "comment, Points, Multiplier1, Multiplier2, Multiplier3, "
+                "comment, bearing, Points, Multiplier1, Multiplier2, Multiplier3, "
                 "IsMultiplier1, IsMultiplier2, IsMultiplier3, IsDupe, IsInvalid, "
                 "IsMarked) "
-                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     spot["callsign"],
                     spot.get("ts", datetime.now(UTC).isoformat(" ")[:19]),
                     spot["freq"],
                     band.band_mhz,
                     spot.get("mode", None),
-                    spot.get("spotter", platform.node()),
+                    spot.get("spotter", self.settings.get("current_op", "")),
                     spot.get("comment", ""),
+                    spot.get("bearing"),
                     int(spot.get("Points", 0) or 0),
                     str(spot.get("Multiplier1", "") or ""),
                     str(spot.get("Multiplier2", "") or ""),
@@ -632,9 +695,15 @@ class Spots(QObject):
         aging rules.
         """
         self.cursor.execute(
-            "update spots set IsMarked = ? "
+            "update spots set IsMarked = ?, spotter = ? "
             "where rowid = ? and callsign = ? and freq = ?",
-            (int(bool(marked)), rowid, callsign, freq),
+            (
+                int(bool(marked)),
+                self.settings.get("current_op", ""),
+                rowid,
+                callsign,
+                freq,
+            ),
         )
         changed = self.cursor.rowcount > 0
         self.db.commit()
@@ -649,8 +718,9 @@ class Spots(QObject):
         """
         now = datetime.now(UTC).isoformat(" ")[:19]
         self.cursor.execute(
-            "update spots set ts = ? where rowid = ? and callsign = ? and freq = ?",
-            (now, rowid, callsign, freq),
+            "update spots set ts = ?, spotter = ? "
+            "where rowid = ? and callsign = ? and freq = ?",
+            (now, self.settings.get("current_op", ""), rowid, callsign, freq),
         )
         confirmed = self.cursor.rowcount > 0
         if confirmed:
@@ -697,17 +767,7 @@ class Spots(QObject):
         -------
         A list of dicts.
         """
-        predicate = ""
-        if level == 4:
-            predicate = "false"
-        elif level == 3:
-            predicate = "IsMultiplier1 = 1 or IsMultiplier2 = 1 or IsMultiplier3 = 1"
-        elif level == 2:
-            predicate = "IsDupe = 0 and IsInvalid = 0"
-        elif level == 1:
-            predicate = "IsInvalid = 0"
-        else:
-            predicate = "true"
+        predicate = _level_predicate(level)
         self.cursor.execute(
             "select rowid, * from spots where freq >= ? and freq <= ? "
             f"and (IsMarked = 1 or ({predicate})) "  # always show marked spots
@@ -715,6 +775,31 @@ class Spots(QObject):
             (start, end),
         )
         return self.cursor.fetchall()
+
+    def getspots_for_list(self, level: int = 0, sort: str = "frequency") -> list:
+        """Spots from all bands, filtered by visibility level and sorted."""
+        predicate = _level_predicate(level)
+        order = SPOT_SORT_ORDER.get(sort, SPOT_SORT_ORDER["frequency"])
+        self.cursor.execute(
+            "select rowid, * from spots where "
+            f"(IsMarked = 1 or ({predicate})) "  # always show marked spots
+            f"order by IsMarked DESC, {order};"  # marked spots first
+        )
+        return self.cursor.fetchall()
+
+    def get_spot_by_rowid(self, rowid: int) -> dict | None:
+        """Return the current row for *rowid*, or None if it is gone."""
+        self.cursor.execute("select rowid, * from spots where rowid = ?;", (rowid,))
+        return self.cursor.fetchone()
+
+    def get_spot(self, callsign: str, freq: float) -> dict | None:
+        """Return the newest spot for *callsign* at *freq*, or None."""
+        self.cursor.execute(
+            "select rowid, * from spots where callsign = ? and freq = ? "
+            "order by rowid DESC limit 1;",
+            (callsign, freq),
+        )
+        return self.cursor.fetchone()
 
     def get_matching_spot(self, dx: str, start: float, end: float) -> dict:
         """

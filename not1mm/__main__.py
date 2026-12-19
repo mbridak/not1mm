@@ -77,6 +77,7 @@ from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
 from not1mm.dxcc_tracker import DXCCWindow
+from not1mm.spotlistwindow import SpotListWindow
 from not1mm.lib import catppuccin, contact_info, plugin_common, theme
 from not1mm.lib.about import About
 from not1mm.lib.contest import (
@@ -219,6 +220,7 @@ class MainWindow(QtWidgets.QMainWindow):
     log_window = None
     check_window = None
     bandmap_window = None
+    spotlist_window = None
     cluster_window = None
     vfo_window = None
     rate_window = None
@@ -392,6 +394,7 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.actionLog_Window.triggered.connect(self.launch_log_window)
         self.actionBandmap.triggered.connect(self.launch_bandmap_window)
+        self.actionSpot_List.triggered.connect(self.launch_spotlist_window)
         self.actionCluster.triggered.connect(self.launch_cluster_window)
         self.actionCheck_Window.triggered.connect(self.launch_check_window)
         self.actionRate_Window.triggered.connect(self.launch_rate_window)
@@ -995,6 +998,17 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cluster_window.message.connect(self.dockwidget_message)
         self.cluster_window.clusterwindow_closed.connect(self.launch_cluster_window)
 
+        self.spotlist_window = SpotListWindow(
+            self.actionSpot_List, self.spots, dark=theme.is_it_dark()
+        )
+        self.spotlist_window.setObjectName("spotlist-window")
+        if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
+            self.spotlist_window.setFeatures(dockfeatures)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.spotlist_window)
+        self.spotlist_window.hide()
+        self.spotlist_window.message.connect(self.dockwidget_message)
+        self.spotlist_window.spotlistwindow_closed.connect(self.launch_spotlist_window)
+
         self.clearinputs()
         self.load_contest()
         self.macros.read()
@@ -1025,6 +1039,14 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cluster_window.show()
         else:
             self.cluster_window.hide()
+
+        self.actionSpot_List.setChecked(self.pref.get("spotlistwindow", False))
+        if self.actionSpot_List.isChecked():
+            self.spotlist_window.show()
+            self.spotlist_window.setActive(True)
+        else:
+            self.spotlist_window.hide()
+            self.spotlist_window.setActive(False)
 
         self.actionGroup_Chat.setChecked(self.pref.get("chatwindow", False))
         if self.actionGroup_Chat.isChecked():
@@ -2682,6 +2704,17 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cluster_window.show()
         else:
             self.cluster_window.hide()
+
+    def launch_spotlist_window(self) -> None:
+        """Launch or close the spot list window"""
+        self.pref["spotlistwindow"] = self.actionSpot_List.isChecked()
+        Preferences.save()
+        if self.actionSpot_List.isChecked():
+            self.spotlist_window.show()
+            self.spotlist_window.setActive(True)
+        else:
+            self.spotlist_window.hide()
+            self.spotlist_window.setActive(False)
 
     def launch_check_window(self) -> None:
         """Launch or close the check window"""

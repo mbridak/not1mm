@@ -72,21 +72,21 @@ class BandMapScene(QtWidgets.QGraphicsScene):
             freq = item.property("freq")
 
             menu.addAction(
-                "Confirm",
+                f"Confirm {callsign}",
                 lambda: self.parent.spots.confirm(rowid, callsign, freq),
             )
             if marked:
                 menu.addAction(
-                    "Unmark",
+                    f"Unmark {callsign}",
                     lambda: self.parent.spots.set_marked(rowid, callsign, freq, False),
                 )
             else:
                 menu.addAction(
-                    "Mark",
+                    f"Mark {callsign}",
                     lambda: self.parent.spots.set_marked(rowid, callsign, freq, True),
                 )
             menu.addAction(
-                "Delete",
+                f"Delete {callsign}",
                 lambda: self.parent.spots.delete_spot(rowid, callsign, freq),
             )
             menu.addSeparator()
@@ -559,7 +559,10 @@ class BandMapWindow(QDockWidget):
                 text.setProperty("freq", spot.get("freq"))
                 text.setProperty("rowid", spot.get("rowid"))
                 text.setProperty("marked", bool(spot.get("IsMarked")))
-                tooltip = " - ".join([x for x in (comment, message) if x])
+                bearing = (
+                    f"{spot['bearing']}°" if spot.get("bearing") is not None else ""
+                )
+                tooltip = " ".join([x for x in (bearing, comment, message) if x])
                 text.setToolTip(tooltip)
                 text.setDefaultTextColor(pen_color)
                 min_y = text_y + text.boundingRect().height() / 2
