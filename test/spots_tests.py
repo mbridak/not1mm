@@ -15,7 +15,7 @@ import pytest
 
 from not1mm.lib import spots as spots_module
 from not1mm.lib.contact_info import ContactInfo, MultInfo
-from not1mm.lib.spots import Spots, spot_fields, spot_mode
+from not1mm.lib.spots import Spots, spot_fields, spot_matches_level, spot_mode
 
 
 def _columns(database) -> set:
@@ -350,7 +350,7 @@ def test_ingest_stores_a_raw_cluster_spot():
     store = Spots()
     enriched = store.ingest(
         {
-            "dx": "DL1ABC",
+            "callsign": "DL1ABC",
             "freq": 14020.0,
             "spotter": "N0AA",
             "comment": "CW 599",
@@ -380,7 +380,9 @@ def test_ingest_tags_the_contact_info_answers(monkeypatch):
 
     monkeypatch.setattr(spots_module.contact_info, "build", fake_build)
     store = Spots(main)
-    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "comment": "CW", "spotter": "N0AA"})
+    store.ingest(
+        {"callsign": "DL1ABC", "freq": 14020.0, "comment": "CW", "spotter": "N0AA"}
+    )
 
     assert seen == {
         "parent": main,
@@ -544,7 +546,7 @@ def test_refresh_without_a_contest_does_nothing():
 
 def test_ingest_without_a_contest_stores_the_spot_untagged():
     store = Spots(SimpleNamespace(contest=None))
-    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
+    store.ingest({"callsign": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
     spot = store.getspots()[0]
     assert spot["callsign"] == "DL1ABC"
     assert spot["IsMultiplier1"] == 0
@@ -553,12 +555,14 @@ def test_ingest_without_a_contest_stores_the_spot_untagged():
 
 def test_ingest_stores_the_normalized_mode():
     phone = Spots(SimpleNamespace(contest=None))
-    phone.ingest({"dx": "DL1ABC", "freq": 14200.0, "comment": "USB", "spotter": "N0AA"})
+    phone.ingest(
+        {"callsign": "DL1ABC", "freq": 14200.0, "comment": "USB", "spotter": "N0AA"}
+    )
     assert phone.getspots()[0]["mode"] == "SSB"
 
     digital = Spots(SimpleNamespace(contest=None))
     digital.ingest(
-        {"dx": "DL1ABC", "freq": 14080.0, "comment": "FT8", "spotter": "N0AA"}
+        {"callsign": "DL1ABC", "freq": 14080.0, "comment": "FT8", "spotter": "N0AA"}
     )
     assert digital.getspots()[0]["mode"] == "FT8"
 
@@ -567,7 +571,7 @@ def test_ingest_emits_changed():
     store = Spots()
     seen = []
     store.changed.connect(lambda: seen.append(True))
-    store.ingest({"dx": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
+    store.ingest({"callsign": "DL1ABC", "freq": 14020.0, "spotter": "N0AA"})
     assert seen == [True]
 
 
@@ -822,3 +826,22 @@ def test_aging_emits_changed_only_when_it_deletes(monkeypatch):
     assert seen == [True]
     store.age()
     assert seen == [True]
+
+
+def test_spot_matches_level_filters_by_status():
+    plain = {"IsDupe": 0, "IsInvalid": 0, "IsMultiplier1": 0}
+    assert spot_matches_level(plain, 0)
+    assert spot_matches_level(plain, 1)
+    assert spot_matches_level(plain, 2)
+    assert not spot_matches_level(plain, 3)
+
+    dupe = {**plain, "IsDupe": 1}
+    assert spot_matches_level(dupe, 1)
+    assert not spot_matches_level(dupe, 2)
+    assert not spot_matches_level(dupe, 3)
+
+    invalid = {**plain, "IsInvalid": 1}
+    assert not spot_matches_level(invalid, 1)
+
+    mult = {**plain, "IsMultiplier2": 1}
+    assert spot_matches_level(mult, 3)

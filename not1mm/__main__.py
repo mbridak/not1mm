@@ -2950,11 +2950,11 @@ class MainWindow(QtWidgets.QMainWindow):
             freq = self.radio_state.get("vfoa")
             dx = self.callsign.text()
             if freq and dx:
-                cmd = {"cmd": "SPOTDX", "dx": dx, "freq": float(int(freq) / 1000)}
+                cmd = {"cmd": "SPOTDX", "callsign": dx, "freq": float(int(freq) / 1000)}
             elif self.previous_contact["Call"] and self.previous_contact["Freq"]:
                 cmd = {
                     "cmd": "SPOTDX",
-                    "dx": self.previous_contact["Call"],
+                    "callsign": self.previous_contact["Call"],
                     "freq": self.previous_contact["Freq"],
                 }
             else:

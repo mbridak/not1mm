@@ -20,6 +20,7 @@ from not1mm.lib import theme
 from not1mm.lib.ham_utility import band2banddef
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
+from not1mm.lib.spots import SPOTS_LEVEL
 
 # from not1mm.lib.multicast import Multicast
 
@@ -40,12 +41,21 @@ class BandMapScene(QtWidgets.QGraphicsScene):
         super().__init__(parent)
         self.parent = parent
 
-    def new_spots_clear_frequency_menu(self, action):
-        self.parent.settings["bandmap_spots_clear_freq"] = action.isChecked()
+    def action_store_check_setting(self):
+        """Callback for bandmap right-click menu toggle items"""
+        action = self.sender()
+        self.parent.settings[action.setting] = action.isChecked()
+        Preferences.save()
+
+    def set_bandmap_spots_level(self):
+        """Callback for bandmap right-click menu spots detail"""
+        action = self.sender()
+        self.parent.settings["bandmap_spots_level"] = action.level
+        self.parent.mark_dirty()  # trigger a redraw
         Preferences.save()
 
     def contextMenuEvent(self, event):
-        menu = QtWidgets.QMenu()
+        menu = QtWidgets.QMenu(self.parent)
 
         item = self.itemAt(event.scenePos(), QtGui.QTransform())
         # Only the spot labels carry a callsign.  The frequency marks are
@@ -81,15 +91,30 @@ class BandMapScene(QtWidgets.QGraphicsScene):
             )
             menu.addSeparator()
 
-        action = menu.addAction(
-            "New spots clear frequency",
-            lambda: self.new_spots_clear_frequency_menu(action),
+        # menu entries that are always present
+        spots_clear_freq = menu.addAction(
+            "New spots clear frequency", self.action_store_check_setting
         )
-        action.setCheckable(True)
+        spots_clear_freq.setting = "bandmap_spots_clear_freq"
+        spots_clear_freq.setCheckable(True)
         if self.parent.settings.get("bandmap_spots_clear_freq", False):
-            action.setChecked(True)
+            spots_clear_freq.setChecked(True)
+
+        menu.addSeparator()
+
+        # spots detail level
+        group = QtGui.QActionGroup(menu)
+        group.setExclusive(True)
+        for level, label in SPOTS_LEVEL.items():
+            action = menu.addAction(label, self.set_bandmap_spots_level)
+            action.level = level
+            action.setCheckable(True)
+            if self.parent.settings.get("bandmap_spots_level", 0) == level:
+                action.setChecked(True)
+            group.addAction(action)
 
         menu.exec(event.screenPos())
+        menu.deleteLater()
         # Confirm/Mark/Unmark/Delete mutate the store, which emits changed;
         # the window's refresh timer picks that up.
 
@@ -267,7 +292,7 @@ class BandMapWindow(QDockWidget):
             return
 
         if packet.get("cmd", "") == "FINDDX":
-            dx = packet.get("dx", "")
+            dx = packet.get("callsign", "")
             spot = self.spots.get_matching_spot(
                 dx, self.currentBand.start, self.currentBand.end
             )
@@ -476,12 +501,15 @@ class BandMapWindow(QDockWidget):
         self.clear_all_callsign_from_scene()
         step, _digits = self.determine_step_digits()
 
-        result = self.spots.getspotsinband(self.currentBand.start, self.currentBand.end)
+        result = self.spots.getspotsinband(
+            self.currentBand.start,
+            self.currentBand.end,
+            level=self.settings.get("bandmap_spots_level", 0),
+        )
         logger.debug(
             f"{len(result)} spots in range {self.currentBand.start} - {self.currentBand.end}"
         )
 
-        entity = ""
         if result:
             # ⌾ ⦿ 🗼 ⛯ ⊕ ⊞ ⁙ ⁘ ⁕ ⌖ Ⓟ ✦ 🄿 🄿 Ⓢ 🅂 🏔
             min_y = 0.0
@@ -517,11 +545,7 @@ class BandMapWindow(QDockWidget):
                     )
                 )
                 text = self.bandmap_scene.addText(
-                    spot.get("callsign")
-                    + flag
-                    + entity
-                    + " "
-                    + spot.get("ts").split()[1][:-3]
+                    spot.get("callsign") + flag + " " + spot.get("ts").split()[1][:-3]
                 )
                 text.setFont(self.thefont)
                 text.document().setDocumentMargin(0)
