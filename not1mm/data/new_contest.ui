@@ -101,6 +101,11 @@
      <property name="accessibleDescription">
       <string>Mode category</string>
      </property>
+          <item>
+      <property name="text">
+       <string>MIXED</string>
+      </property>
+     </item>
      <item>
       <property name="text">
        <string>CW</string>
@@ -108,7 +113,7 @@
      </item>
      <item>
       <property name="text">
-       <string>SSB</string>
+       <string>PHONE</string>
       </property>
      </item>
      <item>
@@ -118,32 +123,7 @@
      </item>
      <item>
       <property name="text">
-       <string>PSK</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>SSB+CW</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>SSB+CW+FM</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
        <string>DIGITAL</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>SSB+CW+DIGITAL</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>FM</string>
       </property>
      </item>
     </widget>
@@ -421,134 +401,119 @@
      <property name="accessibleDescription">
       <string>Band category.</string>
      </property>
-     <item>
+          <item>
       <property name="text">
        <string>ALL</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>160M</string>
+       <string>160m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>80M</string>
+       <string>80m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>40M</string>
+       <string>40m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>20M</string>
+       <string>20m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>15M</string>
+       <string>15m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>10M</string>
+       <string>10m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>6M</string>
+       <string>6m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>2M</string>
+       <string>2m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>222</string>
+       <string>1.25m</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>432</string>
+       <string>70cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>902</string>
+       <string>33cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>1.2G</string>
+       <string>23cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>2.3G</string>
+       <string>13cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>3.4G</string>
+       <string>9cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>5.7G</string>
+       <string>6cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>10G</string>
+       <string>3cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>24G</string>
+       <string>1.25cm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>47G</string>
+       <string>6mm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>75G</string>
+       <string>4mm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>119G</string>
+       <string>2.5mm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>142G</string>
+       <string>2mm</string>
       </property>
      </item>
      <item>
       <property name="text">
-       <string>241G</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>LIGHT</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>VHF-3-BAND</string>
-      </property>
-     </item>
-     <item>
-      <property name="text">
-       <string>VHF-FM-ONLY</string>
+       <string>1mm</string>
       </property>
      </item>
     </widget>

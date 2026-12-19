@@ -18,7 +18,7 @@
   "contest_settings": {
     "OperatorCategory": "SINGLE-OP",
     "AssistedCategory": "NON-ASSISTED",
-    "BandCategory": "40M",
+    "BandCategory": "40m",
     "ModeCategory": "SSB",
     "PowerCategory": "LOW",
     "TransmitterCategory": "ONE",

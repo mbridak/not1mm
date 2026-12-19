@@ -2134,9 +2134,9 @@ class MainWindow(QtWidgets.QMainWindow):
         logger.debug("Selected contest: %s", f"{contest}")
         self.load_contest()
 
-    def refill_dropdown(self, target, source) -> None:
+    def refill_dropdown(self, target, source, fallback=None) -> None:
         """
-        Refill QCombobox widget with value.
+        Refill Qcombobox widget with value.
 
         Parameters
         ----------
@@ -2144,13 +2144,20 @@ class MainWindow(QtWidgets.QMainWindow):
         The target widget to be refilled
         source : str
         The value to be used to fill the target widget
+        fallback : str, optional
+        Value to pick when *source* is not present; the first entry is used
+        when the fallback is absent too.
 
         Returns
         -------
         None
         """
 
-        index = target.findText(source)
+        index = target.findText(source) if source is not None else -1
+        if index < 0 and fallback is not None:
+            index = target.findText(fallback)
+            if index < 0 and target.count():
+                index = 0
         target.setCurrentIndex(index)
 
     def edit_contest(self) -> None:
@@ -2173,7 +2180,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.contest_settings is None:
             return
 
-        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH)
+        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH, self)
         if self.current_palette:
             self.contest_dialog.setPalette(self.current_palette)
             self.contest_dialog.exchange.setPalette(self.current_palette)
@@ -2188,11 +2195,13 @@ class MainWindow(QtWidgets.QMainWindow):
         value = self.contest_settings.get("OperatorCategory")
         self.refill_dropdown(self.contest_dialog.operator_class, value)
         value = self.contest_settings.get("BandCategory")
-        self.refill_dropdown(self.contest_dialog.band, value)
+        self.refill_dropdown(self.contest_dialog.band, value, fallback="ALL")
+        if self.contest_dialog.band.count() == 2:
+            self.contest_dialog.band.setCurrentIndex(1)
         value = self.contest_settings.get("PowerCategory")
         self.refill_dropdown(self.contest_dialog.power, value)
         value = self.contest_settings.get("ModeCategory")
-        self.refill_dropdown(self.contest_dialog.mode, value)
+        self.refill_dropdown(self.contest_dialog.mode, value, fallback="MIXED")
         value = self.contest_settings.get("OverlayCategory")
         self.refill_dropdown(self.contest_dialog.overlay, value)
         self.contest_dialog.operators.setText(self.contest_settings.get("Operators"))
@@ -2213,6 +2222,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contest_dialog.dateTimeEdit.setTime(
             QtCore.QTime.fromString(the_time, "hh:mm:ss")
         )
+        self.contest_dialog.raise_()
+        self.contest_dialog.activateWindow()
         self.contest_dialog.exec()
 
     def contest_basename_from_dialog(self) -> str:
@@ -2398,7 +2409,10 @@ class MainWindow(QtWidgets.QMainWindow):
                             band = getband(str(self.radio_state.get("vfoa", "0.0")))
                             self.set_band_indicator(band)
                             self.set_window_title()
-                        if self.contest_settings.get("ModeCategory", "") == "SSB":
+                        if self.contest_settings.get("ModeCategory", "") in (
+                            "SSB",
+                            "PHONE",
+                        ):
                             self.setmode("SSB")
                             if int(self.radio_state.get("vfoa", 0)) > 10000000:
                                 self.radio_state["mode"] = "USB"
@@ -2556,6 +2570,7 @@ class MainWindow(QtWidgets.QMainWindow):
         modes = {
             "CW": (self.Band_Mode_Frame_CW,),
             "SSB": (self.Band_Mode_Frame_SSB,),
+            "PHONE": (self.Band_Mode_Frame_SSB,),
             "RTTY": (self.Band_Mode_Frame_RTTY,),
             "PSK": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
@@ -2565,6 +2580,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.Band_Mode_Frame_FM,
             ),
             "BOTH": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
+            "MIXED": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
             "DIGITAL": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW+DIGITAL": (
                 self.Band_Mode_Frame_RTTY,
@@ -3519,7 +3535,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         logger.debug("New contest Dialog")
 
-        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH)
+        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH, self)
         if self.current_palette:
             self.contest_dialog.setPalette(self.current_palette)
             self.contest_dialog.exchange.setPalette(self.current_palette)
@@ -3531,6 +3547,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contest_dialog.dateTimeEdit.setTime(QtCore.QTime(0, 0))
         self.contest_dialog.power.setCurrentText("LOW")
         self.contest_dialog.station.setCurrentText("FIXED")
+        self.contest_dialog.raise_()
+        self.contest_dialog.activateWindow()
         self.contest_dialog.exec()
 
     def save_contest(self) -> None:

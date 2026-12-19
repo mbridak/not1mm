@@ -1368,7 +1368,7 @@ class ContestBase:
         contest whose sponsor spells digital or RTTY another way overrides.
         """
         mode = self.parent.contest_settings.get("ModeCategory", "")
-        if mode in ("SSB+CW", "SSB+CW+FM", "SSB+CW+DIGITAL"):
+        if mode in ("SSB+CW", "SSB+CW+FM", "SSB+CW+DIGITAL", "BOTH"):
             return "MIXED"
         return mode
 

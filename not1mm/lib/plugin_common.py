@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
 )
 
 from not1mm.lib.ham_utility import (
+    band2banddef,
     calculate_wpx_prefix,
     get_adif_band,
     get_not1mm_band,
@@ -50,7 +51,7 @@ def online_score_xml(self):
     assisted = self.contest_settings.get("AssistedCategory", "")
     bands = self.contest_settings.get("BandCategory", "")
     modes = self.contest_settings.get("ModeCategory", "")
-    if modes in ["SSB+CW", "SSB+CW+DIGITAL"]:
+    if modes in ["SSB+CW", "SSB+CW+DIGITAL", "BOTH"]:
         modes = "MIXED"
     xmiter = self.contest_settings.get("TransmitterCategory", "")
     ops = self.contest_settings.get("OperatorCategory", "")
@@ -606,7 +607,11 @@ def gen_edi(
             if self.contest_settings
             else ""
         )
-        band_display = _edi_band_table(band_cat)
+        if not band_cat or band_cat == "ALL":
+            band_display = "ALL"
+        else:
+            band = band2banddef(str(band_cat))
+            band_display = band.edi_name if band is not None else "ALL"
 
     # ── build filename ──────────────────────────────────────
     now = datetime.datetime.now().astimezone()
@@ -696,36 +701,6 @@ def gen_edi(
     except OSError as exception:
         logger.critical("EDI: IO error: %s, writing to %s", exception, filename)
         self.show_message_box(f"Error saving EDI: {exception} {filename}")
-
-
-def _edi_band_table(band_category):
-    """Map a not1mm BandCategory string to an EDI ``PBand`` value."""
-    return {
-        "ALL": "ALL",
-        "160M": "1,8 MHz",
-        "80M": "3,5 MHz",
-        "40M": "7 MHz",
-        "20M": "14 MHz",
-        "15M": "21 MHz",
-        "10M": "28 MHz",
-        "6M": "50 MHz",
-        "4M": "70 MHz",
-        "2M": "144 MHz",
-        "70cm": "432 MHz",
-        "23cm": "1,3 GHz",
-        "6cm": "5,7 GHz",
-        "3cm": "10 GHz",
-        "2.3G": "2,3 GHz",
-        "3.4G": "3,4 GHz",
-        "5.7G": "5,7 GHz",
-        "10G": "10 GHz",
-        "24G": "24 GHz",
-        "47G": "47 GHz",
-        "75G": "76 GHz",
-        "119G": "120 GHz",
-        "142G": "144 GHz",
-        "241G": "248 GHz",
-    }.get(band_category, band_category or "ALL")
 
 
 def imp_adif(self):

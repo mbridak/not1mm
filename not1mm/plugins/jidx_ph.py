@@ -21,6 +21,7 @@ Cabrillo name:     JIDX-SSB
 
 from not1mm.lib.contest import ContestBase, output_cabrillo_line
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
+from not1mm.lib.ham_utility import parse_band
 from not1mm.lib.plugin_common import get_points
 from not1mm.lib.version import __version__
 
@@ -145,18 +146,16 @@ class Contest(ContestBase):
         if settings.get("OperatorCategory", "") == "SINGLE-OP":
             if band == "ALL":
                 category = "AB"
-            if band == "10M":
-                category = "28"
-            if band == "15M":
-                category = "21"
-            if band == "20M":
-                category = "14"
-            if band == "40M":
-                category = "7"
-            if band == "80M":
-                category = "3.5"
-            if band == "160M":
-                category = "1.8"
+            else:
+                mhz = parse_band(band)
+                category = {
+                    28.0: "28",
+                    21.0: "21",
+                    14.0: "14",
+                    7.0: "7",
+                    3.5: "3.5",
+                    1.8: "1.8",
+                }.get(mhz, "")
             if settings.get("PowerCategory", "") in ("LOW", "QRP"):
                 category += "L"
         else:

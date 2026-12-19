@@ -839,8 +839,8 @@ FIXTURES["ca_qso_party"] = {
 # ----------------------------------------------------------- arrl_vhf_jun
 FIXTURES["arrl_vhf_jun"] = {
     "K6GTE": {
-        "station": {**STATION, "BandCategory": "2M"},
-        "contest_settings": {**CATS, "BandCategory": "2M", "ModeCategory": "SSB+CW"},
+        "station": {**STATION, "BandCategory": "2m"},
+        "contest_settings": {**CATS, "BandCategory": "2m", "ModeCategory": "SSB+CW"},
         "qsos": [
             qso(
                 CALL="W1AW",
@@ -1897,7 +1897,7 @@ def _jidx_fixtures(mode):
             "contest_settings": {
                 **CATS,
                 "ModeCategory": mode,
-                "BandCategory": "40M",
+                "BandCategory": "40m",
                 "PowerCategory": "LOW",
                 "SentExchange": "3",
             },
@@ -3923,7 +3923,7 @@ FIXTURES["nac_vhf"] = {
         "station": {**VHF_STATION, "Call": "DL1ABC"},
         "contest_settings": {
             **CATS,
-            "BandCategory": "2M",
+            "BandCategory": "2m",
             "ModeCategory": "SSB+CW",
             "StartDate": "2026-06-06 12:00:00",
             "SentExchange": "JN58",
@@ -4096,7 +4096,7 @@ FIXTURES["darc_vhf"] = {
         "station": {**VHF_STATION, "Call": "DL1ABC"},
         "contest_settings": {
             **CATS,
-            "BandCategory": "2M",
+            "BandCategory": "2m",
             "ModeCategory": "SSB+CW",
             "StartDate": "2026-09-05 14:00:00",
             "SentExchange": "JN58",
@@ -4847,6 +4847,7 @@ B2_BANDS = {
     "160": ["1.825", "1.830", "1.835", "1.840"],
     "10": ["28.025", "28.050", "28.100", "28.150"],
     "vhf": ["50.200", "144.200", "432.100", "1296.100"],
+    "cq_ww_vhf": ["50.200", "144.200", "50.400", "144.400"],
 }
 
 
@@ -5081,7 +5082,7 @@ BATCH2 = {
             {"NR": "CM87", "GRIDSQUARE": "CM87"},
             {"NR": "KN50", "GRIDSQUARE": "KN50"},
         ],
-        bands="vhf",
+        bands="cq_ww_vhf",
     ),
     "arrl_vhf_jan": dict(
         sent={"SENTNR": "DM13"},
