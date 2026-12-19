@@ -5,6 +5,7 @@
 - 10 10 Spring CW
 - 10 10 Summer Phone
 - 10 10 Winter Phone
+- 9A DX Contest
 - AADX
 - AGCW QRP
 - ARI 40 80
@@ -29,7 +30,6 @@
 - Dutch PACC
 - EA Majistad CW, SSB
 - EA RTTY
-- ES OPEN HF
 - ES FIELD DAY HF
 - ES Manual Key
 - ES OPEN HF
@@ -46,14 +46,13 @@
 - K1USN Slow Speed Test
 - Labre RS Digi
 - LZ DX
+- NA Sprint CW, RTTY
 - NAC VHF
 - NAQP CW, RTTY, SSB
 - Oceania DX
 - OK1WC
 - Phone Weekly Test
 - RAEM
-- RandomGram
-- RAC Canada Day
 - RandomGram
 - REF CW, SSB
 - RSGB 80M CC
@@ -62,7 +61,9 @@
 - Russia DX
 - Russian District Award (RDA)
 - SAC CW, SSB
+- Silent Key Memorial Contest
 - SPDX
+- SRR Field Day (VHF)
 - SSA MT
 - State QSO (limited)
 - Stew Perry Topband
@@ -70,6 +71,8 @@
 - Trans Tasman
 - TTC SPCWC
 - UK/EI DX
+- VHF Sprint
+- VHF Tour
 - Weekly RTTY
 - Work All Germany
 - WIA Remembrance Day
