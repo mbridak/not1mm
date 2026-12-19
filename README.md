@@ -177,7 +177,7 @@ I've nuked 90% of the README.md and moved it to a LaTeX file. So now you can get
 
 A quick feature list, See the user manual for more details.
 
-- 60+ [supported contests](Working_Contests.md)
+- 70+ [supported contests](Working_Contests.md)
 - Lookup, QRZ and HamQTH
 - CAT Control via rigctld, flrig or TCI
 - CW Keyer Interface, [SwiftKeyer](https://github.com/mbridak/SwiftKeyer) for MacOS, [pywinkeyer](https://github.com/mbridak/PyWinKeyerSerial) or cwdaemon for Linux 
