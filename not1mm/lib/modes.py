@@ -52,7 +52,7 @@ def normalize_mode(mode: str, strict: bool = False) -> str:
         return "SSB"
     if text in ("FM", "NFM", "FM-N", "FMN", "WBFM"):
         return "FM"
-    if text.startswith("RTTY") or text in ("RY", "FSK"):
+    if text.startswith("RTT") or text in ("RY", "FSK"):
         return "RTTY"
     if "PSK" in text:
         return "PSK"

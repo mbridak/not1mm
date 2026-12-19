@@ -14,13 +14,14 @@ from typing import Any
 from urllib.parse import quote, unquote
 
 from PyQt6 import QtGui, QtNetwork
-from PyQt6.QtCore import QUrl, pyqtSignal
-from PyQt6.QtWidgets import QDockWidget
+from PyQt6.QtCore import Qt, QUrl, pyqtSignal
+from PyQt6.QtWidgets import QDockWidget, QMenu
 
 from not1mm import fsutils
 from not1mm.lib import theme
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
+from not1mm.lib.spots import SPOTS_LEVEL, spot_matches_level
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ def parse_cluster_spot(data: str) -> dict | None:
         return None
     return {
         "ts": datetime.now(UTC).isoformat(" ")[:19],
-        "dx": parts[4],
+        "callsign": parts[4],
         "spotter": parts[2],
         "comment": " ".join(parts[5:-1]),
         "freq": freq,
@@ -46,7 +47,7 @@ def parse_cluster_spot(data: str) -> dict | None:
 
 def spot_href(spot: dict) -> str:
     """Build the anchor href that identifies *spot*."""
-    call = spot.get("callsign") or spot.get("dx", "")
+    call = spot.get("callsign")
     return f"spot:{spot.get('freq')}:{quote(call, safe='')}"
 
 
@@ -85,6 +86,8 @@ class ClusterWindow(QDockWidget):
         self.clusterOutput.document().setMaximumBlockCount(1000)
         self.clusterOutput.setOpenLinks(False)
         self.clusterOutput.anchorClicked.connect(self._spot_clicked)
+        self.clusterOutput.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.clusterOutput.customContextMenuRequested.connect(self._spot_level_menu)
         self.clusterInput.returnPressed.connect(self.input_to_cluster)
         self.connectButton.clicked.connect(self.cluster_connect)
         self.fontSizeMinus.clicked.connect(lambda: self._change_font_size(-1))
@@ -135,6 +138,34 @@ class ClusterWindow(QDockWidget):
         cmd = parse_spot_href(url.toString())
         if cmd is not None:
             self.message.emit(cmd)
+
+    def set_cluster_spots_level(self) -> None:
+        """Store the selected cluster spot visibility level."""
+        action = self.sender()
+        self.pref["cluster_spots_level"] = action.level
+        Preferences.save()
+
+    def _build_spot_level_menu(self) -> QMenu:
+        """Build the right-click menu for the cluster spot level."""
+        menu = QMenu(self)
+        group = QtGui.QActionGroup(menu)
+        group.setExclusive(True)
+        current = self.pref.get("cluster_spots_level", 0)
+        for level, label in SPOTS_LEVEL.items():
+            if level >= 4:
+                continue
+            action = menu.addAction(label, self.set_cluster_spots_level)
+            action.level = level
+            action.setCheckable(True)
+            action.setChecked(level == current)
+            group.addAction(action)
+        return menu
+
+    def _spot_level_menu(self, pos) -> None:
+        """Show the spot level menu at the right-click position."""
+        menu = self._build_spot_level_menu()
+        menu.exec(self.clusterOutput.mapToGlobal(pos))
+        menu.deleteLater()
 
     def _change_font_size(self, delta: int) -> None:
         font = self.clusterOutput.font()
@@ -213,7 +244,8 @@ class ClusterWindow(QDockWidget):
                     logger.debug(f"{spot}")
                     stored = self.spots.ingest(spot)
                     message, color = theme.spot_status(stored, self.spot_colors)
-                self.append_message(data, color, title=message, spot=stored)
+                if spot_matches_level(stored, self.pref.get("cluster_spots_level", 0)):
+                    self.append_message(data, color, title=message, spot=stored)
                 continue
 
             self.append_message(data)
@@ -283,8 +315,8 @@ class ClusterWindow(QDockWidget):
             self.spot_colors = theme.get_spot_colors(bool(packet.get("state", False)))
             return
         if packet.get("cmd", "") == "SPOTDX":
-            if "dx" in packet and "freq" in packet:
-                dx = packet.get("dx")
+            if "callsign" in packet and "freq" in packet:
+                dx = packet.get("callsign")
                 freq = packet.get("freq")
                 spotdx = f"dx {dx} {freq}"
                 self.cluster_send(spotdx)

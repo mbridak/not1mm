@@ -93,7 +93,7 @@ def FIND_DX(self) -> None:
     if dx:
         cmd = {}
         cmd["cmd"] = "FINDDX"
-        cmd["dx"] = dx
+        cmd["callsign"] = dx
         if self.bandmap_window:
             self.bandmap_window.msg_from_main(cmd)
 
