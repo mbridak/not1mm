@@ -480,6 +480,7 @@ class ContestBase:
     # hour.  Longer blocks set their own anchor.
     PeriodMinutes = None
     PeriodAnchor = (0, 0)
+    _current_period = None
     # A sliding-window rule needs its spot dupe flags rebuilt every minute.
     RefreshDupesEveryMinute = False
     # ADIF's CONTEST_ID, where it is not the Cabrillo name.  ADIF wants the
@@ -614,8 +615,10 @@ class ContestBase:
     CountMultOnlyForSec3 = ()
     MultiplierBands = 0
 
+    parent = None  # the main window (or the contest harness)
+
     def __init__(self, parent):
-        self.parent = parent  # the main window (or the contest harness)
+        self.parent = parent
         # Parse once: the rules are a class constant, and points() runs for
         # every contact.
         self._points_rules = (
@@ -626,6 +629,8 @@ class ContestBase:
             if self.CabrilloString
             else None
         )
+        if self.PeriodMinutes:
+            self._current_period = self.current_period_key()
 
     # -- the names the application used before this was a class -------------
     @property
@@ -823,6 +828,14 @@ class ContestBase:
             return "59"
         return "599"
 
+    def current_period_key(self, now=None) -> str:
+        now = now or datetime.datetime.now(datetime.UTC)
+        return period_key(
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
+
     def needs_refresh(self, now=None) -> bool:
         """Whether a periodic bandmap dupe refresh is due."""
         if self.RefreshDupesEveryMinute:
@@ -830,15 +843,15 @@ class ContestBase:
         if not self.PeriodMinutes:
             return False
 
-        now = now or datetime.datetime.now(datetime.UTC)
-        key = period_key(
-            now.strftime("%Y-%m-%d %H:%M:%S"),
-            self.PeriodMinutes,
-            self.PeriodAnchor,
-        )
-        changed = key != getattr(self, "_refresh_period", None)
-        self._refresh_period = key
-        return changed
+        key = self.current_period_key(now)
+        if self._current_period != key:
+            if hasattr(self.parent, "system_message"):
+                self.parent.system_message.setText(
+                    f"Contest period changed: {key[-5:]}"
+                )
+            self._current_period = key
+            return True
+        return False
 
     def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)

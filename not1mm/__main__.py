@@ -469,7 +469,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.radio_icon.setPixmap(self.radio_grey)
 
         self.log_it.clicked.connect(self.save_contact)
-        self.wipe.clicked.connect(self.clearinputs)
+        self.wipe.clicked.connect(lambda: not1mm.actions.CLEAR_INPUTS(self))
         self.esc_stop.clicked.connect(self.stop_all)
         self.mark.clicked.connect(
             lambda: self.mark_spot(self.current_mode, marked=True)
@@ -1870,6 +1870,8 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
+        self.system_message.setText(message)
+
         if self.tray_icon is not None:
             self.tray_icon.showMessage(
                 "Message from Not1MM",
@@ -2548,6 +2550,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     cmd["COLUMNS"] = self.contest.columns
                     if self.log_window:
                         self.log_window.msg_from_main(cmd)
+
+                self.system_message.setText(f"{self.contest.name} loaded. Good DX!")
             self.macros.read()
 
     def check_for_new_cty(self) -> None:
