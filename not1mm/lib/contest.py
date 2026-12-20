@@ -237,9 +237,17 @@ LOG_INFO = [
 # and to the Python equivalent, so counting the log and marking a contact as it
 # is typed cannot drift apart.
 def _last_letter(contact) -> str:
-    """The last character of the worked callsign (OK1WC's multiplier)."""
+    """The last character of the worked callsign (OK1WC's multiplier).
+
+    This expression is more strict than the SQL counterpart so the "new mult"
+    indicator doesn't light up while the callsign being typed is obviously not
+    complete yet. The rule requires at least one digit (that is not the first
+    char) and a letter, and end in a letter or digit.
+    """
     call = str(contact.get("Call", ""))
-    return call[-1:] if call else ""
+    if re.search(r".[0-9][A-Z]", call) and call[-1:].isalnum():
+        return call[-1:]
+    return ""
 
 
 def _column(name: str):
@@ -978,9 +986,14 @@ class ContestBase:
         return self.all_mults_for_key(self._mult_key(slot) or "")
 
     def all_mults_for_key(self, key: str):
-        """The possible values for a multiplier key, or None if open-ended."""
+        """The possible values for a multiplier key, or None if open-ended.
+
+        LASTLETTER does not list numbers as these are rare to get by on the
+        bands. When working stations like SP0A/8, the numbers still show up in
+        the multiplier window.
+        """
         if key == "LASTLETTER":
-            return tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+            return tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         if key == "CQZONE":
             return tuple(str(zone) for zone in range(1, 41))
         if key == "IARUZONE":

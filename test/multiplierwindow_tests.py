@@ -811,8 +811,9 @@ def _contest_for(key, **attrs):
 
 def test_all_mults_by_type():
     last = _contest_for("LASTLETTER").all_mults(1)
-    assert len(last) == 36
-    assert {"A", "Z", "0", "9"} <= set(last)
+    assert len(last) == 26
+    assert {"A", "Z"} <= set(last)
+    assert "0" not in last
     cq = _contest_for("CQZONE").all_mults(1)
     assert cq is not None and len(cq) == 40 and cq[0] == "1" and cq[-1] == "40"
     itu = _contest_for("IARUZONE").all_mults(1)
