@@ -916,14 +916,14 @@ class ContestBase:
         exchange = str(process(macro, cut=False) or "")
         return {"SentNr": exchange} if exchange else {}
 
-    def contact_mults(self, contact) -> tuple:
+    def contact_mults(self, contact, is_invalid: bool = False) -> tuple:
         """What each declared multiplier is worth for *contact*."""
         return tuple(
             contact_info.MultInfo(
                 name=name or key,
                 type=self.mult_type_name(slot),
                 value=self.mult_value(slot, contact),
-                is_new=bool(self.is_new_mult(slot, contact)),
+                is_new=not is_invalid and bool(self.is_new_mult(slot, contact)),
                 per=per,
             )
             for slot, name, key, per in self._mult_slots()

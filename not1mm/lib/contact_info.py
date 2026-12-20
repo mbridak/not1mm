@@ -63,6 +63,7 @@ class ContactInfo:
     distance: float | None = None
     is_dupe: bool = False
     is_invalid: bool = False
+    is_myself: bool = False
     reason: str = ""
     points: int = 0  # what the contest scores the contact; 0 for a dupe
     mults: tuple[MultInfo, ...] = ()
@@ -326,6 +327,8 @@ def build(
     zone_type = "CQ" if contest is None else contest.ZoneType
     if contact is not None:
         fields = contact
+    elif parent is None or getattr(parent, "database", None) is None:
+        fields = {"Call": call}
     else:
         fields = recall(parent, call, zone_type, band, mode)
     # The caller's dict may be a logged contact or a bandmap spot; never write
@@ -334,6 +337,7 @@ def build(
     if context:
         for key, value in context.items():
             fields.setdefault(key, value)
+
     # An explicit band/mode wins, then the contact/spot, then the rig.
     if band is None:
         band = fields.get("Band")
@@ -341,6 +345,7 @@ def build(
         mode = fields.get("Mode")
     band, mode = current_band_mode(parent, band, mode)
     mode = normalize_mode(mode)
+
     fields.setdefault("Call", call)
     fields["Band"] = band
     fields["Mode"] = mode
@@ -349,23 +354,34 @@ def build(
         prefill = contest.prefill_contact(call, band, mode, fields) or {}
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
+
     if contest is None:
-        is_dupe, is_invalid, reason = False, False, ""
-        points = 0
+        is_dupe, is_invalid, is_myself, reason = False, False, False, ""
+        points, mults = 0, ()
     else:
         is_dupe = contest.is_dupe(call, band, mode, contact=fields)
         is_invalid, reason = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )
+        station_call = getattr(parent, "station", {}).get("Call")
+        if call == station_call:
+            is_myself, is_invalid, reason = True, True, "Myself"
+        else:
+            is_myself = False
         # A dupe is not scored, so there is no need to ask the rule.
-        points = 0 if is_dupe else contest.points(fields)
+        points = 0 if is_invalid or is_dupe or is_myself else contest.points(fields)
+        # We still want the mult values, but the mult is never new
+        mults = contest.contact_mults(fields, is_invalid=is_invalid or is_dupe or is_myself)
+
     grid = fields.get("GridSquare", "")
+    station = getattr(parent, "station", None) or {}
     beam, kilometers = bearing_to(
-        parent.station.get("GridSquare", ""),
+        station.get("GridSquare", ""),
         grid,
         fields.get("_lat"),
         fields.get("_lon"),
     )
+
     info = ContactInfo(
         call=call,
         prefix=fields.get("CountryPrefix", ""),
@@ -379,9 +395,10 @@ def build(
         distance=kilometers,
         is_dupe=is_dupe,
         is_invalid=is_invalid,
+        is_myself=is_myself,
         reason=reason,
         points=points,
-        mults=() if contest is None else contest.contact_mults(fields),
+        mults=mults,
         prefill=prefill,
         mismatched=mismatched,
     )

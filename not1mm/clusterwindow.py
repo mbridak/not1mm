@@ -25,7 +25,6 @@ from not1mm.lib.spots import (
     SpotLineData,
     parse_spot_href,
     spot_href,
-    spot_matches_level,
 )
 
 logger = logging.getLogger(__name__)
@@ -244,16 +243,16 @@ class ClusterWindow(QDockWidget):
 
             if data.startswith("DX de"):
                 spot = parse_cluster_spot(data)
-                color = self.spot_colors.text
-                message = ""
-                stored = None
-                if spot is not None:
+                if spot is None:
+                    self.append_message(data, self.spot_colors.text)
+                else:
                     logger.debug(f"{spot}")
-                    stored = self.spots.ingest(spot)
-                    message, color = theme.spot_status(stored, self.spot_colors)
-                level = self.pref.get("cluster_spots_level", 0)
-                if spot_matches_level(stored, level):
-                    self.append_message(data, color, title=message, spot=stored)
+                    stored, info = self.spots.ingest(spot)
+                    message, color, level = theme.spot_status(
+                        stored, self.spot_colors, info=info
+                    )
+                    if level >= self.pref.get("cluster_spots_level", 0):
+                        self.append_message(data, color, title=message, spot=stored)
                 continue
 
             self.append_message(data)

@@ -115,7 +115,7 @@ class SpotListWindow(QDockWidget):
         horizontal_scroll = self.spotListOutput.horizontalScrollBar().value()
         parts = []
         for row in rows:
-            message, color = theme.spot_status(row, self.spot_colors)
+            message, color, _ = theme.spot_status(row, self.spot_colors)
             text = html.escape(self._line(row))
             span = (
                 f"<span style='color: {color.name()}; white-space: pre-wrap;' "

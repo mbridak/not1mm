@@ -455,13 +455,15 @@ def test_mults_are_computed_after_the_prefill(headless, monkeypatch):
 
     monkeypatch.setattr(contest, "prefill_contact", lambda *args: {"NR": "ABC"})
 
-    def contact_mults(fields):
+    def contact_mults(fields, is_invalid=False):
         seen["nr"] = fields.get("NR")
+        seen["is_invalid"] = is_invalid
         return ()
 
     monkeypatch.setattr(contest, "contact_mults", contact_mults)
     contest.contact_info("K5ABC", band=14.0, mode="CW")
     assert seen["nr"] == "ABC"
+    assert seen["is_invalid"] is False
 
 
 @pytest.mark.parametrize(
