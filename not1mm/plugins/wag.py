@@ -156,7 +156,7 @@ class Contest(ContestBase):
         """Warn when a non-DL station tries to work a non-DL station."""
         if not self.is_german and str(fields.get("CountryPrefix", "")) != "DL":
             return True, "DL stations only!"
-        return False, ""
+        return super().contact_is_invalid(call, band, mode, fields, is_dupe)
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the sent exchange and the station's last DOK."""

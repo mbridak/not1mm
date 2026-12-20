@@ -148,8 +148,8 @@ def test_spot_line_carries_data_and_marks(app, monkeypatch):
     window = _window(store)
     monkeypatch.setitem(window.pref, "cluster_spots_level", 0)
     line = "DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z"
-    stored = store.ingest(parse_cluster_spot(line))
-    message, color = theme.spot_status(stored, window.spot_colors)
+    stored, info = store.ingest(parse_cluster_spot(line))
+    message, color, _level = theme.spot_status(stored, window.spot_colors, info=info)
     window.append_message(line, color, title=message, spot=stored)
     window.show()
     app.processEvents()

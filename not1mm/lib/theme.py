@@ -16,6 +16,11 @@ from not1mm.lib import catppuccin
 
 logger = logging.getLogger(__name__)
 
+COMPACT_TABLE_STYLE = (
+    "QTableView::item { padding: 1px; }"
+    "QHeaderView::section:vertical { padding: 0px; border: none; }"
+)
+
 
 @dataclass(frozen=True)
 class SpotColors:
@@ -53,15 +58,19 @@ def get_spot_colors(dark: bool) -> SpotColors:
     )
 
 
-def spot_status(spot, colors: SpotColors) -> tuple[str, QColor]:
-    """Paint the spot in priority order: invalid, dupe, new mult, blank."""
-    message, pen_color = "", colors.text
-    if spot.get("IsMarked"):
-        message, pen_color = "Marked", colors.marked
+def spot_status(spot, colors: SpotColors, info=None) -> tuple[str, QColor, int]:
+    """Paint the spot in priority order: invalid, dupe, new mult, blank.
+    spot is a Spots row; info is a ContactInfo object when available.
+    Returns the reason (why is this invalid), a color, and a level for filtering.
+    """
+    if info and info.is_myself:
+        return info.reason, colors.alert, 4
+    elif spot.get("IsMarked"):
+        return "Marked", colors.marked, 4
     elif spot.get("IsInvalid"):
-        message, pen_color = "Invalid", colors.worked
+        return info.reason if info and info.reason else "Invalid", colors.worked, 0
     elif spot.get("IsDupe"):
-        message, pen_color = "Dupe", colors.worked
+        return "Dupe", colors.worked, 1
     else:
         new_mults = [
             spot.get(f"Multiplier{n}")
@@ -76,8 +85,8 @@ def spot_status(spot, colors: SpotColors) -> tuple[str, QColor]:
                 prefix, pen_color = "Double Mult", colors.mult2
             else:
                 prefix, pen_color = "New Mult", colors.mult1
-            message = f"{prefix}: {mult_str}"
-    return message, pen_color
+            return f"{prefix}: {mult_str}", pen_color, 3
+    return "", colors.text, 2
 
 
 def is_it_dark() -> bool:

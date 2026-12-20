@@ -90,16 +90,19 @@ def _mult_sort_key(value: str):
 
 def _sorted_mult_values(values) -> tuple[str, ...]:
     """Deduplicated multiplier values in natural numeric/alpha order."""
-    return tuple(sorted({str(value) for value in values if value not in (None, "")}, key=_mult_sort_key))
+    return tuple(
+        sorted(
+            {str(value) for value in values if value not in (None, "")},
+            key=_mult_sort_key,
+        )
+    )
 
 
 @lru_cache(maxsize=1)
 def _cty_country_prefixes() -> tuple[str, ...]:
     """Every primary prefix in cty.dat, for enumerating country multipliers."""
     try:
-        with open(
-            fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8"
-        ) as handle:
+        with open(fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError, TypeError):
         return ()
@@ -234,9 +237,17 @@ LOG_INFO = [
 # and to the Python equivalent, so counting the log and marking a contact as it
 # is typed cannot drift apart.
 def _last_letter(contact) -> str:
-    """The last character of the worked callsign (OK1WC's multiplier)."""
+    """The last character of the worked callsign (OK1WC's multiplier).
+
+    This expression is more strict than the SQL counterpart so the "new mult"
+    indicator doesn't light up while the callsign being typed is obviously not
+    complete yet. The rule requires at least one digit (that is not the first
+    char) and a letter, and end in a letter or digit.
+    """
     call = str(contact.get("Call", ""))
-    return call[-1:] if call else ""
+    if re.search(r".[0-9][A-Z]", call) and call[-1:].isalnum():
+        return call[-1:]
+    return ""
 
 
 def _column(name: str):
@@ -469,6 +480,7 @@ class ContestBase:
     # hour.  Longer blocks set their own anchor.
     PeriodMinutes = None
     PeriodAnchor = (0, 0)
+    _current_period = None
     # A sliding-window rule needs its spot dupe flags rebuilt every minute.
     RefreshDupesEveryMinute = False
     # ADIF's CONTEST_ID, where it is not the Cabrillo name.  ADIF wants the
@@ -603,8 +615,10 @@ class ContestBase:
     CountMultOnlyForSec3 = ()
     MultiplierBands = 0
 
+    parent = None  # the main window (or the contest harness)
+
     def __init__(self, parent):
-        self.parent = parent  # the main window (or the contest harness)
+        self.parent = parent
         # Parse once: the rules are a class constant, and points() runs for
         # every contact.
         self._points_rules = (
@@ -615,6 +629,8 @@ class ContestBase:
             if self.CabrilloString
             else None
         )
+        if self.PeriodMinutes:
+            self._current_period = self.current_period_key()
 
     # -- the names the application used before this was a class -------------
     @property
@@ -812,6 +828,14 @@ class ContestBase:
             return "59"
         return "599"
 
+    def current_period_key(self, now=None) -> str:
+        now = now or datetime.datetime.now(datetime.UTC)
+        return period_key(
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            self.PeriodMinutes,
+            self.PeriodAnchor,
+        )
+
     def needs_refresh(self, now=None) -> bool:
         """Whether a periodic bandmap dupe refresh is due."""
         if self.RefreshDupesEveryMinute:
@@ -819,15 +843,15 @@ class ContestBase:
         if not self.PeriodMinutes:
             return False
 
-        now = now or datetime.datetime.now(datetime.UTC)
-        key = period_key(
-            now.strftime("%Y-%m-%d %H:%M:%S"),
-            self.PeriodMinutes,
-            self.PeriodAnchor,
-        )
-        changed = key != getattr(self, "_refresh_period", None)
-        self._refresh_period = key
-        return changed
+        key = self.current_period_key(now)
+        if self._current_period != key:
+            if hasattr(self.parent, "system_message"):
+                self.parent.system_message.setText(
+                    f"Contest period changed: {key[-5:]}"
+                )
+            self._current_period = key
+            return True
+        return False
 
     def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)
@@ -892,14 +916,14 @@ class ContestBase:
         exchange = str(process(macro, cut=False) or "")
         return {"SentNr": exchange} if exchange else {}
 
-    def contact_mults(self, contact) -> tuple:
+    def contact_mults(self, contact, is_invalid: bool = False) -> tuple:
         """What each declared multiplier is worth for *contact*."""
         return tuple(
             contact_info.MultInfo(
                 name=name or key,
                 type=self.mult_type_name(slot),
                 value=self.mult_value(slot, contact),
-                is_new=bool(self.is_new_mult(slot, contact)),
+                is_new=not is_invalid and bool(self.is_new_mult(slot, contact)),
                 per=per,
             )
             for slot, name, key, per in self._mult_slots()
@@ -975,9 +999,14 @@ class ContestBase:
         return self.all_mults_for_key(self._mult_key(slot) or "")
 
     def all_mults_for_key(self, key: str):
-        """The possible values for a multiplier key, or None if open-ended."""
+        """The possible values for a multiplier key, or None if open-ended.
+
+        LASTLETTER does not list numbers as these are rare to get by on the
+        bands. When working stations like SP0A/8, the numbers still show up in
+        the multiplier window.
+        """
         if key == "LASTLETTER":
-            return tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+            return tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         if key == "CQZONE":
             return tuple(str(zone) for zone in range(1, 41))
         if key == "IARUZONE":

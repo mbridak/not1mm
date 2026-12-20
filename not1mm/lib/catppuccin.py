@@ -365,7 +365,7 @@ QHeaderView::section {{
     background-color: {SURFACE0};
     color: {TEXT};
     border: 1px solid {SURFACE1};
-    padding: 4px;
+    padding: 1px;
 }}
 
 QGroupBox {{
@@ -632,7 +632,7 @@ QHeaderView::section {{
     background-color: {L_SURFACE0};
     color: {L_TEXT};
     border: 1px solid {L_SURFACE1};
-    padding: 4px;
+    padding: 1px;
 }}
 
 QGroupBox {{

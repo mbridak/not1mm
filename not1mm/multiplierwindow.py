@@ -34,9 +34,7 @@ MODE_GROUPS = {
     "PH": ("SSB", "AM", "FM"),
     "DG": ("RTTY", "FT8", "FT4", "PSK", "DIGI"),
 }
-MODE_TO_GROUP = {
-    mode: group for group, modes in MODE_GROUPS.items() for mode in modes
-}
+MODE_TO_GROUP = {mode: group for group, modes in MODE_GROUPS.items() for mode in modes}
 MODE_ORDER = ("CW", "PH", "DG")
 FALLBACK_SLOTS = {
     "CountryPrefix": ("DXCC", ("Band",)),
@@ -167,6 +165,9 @@ class MultiplierWindow(QDockWidget):
         load_ui(self, fsutils.APP_DATA_PATH / "multiplierwindow.ui")
         self.setObjectName("multipliers-window")
         self.table = self.multiplierTable
+        self.table.setStyleSheet(theme.COMPACT_TABLE_STYLE)
+        self.table.verticalHeader().setMinimumSectionSize(0)
+        self.table.horizontalHeader().setMinimumSectionSize(0)
         self.table.verticalHeader().setVisible(False)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
@@ -295,9 +296,7 @@ class MultiplierWindow(QDockWidget):
         spots = self._spots()
         if spots is None or not hasattr(spots, "get_new_mult_spot"):
             return
-        spot = spots.get_new_mult_spot(
-            slot_info[0], value, band=band_mhz, modes=modes
-        )
+        spot = spots.get_new_mult_spot(slot_info[0], value, band=band_mhz, modes=modes)
         if not spot:
             return
         self.message.emit(
@@ -544,9 +543,7 @@ class MultiplierWindow(QDockWidget):
                     if band_name is None:
                         continue
                     if by_mode:
-                        group = MODE_TO_GROUP.get(
-                            str(row.get("mode") or "").upper()
-                        )
+                        group = MODE_TO_GROUP.get(str(row.get("mode") or "").upper())
                         if group not in groups:
                             continue
                         if split_mode:
@@ -556,14 +553,10 @@ class MultiplierWindow(QDockWidget):
                             )
                         else:
                             key = (value, band_name)
-                            spot_band_counts[key] = (
-                                spot_band_counts.get(key, 0) + count
-                            )
+                            spot_band_counts[key] = spot_band_counts.get(key, 0) + count
                     else:
                         key = (value, band_name)
-                        spot_band_counts[key] = (
-                            spot_band_counts.get(key, 0) + count
-                        )
+                        spot_band_counts[key] = spot_band_counts.get(key, 0) + count
                 elif by_mode:
                     group = MODE_TO_GROUP.get(str(row.get("mode") or "").upper())
                     if group not in groups:
@@ -571,9 +564,7 @@ class MultiplierWindow(QDockWidget):
                     key = (value, group)
                     spot_mode_counts[key] = spot_mode_counts.get(key, 0) + count
                 else:
-                    spot_global_counts[value] = (
-                        spot_global_counts.get(value, 0) + count
-                    )
+                    spot_global_counts[value] = spot_global_counts.get(value, 0) + count
                 spot_values.add(value)
 
         # Worked-only totals for row totals and the bottom summary row.
@@ -603,7 +594,9 @@ class MultiplierWindow(QDockWidget):
         if show_all:
             universe = self._slot_universe(contest, slot_info)
             if universe is not None:
-                values.update(str(value) for value in universe if value not in (None, ""))
+                values.update(
+                    str(value) for value in universe if value not in (None, "")
+                )
         if spots_enabled:
             values.update(spot_values)
         sorted_values = sorted(values, key=_mult_sort_key)
@@ -657,16 +650,16 @@ class MultiplierWindow(QDockWidget):
                 if by_band and split_mode:
                     for column, (mhz, band_name) in enumerate(bands, start=1):
                         counts = {
-                            group: band_mode_counts.get(
-                                (value, band_name, group), 0
-                            )
+                            group: band_mode_counts.get((value, band_name, group), 0)
                             for group in groups
                         }
                         spot_counts = {
-                            group: 0
-                            if counts[group]
-                            else spot_band_mode_counts.get(
-                                (value, band_name, group), 0
+                            group: (
+                                0
+                                if counts[group]
+                                else spot_band_mode_counts.get(
+                                    (value, band_name, group), 0
+                                )
                             )
                             for group in groups
                         }
@@ -691,9 +684,7 @@ class MultiplierWindow(QDockWidget):
                     for column, (mhz, band_name) in enumerate(bands, start=1):
                         count = band_counts.get((value, band_name), 0)
                         spot_count = (
-                            0
-                            if count
-                            else spot_band_counts.get((value, band_name), 0)
+                            0 if count else spot_band_counts.get((value, band_name), 0)
                         )
                         if count:
                             item = QtWidgets.QTableWidgetItem(str(count))
@@ -743,7 +734,9 @@ class MultiplierWindow(QDockWidget):
             # and the overall worked-mult total; spots are excluded.
             summary_row = len(sorted_values)
             distinct = len(worked_values)
-            distinct_item = QtWidgets.QTableWidgetItem(str(distinct) if distinct else "")
+            distinct_item = QtWidgets.QTableWidgetItem(
+                str(distinct) if distinct else ""
+            )
             self._color_item(distinct_item, False, total_bg)
             table.setItem(summary_row, 0, distinct_item)
             if by_band and split_mode:

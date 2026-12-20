@@ -254,8 +254,13 @@ def ROTATE_RIGHT(self) -> None:
 
 
 def CLEAR_INPUTS(self) -> None:
-    """Clear the input fields"""
+    """Clear the input fields
+
+    Additionally, this also clears the system message. Normal clearinputs() is
+    called very often; clear the message only on user request.
+    """
     self.clearinputs()
+    self.system_message.setText("")
 
 
 def STOP_ALL(self) -> None:

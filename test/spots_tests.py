@@ -15,7 +15,7 @@ import pytest
 
 from not1mm.lib import spots as spots_module
 from not1mm.lib.contact_info import ContactInfo, MultInfo
-from not1mm.lib.spots import Spots, spot_fields, spot_matches_level, spot_mode
+from not1mm.lib.spots import Spots, spot_fields, spot_mode
 
 
 def _columns(database) -> set:
@@ -129,16 +129,20 @@ def test_new_mult_spot_click_finds_latest_matching_cell():
                 "IsMultiplier1": is_new,
             }
         )
-    assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("CW",))[
-        "callsign"
-    ] == "NEW"
-    assert store.get_new_mult_spot(
-        1, "DL", band=14.0, modes=("SSB", "AM", "FM")
-    )["callsign"] == "PHONE"
+    assert (
+        store.get_new_mult_spot(1, "DL", band=14.0, modes=("CW",))["callsign"] == "NEW"
+    )
+    assert (
+        store.get_new_mult_spot(1, "DL", band=14.0, modes=("SSB", "AM", "FM"))[
+            "callsign"
+        ]
+        == "PHONE"
+    )
     assert store.get_new_mult_spot(1, "DL")["callsign"] == "OTHERBAND"
-    assert store.get_new_mult_spot(1, "DL", band=7.0, modes=("CW",))[
-        "callsign"
-    ] == "OTHERBAND"
+    assert (
+        store.get_new_mult_spot(1, "DL", band=7.0, modes=("CW",))["callsign"]
+        == "OTHERBAND"
+    )
     assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("RTTY",)) is None
 
 
@@ -418,7 +422,7 @@ def test_addspot_stores_the_points():
 
 def test_ingest_stores_a_raw_cluster_spot():
     store = Spots()
-    enriched = store.ingest(
+    enriched, _info = store.ingest(
         {
             "callsign": "DL1ABC",
             "freq": 14020.0,
@@ -896,25 +900,6 @@ def test_aging_emits_changed_only_when_it_deletes(monkeypatch):
     assert seen == [True]
     store.age()
     assert seen == [True]
-
-
-def test_spot_matches_level_filters_by_status():
-    plain = {"IsDupe": 0, "IsInvalid": 0, "IsMultiplier1": 0}
-    assert spot_matches_level(plain, 0)
-    assert spot_matches_level(plain, 1)
-    assert spot_matches_level(plain, 2)
-    assert not spot_matches_level(plain, 3)
-
-    dupe = {**plain, "IsDupe": 1}
-    assert spot_matches_level(dupe, 1)
-    assert not spot_matches_level(dupe, 2)
-    assert not spot_matches_level(dupe, 3)
-
-    invalid = {**plain, "IsInvalid": 1}
-    assert not spot_matches_level(invalid, 1)
-
-    mult = {**plain, "IsMultiplier2": 1}
-    assert spot_matches_level(mult, 3)
 
 
 def test_ingest_stores_the_bearing(monkeypatch):

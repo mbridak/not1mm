@@ -26,6 +26,8 @@ from not1mm.lib.preferences import Preferences
 
 logger = logging.getLogger(__name__)
 
+MULTIPLIER_MARK = "✅"
+
 
 def safe_float(the_input: any, default=0.0) -> float:
     """
@@ -113,17 +115,13 @@ class LogWindow(QDockWidget):
         )
         self.generalLog.setAlternatingRowColors(True)
         self.focusedLog.setAlternatingRowColors(True)
+        for log in (self.generalLog, self.focusedLog):
+            log.setStyleSheet(theme.COMPACT_TABLE_STYLE)
+            log.verticalHeader().setMinimumSectionSize(0)
+            log.horizontalHeader().setMinimumSectionSize(0)
         self.generalLog.setColumnCount(len(self.columns))
         self.focusedLog.setColumnCount(len(self.columns))
 
-        self.gcheckmark = QtGui.QPixmap(str(fsutils.APP_DATA_PATH / "check.png"))
-        self.rcheckmark = QtGui.QPixmap(str(fsutils.APP_DATA_PATH / "rcheck.png"))
-        self.checkicon = QtGui.QIcon()
-        setdarkmode = theme.is_it_dark()
-        if setdarkmode is True:
-            self.checkicon.addPixmap(self.gcheckmark)
-        else:
-            self.checkicon.addPixmap(self.rcheckmark)
         self.generalLog.setContextMenuPolicy(
             QtCore.Qt.ContextMenuPolicy.CustomContextMenu
         )
@@ -150,31 +148,15 @@ class LogWindow(QDockWidget):
         self.focusedLog.cellDoubleClicked.connect(self.double_clicked)
         self.focusedLog.cellChanged.connect(self.focused_cell_changed)
         self.generalLog.setSortingEnabled(True)
+        self.generalLog.horizontalHeader().setSortIndicatorShown(False)
+        self.generalLog.horizontalHeader().sortIndicatorChanged.connect(
+            self.sort_indicator_changed
+        )
         for log in (self.generalLog, self.focusedLog):
-            log.setColumnWidth(self.get_column("YYYY-MM-DD HH:MM:SS"), 200)
-
-            log.setColumnWidth(self.get_column("Snt"), 50)
-            log.setColumnWidth(self.get_column("Rcv"), 50)
-            log.setColumnWidth(self.get_column("SentNr"), 75)
-            log.setColumnWidth(self.get_column("RcvNr"), 75)
-
-            log.setColumnWidth(self.get_column("WPX"), 50)
-            log.setColumnWidth(self.get_column("Power"), 50)
-            log.setColumnWidth(self.get_column("M1"), 50)
-            log.setColumnWidth(self.get_column("M3"), 50)
-            log.setColumnWidth(self.get_column("ZN"), 50)
-            log.setColumnWidth(self.get_column("PTS"), 50)
-            log.setColumnWidth(self.get_column("Name"), 75)
-            log.setColumnWidth(self.get_column("Comment"), 200)
             log.setColumnHidden(self.get_column("UUID"), True)
-            log.setColumnWidth(self.get_column("Operator"), 50)
             log.verticalHeader().setVisible(False)
 
         self.get_log()
-        self.generalLog.resizeColumnsToContents()
-        self.generalLog.resizeRowsToContents()
-        self.focusedLog.resizeColumnsToContents()
-        self.focusedLog.resizeRowsToContents()
 
         cmd = {}
         cmd["cmd"] = "GETCOLUMNS"
@@ -198,6 +180,40 @@ class LogWindow(QDockWidget):
             for column in columns_to_show:
                 self.generalLog.setColumnHidden(self.get_column(column), False)
                 self.focusedLog.setColumnHidden(self.get_column(column), False)
+
+    def resize_general_columns(self) -> None:
+        """Fit generalLog columns, adding arrow room only to the sorted column."""
+        header = self.generalLog.horizontalHeader()
+        was_shown = header.isSortIndicatorShown()
+        blocked = header.blockSignals(True)
+        try:
+            if was_shown:
+                header.setSortIndicatorShown(False)
+            self.generalLog.resizeColumnsToContents()
+            widths = [
+                self.generalLog.columnWidth(i)
+                for i in range(self.generalLog.columnCount())
+            ]
+            if was_shown:
+                header.setSortIndicatorShown(True)
+                selected = header.sortIndicatorSection()
+                if 0 <= selected < len(widths):
+                    widths[selected] = max(
+                        widths[selected], header.sectionSizeHint(selected)
+                    )
+                for i, width in enumerate(widths):
+                    self.generalLog.setColumnWidth(i, width)
+        finally:
+            header.blockSignals(blocked)
+        self.resize_headers_to_match()
+
+    def sort_indicator_changed(self, column: int, order: Qt.SortOrder) -> None:
+        """Show the sort arrow only for an explicit non-default sort."""
+        explicit = not (column == 0 and order == Qt.SortOrder.AscendingOrder)
+        header = self.generalLog.horizontalHeader()
+        if header.isSortIndicatorShown() != explicit:
+            header.setSortIndicatorShown(explicit)
+        self.resize_general_columns()
 
     def resize_headers_to_match(self) -> None:
         """Resizes the focused log headers to the same size as the general log."""
@@ -338,21 +354,15 @@ class LogWindow(QDockWidget):
             "Sect": self.generalLog.item(row, self.get_column("Sect")).text(),
             "WPXPrefix": self.generalLog.item(row, self.get_column("WPX")).text(),
             "Power": self.generalLog.item(row, self.get_column("Power")).text(),
-            "IsMultiplier1": int(
-                not bool(
-                    self.generalLog.item(row, self.get_column("M1")).icon().isNull()
-                )
+            "IsMultiplier1": self._multiplier_flag(
+                self.generalLog.item(row, self.get_column("M1"))
             ),
             "ZN": self.generalLog.item(row, self.get_column("ZN")).text(),
-            "IsMultiplier2": int(
-                not bool(
-                    self.generalLog.item(row, self.get_column("M2")).icon().isNull()
-                )
+            "IsMultiplier2": self._multiplier_flag(
+                self.generalLog.item(row, self.get_column("M2"))
             ),
-            "IsMultiplier3": int(
-                not bool(
-                    self.generalLog.item(row, self.get_column("M3")).icon().isNull()
-                )
+            "IsMultiplier3": self._multiplier_flag(
+                self.generalLog.item(row, self.get_column("M3"))
             ),
             "CountryPrefix": self.generalLog.item(row, self.get_column("PFX")).text(),
             "Points": self.generalLog.item(row, self.get_column("PTS")).text(),
@@ -458,21 +468,15 @@ class LogWindow(QDockWidget):
             "Sect": self.focusedLog.item(row, self.get_column("Sect")).text(),
             "WPXPrefix": self.focusedLog.item(row, self.get_column("WPX")).text(),
             "Power": self.focusedLog.item(row, self.get_column("Power")).text(),
-            "IsMultiplier1": int(
-                not bool(
-                    self.focusedLog.item(row, self.get_column("M1")).icon().isNull()
-                )
+            "IsMultiplier1": self._multiplier_flag(
+                self.focusedLog.item(row, self.get_column("M1"))
             ),
             "ZN": self.focusedLog.item(row, self.get_column("ZN")).text(),
-            "IsMultiplier2": int(
-                not bool(
-                    self.focusedLog.item(row, self.get_column("M2")).icon().isNull()
-                )
+            "IsMultiplier2": self._multiplier_flag(
+                self.focusedLog.item(row, self.get_column("M2"))
             ),
-            "IsMultiplier3": int(
-                not bool(
-                    self.focusedLog.item(row, self.get_column("M3")).icon().isNull()
-                )
+            "IsMultiplier3": self._multiplier_flag(
+                self.focusedLog.item(row, self.get_column("M3"))
             ),
             "CountryPrefix": self.focusedLog.item(row, self.get_column("PFX")).text(),
             "Points": self.focusedLog.item(row, self.get_column("PTS")).text(),
@@ -726,6 +730,78 @@ class LogWindow(QDockWidget):
         self.message.emit(cmd)
         self.show_like_calls(self.contact.get("Call", ""))
 
+    def _check_item(self, log_item: dict, flag: str) -> QtWidgets.QTableWidgetItem:
+        item = QtWidgets.QTableWidgetItem()
+        if log_item.get(flag, False):
+            item.setText(MULTIPLIER_MARK)
+        return item
+
+    @staticmethod
+    def _multiplier_flag(item) -> int:
+        return int(item is not None and item.text() == MULTIPLIER_MARK)
+
+    def _populate_log(self, table, log_items) -> None:
+        """Fill *table* with the database contacts in *log_items*."""
+        table.setRowCount(0)
+        time_column = self.get_column("YYYY-MM-DD HH:MM:SS")
+        text_columns = (
+            ("Call", "Call"),
+            ("Mode", "Mode"),
+            ("Snt", "SNT"),
+            ("Rcv", "RCV"),
+            ("SentNr", "SentNr"),
+            ("RcvNr", "NR"),
+            ("Exchange1", "Exchange1"),
+            ("CK", "CK"),
+            ("Prec", "Prec"),
+            ("Sect", "Sect"),
+            ("WPX", "WPXPrefix"),
+            ("Power", "Power"),
+            ("ZN", "ZN"),
+            ("PFX", "CountryPrefix"),
+            ("PTS", "Points"),
+            ("Name", "Name"),
+            ("Comment", "Comment"),
+            ("UUID", "ID"),
+            ("Operator", "Operator"),
+        )
+        for log_item in log_items:
+            row = table.rowCount()
+            table.insertRow(row)
+            time_item = QtWidgets.QTableWidgetItem(
+                log_item.get("TS", "YY-MM-DD HH:MM:SS")
+            )
+            table.setItem(row, time_column, time_item)
+            table.setCurrentItem(time_item, QItemSelectionModel.SelectionFlag.NoUpdate)
+            time_item.setTextAlignment(0x0004 | 0x0080)
+
+            freq = log_item.get("Freq", "")
+            try:
+                freq_text = str(round(float(freq), 2))
+            except ValueError:
+                freq_text = str(round(0.0, 2))
+            table.setItem(
+                row,
+                self.get_column("Freq"),
+                QtWidgets.QTableWidgetItem(freq_text),
+            )
+            for column_name, key in text_columns:
+                table.setItem(
+                    row,
+                    self.get_column(column_name),
+                    QtWidgets.QTableWidgetItem(str(log_item.get(key, ""))),
+                )
+            for column_name, flag in (
+                ("M1", "IsMultiplier1"),
+                ("M2", "IsMultiplier2"),
+                ("M3", "IsMultiplier3"),
+            ):
+                table.setItem(
+                    row,
+                    self.get_column(column_name),
+                    self._check_item(log_item, flag),
+                )
+
     def get_log(self) -> None:
         """
         Get Log, Show it.
@@ -738,176 +814,12 @@ class LogWindow(QDockWidget):
         -------
         None
         """
-
-        # The horizontal flags are:
-
-        # Constant	Value	Description
-        # Qt::AlignLeft	0x0001	Aligns with the left edge.
-        # Qt::AlignRight	0x0002	Aligns with the right edge.
-        # Qt::AlignHCenter	0x0004	Centers horizontally in the available space.
-        # Qt::AlignJustify	0x0008	Justifies the text in the available space.
-
-        # The vertical flags are:
-
-        # Constant	Value	Description
-        # Qt::AlignTop	0x0020	Aligns with the top.
-        # Qt::AlignBottom	0x0040	Aligns with the bottom.
-        # Qt::AlignVCenter	0x0080	Centers vertically in the available space.
-        # Qt::AlignBaseline	0x0100	Aligns with the baseline.
-
         logger.debug("Getting Log")
         self.generalLog.blockSignals(True)
         self.focusedLog.blockSignals(True)
-        current_log = self.database.fetch_all_contacts_asc()
-        self.generalLog.setRowCount(0)
-        for log_item in current_log:
-            number_of_rows = self.generalLog.rowCount()
-            self.generalLog.insertRow(number_of_rows)
-            time_stamp = log_item.get("TS", "YY-MM-DD HH:MM:SS")
-            first_item = QtWidgets.QTableWidgetItem(time_stamp)
-            self.generalLog.setItem(
-                number_of_rows, self.get_column("YYYY-MM-DD HH:MM:SS"), first_item
-            )
-            self.generalLog.setCurrentItem(
-                first_item, QItemSelectionModel.SelectionFlag.NoUpdate
-            )
-            self.generalLog.item(
-                number_of_rows, self.get_column("YYYY-MM-DD HH:MM:SS")
-            ).setTextAlignment(0x0004 | 0x0080)
-
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Call"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Call", ""))),
-            )
-            freq = log_item.get("Freq", "")
-            try:
-                widget = QtWidgets.QTableWidgetItem(str(round(float(freq), 2)))
-            except ValueError:
-                widget = QtWidgets.QTableWidgetItem(str(round(0.0, 2)))
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Freq"),
-                widget,
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Mode"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Mode", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Snt"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("SNT", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Rcv"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("RCV", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("SentNr"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("SentNr", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("RcvNr"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("NR", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Exchange1"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Exchange1", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("CK"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("CK", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Prec"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Prec", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Sect"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Sect", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("WPX"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("WPXPrefix", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Power"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Power", ""))),
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier1", False):
-                item.setIcon(self.checkicon)
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("M1"),
-                item,
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("ZN"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("ZN", ""))),
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier2", False):
-                item.setIcon(self.checkicon)
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("M2"),
-                item,
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier3", False):
-                item.setIcon(self.checkicon)
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("M3"),
-                item,
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("PFX"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("CountryPrefix", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("PTS"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Points", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Name"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Name", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Comment"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Comment", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("UUID"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("ID", ""))),
-            )
-            self.generalLog.setItem(
-                number_of_rows,
-                self.get_column("Operator"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Operator", ""))),
-            )
-
-        self.generalLog.resizeColumnsToContents()
+        self._populate_log(self.generalLog, self.database.fetch_all_contacts_asc())
+        self.resize_general_columns()
         self.generalLog.resizeRowsToContents()
-        self.focusedLog.resizeColumnsToContents()
         self.focusedLog.resizeRowsToContents()
         self.generalLog.blockSignals(False)
         self.focusedLog.blockSignals(False)
@@ -931,158 +843,10 @@ class LogWindow(QDockWidget):
             self.focusedLog.blockSignals(False)
             return
         lines = self.database.fetch_like_calls(call)
-        debug_line = f"{lines}"
-        logger.debug(debug_line)
-        self.focusedLog.setRowCount(0)
-        for log_item in lines:
-            number_of_rows = self.focusedLog.rowCount()
-            self.focusedLog.insertRow(number_of_rows)
-            time_stamp = log_item.get("TS", "YY-MM-DD HH:MM:SS")
-            first_item = QtWidgets.QTableWidgetItem(time_stamp)
-            self.focusedLog.setItem(
-                number_of_rows, self.get_column("YYYY-MM-DD HH:MM:SS"), first_item
-            )
-            self.focusedLog.setCurrentItem(
-                first_item, QItemSelectionModel.SelectionFlag.NoUpdate
-            )
-            try:
-                self.focusedLog.item(
-                    number_of_rows, self.get_column("YYYY-MM-DD HH:MM:SS")
-                ).setTextAlignment(0x0004 | 0x0080)
-            except AttributeError:
-                ...
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Call"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Call", ""))),
-            )
-            freq = log_item.get("Freq", "")
-            try:
-                widget = QtWidgets.QTableWidgetItem(str(round(float(freq), 2)))
-            except ValueError:
-                widget = QtWidgets.QTableWidgetItem(str(round(0.0, 2)))
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Freq"),
-                widget,
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Mode"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Mode", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Snt"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("SNT", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Rcv"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("RCV", ""))),
-            )
-
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("SentNr"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("SentNr", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("RcvNr"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("NR", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Exchange1"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Exchange1", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("CK"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("CK", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Prec"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Prec", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Sect"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Sect", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("WPX"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("WPXPrefix", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Power"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Power", ""))),
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier1", False):
-                item.setIcon(self.checkicon)
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("M1"),
-                item,
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("ZN"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("ZN", ""))),
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier2", False):
-                item.setIcon(self.checkicon)
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("M2"),
-                item,
-            )
-            item = QtWidgets.QTableWidgetItem()
-            if log_item.get("IsMultiplier3", False):
-                item.setIcon(self.checkicon)
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("M3"),
-                item,
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("PFX"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("CountryPrefix", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("PTS"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Points", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Name"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Name", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Comment"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Comment", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("UUID"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("ID", ""))),
-            )
-            self.focusedLog.setItem(
-                number_of_rows,
-                self.get_column("Operator"),
-                QtWidgets.QTableWidgetItem(str(log_item.get("Operator", ""))),
-            )
-        self.focusedLog.resizeColumnsToContents()
+        logger.debug("%s", lines)
+        self._populate_log(self.focusedLog, lines)
         self.focusedLog.resizeRowsToContents()
+        self.resize_headers_to_match()
         self.focusedLog.blockSignals(False)
 
     def show_message_box(self, message: str) -> None:

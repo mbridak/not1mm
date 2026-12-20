@@ -124,7 +124,7 @@ def test_contact_info_knows_a_dupe(headless, monkeypatch):
 def test_an_unknown_prefix_still_answers_a_call_multiplier(headless, monkeypatch):
     """A call with no cty match can still have a call-derived multiplier."""
     contest = loaded("ok1wc/K6GTE", headless, monkeypatch).contest
-    info = contest.contact_info("BB", band=7.0, mode="CW")
+    info = contest.contact_info("BB0B", band=7.0, mode="CW")
     assert info.prefix == ""
     assert info.mults[0].value == "B"
 
@@ -455,13 +455,15 @@ def test_mults_are_computed_after_the_prefill(headless, monkeypatch):
 
     monkeypatch.setattr(contest, "prefill_contact", lambda *args: {"NR": "ABC"})
 
-    def contact_mults(fields):
+    def contact_mults(fields, is_invalid=False):
         seen["nr"] = fields.get("NR")
+        seen["is_invalid"] = is_invalid
         return ()
 
     monkeypatch.setattr(contest, "contact_mults", contact_mults)
     contest.contact_info("K5ABC", band=14.0, mode="CW")
     assert seen["nr"] == "ABC"
+    assert seen["is_invalid"] is False
 
 
 @pytest.mark.parametrize(

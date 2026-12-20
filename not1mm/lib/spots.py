@@ -58,30 +58,6 @@ def _level_predicate(level: int) -> str:
     return "true"
 
 
-def spot_matches_level(spot: dict | None, level: int) -> bool:
-    """Whether a spot is shown at the given visibility *level*."""
-    if spot is None:
-        return True
-    try:
-        level = int(level)
-    except (TypeError, ValueError):
-        level = 0
-
-    if level == 4:
-        return bool(spot.get("IsMarked"))
-    if level == 3:
-        return bool(
-            spot.get("IsMultiplier1")
-            or spot.get("IsMultiplier2")
-            or spot.get("IsMultiplier3")
-        )
-    if level == 2:
-        return not spot.get("IsDupe") and not spot.get("IsInvalid")
-    if level == 1:
-        return not spot.get("IsInvalid")
-    return True
-
-
 def spot_href(spot: dict) -> str:
     """Build the anchor href that identifies *spot*."""
     call = spot.get("callsign") or ""
@@ -262,7 +238,14 @@ class Spots(QObject):
             return ""
         return getattr(main, "radio_state", {}).get("mode", "")
 
-    def ingest(self, spot: dict) -> dict:
+    def notify_my_spots(self, spot) -> None:
+        """Notify the operator that we got spotted."""
+        if hasattr(self.main_window, "system_message"):
+            self.main_window.system_message.setText(
+                f"Spotted by {spot.get('spotter')} on {spot.get('freq')}"
+            )
+
+    def ingest(self, spot: dict) -> tuple[dict, contact_info.ContactInfo]:
         """Take a raw cluster spot: enrich it, store it, notify the view.
 
         The cluster window passes the fields it parsed from a ``DX de`` line.
@@ -271,7 +254,9 @@ class Spots(QObject):
         caller can tell how it was scored.
         """
         spot = dict(spot)
-        self.enrich(spot)
+        info = self.enrich(spot)
+
+        # Beacons are boring
         if spot.get("callsign", "").endswith("/B") or spot.get(
             "comment", ""
         ).startswith(("BCN", "DXF")):
@@ -279,13 +264,20 @@ class Spots(QObject):
             spot["IsMultiplier1"] = 0
             spot["IsMultiplier2"] = 0
             spot["IsMultiplier3"] = 0
-        self.addspot(
-            spot,
-            clear_freq=self.settings.get("bandmap_spots_clear_freq", False),
-        )
-        return spot
 
-    def enrich(self, spot: dict) -> None:
+        # Spots for myself go to the notification message area and are not
+        # stored in the bandmap.
+        if info.is_myself:
+            self.notify_my_spots(spot)
+        else:
+            self.addspot(
+                spot,
+                clear_freq=self.settings.get("bandmap_spots_clear_freq", False),
+            )
+
+        return spot, info
+
+    def enrich(self, spot: dict) -> contact_info.ContactInfo:
         """Tag *spot* with its contact_info answers.
 
         The spot stores the same internal mode as DXLOG.Mode; enrichment is
@@ -297,19 +289,15 @@ class Spots(QObject):
         if not spot.get("ts"):
             spot["ts"] = now
 
-        main = self.main_window
-        contest = getattr(main, "contest", None) if main is not None else None
-        if main is None or contest is None:
-            spot["bearing"] = None
-            return
-
+        contest = getattr(self.main_window, "contest", None)
         band = khz2banddef(spot.get("freq", 0), unknown_band=True).band_mhz
         call = spot.get("callsign", "")
         context = {"Call": call, "TS": now}
         info = contact_info.build(
-            main, contest, call, band=band, mode=mode, context=context
+            self.main_window, contest, call, band=band, mode=mode, context=context
         )
         spot.update(spot_fields(info))
+        return info
 
     def refresh(self, now=None) -> None:
         """Re-evaluate every stored spot against the current contest and log.
@@ -781,7 +769,7 @@ class Spots(QObject):
         predicate = _level_predicate(level)
         order = SPOT_SORT_ORDER.get(sort, SPOT_SORT_ORDER["frequency"])
         self.cursor.execute(
-            "select rowid, * from spots where "
+            "select rowid, * from spots where callsign <> 'CQ' and "
             f"(IsMarked = 1 or ({predicate})) "  # always show marked spots
             f"order by IsMarked DESC, {order};"  # marked spots first
         )
@@ -799,9 +787,7 @@ class Spots(QObject):
         )
         return self.cursor.fetchall()
 
-    def get_new_mult_spot(
-        self, slot: int, value, band=None, modes=None
-    ) -> dict | None:
+    def get_new_mult_spot(self, slot: int, value, band=None, modes=None) -> dict | None:
         """Return the newest new-mult spot for a multiplier cell."""
         if slot not in (1, 2, 3):
             return None

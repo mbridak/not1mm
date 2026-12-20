@@ -533,7 +533,7 @@ class BandMapWindow(QDockWidget):
                 if "SOTA" in comment:
                     flag += "[S]"
 
-                message, pen_color = theme.spot_status(spot, self.spot_colors)
+                message, pen_color, _ = theme.spot_status(spot, self.spot_colors)
 
                 freq_y = (
                     (spot.get("freq") - self.currentBand.start) / step

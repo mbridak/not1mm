@@ -425,9 +425,7 @@ def test_menu_labels_slots_and_show_all_enabled_state(app, monkeypatch):
     assert window.pref["tracker_show_spots"] is False
     assert window.pref["multiplier_slot"] == 1
 
-    exchange = next(
-        action for action in menu.actions() if action.text() == "Exchange"
-    )
+    exchange = next(action for action in menu.actions() if action.text() == "Exchange")
     exchange.trigger()
     assert window.slot == 2
     assert window.windowTitle() == "Exchange: 0"
@@ -455,7 +453,9 @@ def test_scroll_to_mult_and_refresh_messages(app, monkeypatch):
     window.isVisible = lambda: True
     window.get_log()
     scrolled = []
-    monkeypatch.setattr(window.table, "scrollToItem", lambda item: scrolled.append(item))
+    monkeypatch.setattr(
+        window.table, "scrollToItem", lambda item: scrolled.append(item)
+    )
 
     window.msg_from_main({"cmd": "SCROLLTOMULT", "mults": {"1": "DL"}})
     assert [item.text() for item in scrolled] == ["DL"]
@@ -545,12 +545,8 @@ def test_fixed_dxcc_window_falls_back_to_generic_country_stats(app, monkeypatch)
         all_mults={"CountryPrefix": ("DL", "K")},
     )
     database = FakeDatabase([{"mult": "DL", "Band": 14.0, "count": 2}])
-    spots = FakeSpots(
-        rows=[{"mult": "DL", "band": 14.0, "mode": "CW", "count": 2}]
-    )
-    window = _window(
-        contest, database, slot_keys=("CountryPrefix",), spots=spots
-    )
+    spots = FakeSpots(rows=[{"mult": "DL", "band": 14.0, "mode": "CW", "count": 2}])
+    window = _window(contest, database, slot_keys=("CountryPrefix",), spots=spots)
     monkeypatch.setitem(window.pref, "multiplier_slot", 1)
     monkeypatch.setitem(window.pref, "tracker_all_mults", True)
     monkeypatch.setitem(window.pref, "tracker_show_spots", True)
@@ -575,7 +571,9 @@ def test_fixed_dxcc_window_falls_back_to_generic_country_stats(app, monkeypatch)
     assert show_spots.isEnabled() is False
 
     scrolled = []
-    monkeypatch.setattr(window.table, "scrollToItem", lambda item: scrolled.append(item))
+    monkeypatch.setattr(
+        window.table, "scrollToItem", lambda item: scrolled.append(item)
+    )
     window.msg_from_main({"cmd": "SCROLLTOMULT", "mults": {}, "dxcc": "DL"})
     assert [item.text() for item in scrolled] == ["DL"]
 
@@ -606,7 +604,9 @@ def test_fixed_zone_window_falls_back_to_generic_zone_stats(app, monkeypatch):
     assert show_all.isEnabled() is True
 
     scrolled = []
-    monkeypatch.setattr(window.table, "scrollToItem", lambda item: scrolled.append(item))
+    monkeypatch.setattr(
+        window.table, "scrollToItem", lambda item: scrolled.append(item)
+    )
     window.msg_from_main({"cmd": "SCROLLTOMULT", "mults": {}, "cq": "2"})
     assert [item.text() for item in scrolled] == ["2"]
 
@@ -678,9 +678,7 @@ def test_split_mode_spots_show_per_subcell_and_click(app, monkeypatch):
         mode="BOTH",
         all_mults={1: ("A",)},
     )
-    database = FakeDatabase(
-        [{"mult": "A", "Band": 14.0, "Mode": "CW", "count": 2}]
-    )
+    database = FakeDatabase([{"mult": "A", "Band": 14.0, "Mode": "CW", "count": 2}])
     spots = FakeSpots(
         rows=[
             {"mult": "A", "band": 14.0, "mode": "SSB", "count": 2},
@@ -813,8 +811,9 @@ def _contest_for(key, **attrs):
 
 def test_all_mults_by_type():
     last = _contest_for("LASTLETTER").all_mults(1)
-    assert len(last) == 36
-    assert {"A", "Z", "0", "9"} <= set(last)
+    assert len(last) == 26
+    assert {"A", "Z"} <= set(last)
+    assert "0" not in last
     cq = _contest_for("CQZONE").all_mults(1)
     assert cq is not None and len(cq) == 40 and cq[0] == "1" and cq[-1] == "40"
     itu = _contest_for("IARUZONE").all_mults(1)
