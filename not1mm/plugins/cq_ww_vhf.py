@@ -55,13 +55,15 @@ def category_mode(mode_category: str) -> str:
     """
 
     mapping = {
+        "MIXED": "MIXED",
         "CW": "CW",
+        "PHONE": "SSB",
+        "RTTY": "DG",
+        "DIGITAL": "DG",
         "SSB": "SSB",
         "FM": "FM",
-        "DIGITAL": "DG",
         "SSB+CW": "MIXED",
         "SSB+CW+DIGITAL": "MIXED",
-        "RTTY": "DG",
         "PSK": "DG",
     }
     return mapping.get(mode_category.upper(), mode_category)
@@ -73,6 +75,7 @@ class Contest(ContestBase):
     DisplayName = "CQ WW VHF"
     CabrilloName = "CQ-VHF-SSBCW"
     Mode = "BOTH"  # CW SSB BOTH RTTY
+    Bands = (50, 144)
     PointsRules = "6m, 1, 2m, 2"
     EXCHANGE_HINT = "4-character grid square"
     SOAPBOX_HINT = "CQ WW VHF - Exchange is your 4 digit gridsquare"

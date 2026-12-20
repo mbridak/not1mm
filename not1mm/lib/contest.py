@@ -46,12 +46,15 @@ from __future__ import annotations
 
 import datetime
 import importlib
+import json
 import logging
 import re
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
+from not1mm import fsutils
 from not1mm.lib import (
     cabrillostring,
     contact_info,
@@ -78,6 +81,34 @@ logger = logging.getLogger(__name__)
 # Where contests are defined.
 PACKAGE_PATH = Path(__file__).resolve().parent.parent
 PLUGIN_PATH = PACKAGE_PATH / "plugins"
+
+
+def _mult_sort_key(value: str):
+    text = str(value)
+    return (0, int(text), text) if text.isdigit() else (1, 0, text.upper())
+
+
+def _sorted_mult_values(values) -> tuple[str, ...]:
+    """Deduplicated multiplier values in natural numeric/alpha order."""
+    return tuple(sorted({str(value) for value in values if value not in (None, "")}, key=_mult_sort_key))
+
+
+@lru_cache(maxsize=1)
+def _cty_country_prefixes() -> tuple[str, ...]:
+    """Every primary prefix in cty.dat, for enumerating country multipliers."""
+    try:
+        with open(
+            fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8"
+        ) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError, TypeError):
+        return ()
+    prefixes = {
+        str(item.get("primary_pfx", "")).upper()
+        for item in data.values()
+        if isinstance(item, dict) and item.get("primary_pfx")
+    }
+    return _sorted_mult_values(prefixes)
 
 
 def entry_edit(parent, name):
@@ -932,6 +963,42 @@ class ContestBase:
                 per = self.IsMultPer
             yield slot, name, key, MULT_PER_COLUMNS.get(per, ())
 
+    def multiplier_slots(self):
+        """The declared multiplier slots as ``(slot, name, key, per)``."""
+        return tuple(
+            (slot, name or key or f"Multiplier {slot}", key, per)
+            for slot, name, key, per in self._mult_slots()
+        )
+
+    def all_mults(self, slot: int):
+        """The possible values for *slot*, or None if they are open-ended."""
+        return self.all_mults_for_key(self._mult_key(slot) or "")
+
+    def all_mults_for_key(self, key: str):
+        """The possible values for a multiplier key, or None if open-ended."""
+        if key == "LASTLETTER":
+            return tuple("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        if key == "CQZONE":
+            return tuple(str(zone) for zone in range(1, 41))
+        if key == "IARUZONE":
+            return tuple(str(zone) for zone in range(1, 91))
+        if key == "CountryPrefix":
+            return _cty_country_prefixes()
+        if key in ("Section", "Sect"):
+            section_list = self.section_list
+            if section_list is None:
+                return None
+            return _sorted_mult_values(section_list.codes)
+        return None
+
+    def worked_mults(self, slot: int):
+        """The multiplier values currently present in the log for *slot*."""
+        expression = self.mult_sql(slot)
+        if expression is None:
+            return ()
+        rows = self.parent.database.fetch_mult_values(expression)
+        return _sorted_mult_values(row["value"] for row in rows)
+
     def _mult_key(self, slot: int):
         """The declared ``MultSqlString`` for a slot."""
         return {
@@ -1096,16 +1163,20 @@ class ContestBase:
         key = self._mult_key(slot) or ""
         return RTC_MULT_TYPES.get(key, key.lower())
 
+    def mult_sql_for_key(self, key: str):
+        """The unfiltered SQL expression for a multiplier key, or None."""
+        entry = MULT_KEYS.get(key or "")
+        return entry[0] if entry else None
+
     def mult_sql(self, slot: int):
         """The SQL expression for a slot's key, or None if it has no name.
 
         UDC's filters (count only for, bands, own country, ...) are part of the
         expression, so counting the log and marking a contact agree.
         """
-        entry = MULT_KEYS.get(self._mult_key(slot) or "")
-        if not entry:
+        base = self.mult_sql_for_key(self._mult_key(slot) or "")
+        if base is None:
             return None
-        base = entry[0]
         conditions = self._mult_sql_conditions(slot)
         if conditions:
             return f"CASE WHEN {' AND '.join(conditions)} THEN ({base}) END"
@@ -1368,7 +1439,7 @@ class ContestBase:
         contest whose sponsor spells digital or RTTY another way overrides.
         """
         mode = self.parent.contest_settings.get("ModeCategory", "")
-        if mode in ("SSB+CW", "SSB+CW+FM", "SSB+CW+DIGITAL"):
+        if mode in ("SSB+CW", "SSB+CW+FM", "SSB+CW+DIGITAL", "BOTH"):
             return "MIXED"
         return mode
 

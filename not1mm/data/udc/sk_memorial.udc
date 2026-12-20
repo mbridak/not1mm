@@ -13,6 +13,7 @@ Name = SKMC
 DisplayName = Silent Key Memorial Contest
 CabrilloName = SKMC
 Mode = CW
+Bands = 80m, 40m
 DupeType = 2
 
 Multiplier1Name = SK Calls

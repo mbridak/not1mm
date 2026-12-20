@@ -76,7 +76,8 @@ from not1mm.bandmap import BandMapWindow
 from not1mm.chat import ChatWindow
 from not1mm.checkwindow import CheckWindow
 from not1mm.clusterwindow import ClusterWindow
-from not1mm.dxcc_tracker import DXCCWindow
+from not1mm.multiplierwindow import MultiplierWindow
+from not1mm.spotlistwindow import SpotListWindow
 from not1mm.lib import catppuccin, contact_info, plugin_common, theme
 from not1mm.lib.about import About
 from not1mm.lib.contest import (
@@ -129,7 +130,6 @@ from not1mm.rtc_service import RTCService
 from not1mm.statistics import StatsWindow
 from not1mm.vfo import VfoWindow
 from not1mm.voice_keying import Voice, has_output_device
-from not1mm.zone_tracker import ZoneWindow
 
 poll_time = datetime.datetime.now(tz=datetime.UTC)
 
@@ -219,12 +219,14 @@ class MainWindow(QtWidgets.QMainWindow):
     log_window = None
     check_window = None
     bandmap_window = None
+    spotlist_window = None
     cluster_window = None
     vfo_window = None
     rate_window = None
     statistics_window = None
     dxcc_window = None
     zone_window = None
+    multiplier_window = None
     rotator_window = None
     settings = None
     lookup_service = None
@@ -392,6 +394,7 @@ class MainWindow(QtWidgets.QMainWindow):
         )
         self.actionLog_Window.triggered.connect(self.launch_log_window)
         self.actionBandmap.triggered.connect(self.launch_bandmap_window)
+        self.actionSpot_List.triggered.connect(self.launch_spotlist_window)
         self.actionCluster.triggered.connect(self.launch_cluster_window)
         self.actionCheck_Window.triggered.connect(self.launch_check_window)
         self.actionRate_Window.triggered.connect(self.launch_rate_window)
@@ -934,23 +937,40 @@ class MainWindow(QtWidgets.QMainWindow):
         self.chat_window.message.connect(self.dockwidget_message)
         self.chat_window.chatwindow_closed.connect(self.launch_chat_window)
 
-        self.dxcc_window = DXCCWindow(self.actionDXCC)
+        self.dxcc_window = MultiplierWindow(
+            self.actionDXCC, self, slot_keys=("CountryPrefix",)
+        )
         self.dxcc_window.setObjectName("dxcc-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.dxcc_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dxcc_window)
         self.dxcc_window.hide()
         self.dxcc_window.message.connect(self.dockwidget_message)
-        self.dxcc_window.dxcc_trackerwindow_closed.connect(self.launch_dxcc_window)
+        self.dxcc_window.multiplierwindow_closed.connect(self.launch_dxcc_window)
 
-        self.zone_window = ZoneWindow(self.actionZone)
+        self.zone_window = MultiplierWindow(
+            self.actionZone, self, slot_keys=("CQZONE", "IARUZONE")
+        )
         self.zone_window.setObjectName("zone-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.zone_window.setFeatures(dockfeatures)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.zone_window)
         self.zone_window.hide()
         self.zone_window.message.connect(self.dockwidget_message)
-        self.zone_window.zone_trackerwindow_closed.connect(self.launch_zone_window)
+        self.zone_window.multiplierwindow_closed.connect(self.launch_zone_window)
+
+        self.multiplier_window = MultiplierWindow(self.actionMultipliers, self)
+        if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
+            self.multiplier_window.setFeatures(dockfeatures)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.multiplier_window)
+        self.multiplier_window.hide()
+        self.multiplier_window.message.connect(self.dockwidget_message)
+        self.actionMultipliers.triggered.connect(
+            self.multiplier_window.toggle_visibility
+        )
+        self.multiplier_window.multiplierwindow_closed.connect(
+            self.multiplier_window.toggle_visibility
+        )
 
         self.rotator_window = RotatorWindow(
             self.actionRotator,
@@ -995,6 +1015,17 @@ class MainWindow(QtWidgets.QMainWindow):
         self.cluster_window.message.connect(self.dockwidget_message)
         self.cluster_window.clusterwindow_closed.connect(self.launch_cluster_window)
 
+        self.spotlist_window = SpotListWindow(
+            self.actionSpot_List, self.spots, dark=theme.is_it_dark()
+        )
+        self.spotlist_window.setObjectName("spotlist-window")
+        if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
+            self.spotlist_window.setFeatures(dockfeatures)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.spotlist_window)
+        self.spotlist_window.hide()
+        self.spotlist_window.message.connect(self.dockwidget_message)
+        self.spotlist_window.spotlistwindow_closed.connect(self.launch_spotlist_window)
+
         self.clearinputs()
         self.load_contest()
         self.macros.read()
@@ -1025,6 +1056,14 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cluster_window.show()
         else:
             self.cluster_window.hide()
+
+        self.actionSpot_List.setChecked(self.pref.get("spotlistwindow", False))
+        if self.actionSpot_List.isChecked():
+            self.spotlist_window.show()
+            self.spotlist_window.setActive(True)
+        else:
+            self.spotlist_window.hide()
+            self.spotlist_window.setActive(False)
 
         self.actionGroup_Chat.setChecked(self.pref.get("chatwindow", False))
         if self.actionGroup_Chat.isChecked():
@@ -1076,6 +1115,15 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             self.zone_window.hide()
             self.zone_window.setActive(False)
+
+        self.actionMultipliers.setChecked(self.pref.get("multiplierwindow", False))
+        if self.actionMultipliers.isChecked():
+            self.multiplier_window.show()
+            self.multiplier_window.setActive(True)
+            self.multiplier_window.get_log()
+        else:
+            self.multiplier_window.hide()
+            self.multiplier_window.setActive(False)
 
         self.actionRotator.setChecked(self.pref.get("rotatorwindow", False))
         if self.actionRotator.isChecked():
@@ -1438,6 +1486,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.dxcc_window.msg_from_main(msg)
                 if self.zone_window:
                     self.zone_window.msg_from_main(msg)
+                if self.multiplier_window:
+                    self.multiplier_window.msg_from_main(msg)
                 if self.rate_window:
                     self.rate_window.msg_from_main(msg)
                 self.check_callsign(self.callsign.text())
@@ -1994,6 +2044,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.dxcc_window.msg_from_main(cmd)
             if self.zone_window:
                 self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
             self.clearinputs()
             self.edit_station_settings()
@@ -2042,6 +2094,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.dxcc_window.msg_from_main(cmd)
             if self.zone_window:
                 self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
             self.clearinputs()
             self.open_contest()
@@ -2134,9 +2188,9 @@ class MainWindow(QtWidgets.QMainWindow):
         logger.debug("Selected contest: %s", f"{contest}")
         self.load_contest()
 
-    def refill_dropdown(self, target, source) -> None:
+    def refill_dropdown(self, target, source, fallback=None) -> None:
         """
-        Refill QCombobox widget with value.
+        Refill Qcombobox widget with value.
 
         Parameters
         ----------
@@ -2144,13 +2198,20 @@ class MainWindow(QtWidgets.QMainWindow):
         The target widget to be refilled
         source : str
         The value to be used to fill the target widget
+        fallback : str, optional
+        Value to pick when *source* is not present; the first entry is used
+        when the fallback is absent too.
 
         Returns
         -------
         None
         """
 
-        index = target.findText(source)
+        index = target.findText(source) if source is not None else -1
+        if index < 0 and fallback is not None:
+            index = target.findText(fallback)
+            if index < 0 and target.count():
+                index = 0
         target.setCurrentIndex(index)
 
     def edit_contest(self) -> None:
@@ -2173,7 +2234,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.contest_settings is None:
             return
 
-        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH)
+        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH, self)
         if self.current_palette:
             self.contest_dialog.setPalette(self.current_palette)
             self.contest_dialog.exchange.setPalette(self.current_palette)
@@ -2188,11 +2249,13 @@ class MainWindow(QtWidgets.QMainWindow):
         value = self.contest_settings.get("OperatorCategory")
         self.refill_dropdown(self.contest_dialog.operator_class, value)
         value = self.contest_settings.get("BandCategory")
-        self.refill_dropdown(self.contest_dialog.band, value)
+        self.refill_dropdown(self.contest_dialog.band, value, fallback="ALL")
+        if self.contest_dialog.band.count() == 2:
+            self.contest_dialog.band.setCurrentIndex(1)
         value = self.contest_settings.get("PowerCategory")
         self.refill_dropdown(self.contest_dialog.power, value)
         value = self.contest_settings.get("ModeCategory")
-        self.refill_dropdown(self.contest_dialog.mode, value)
+        self.refill_dropdown(self.contest_dialog.mode, value, fallback="MIXED")
         value = self.contest_settings.get("OverlayCategory")
         self.refill_dropdown(self.contest_dialog.overlay, value)
         self.contest_dialog.operators.setText(self.contest_settings.get("Operators"))
@@ -2213,6 +2276,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contest_dialog.dateTimeEdit.setTime(
             QtCore.QTime.fromString(the_time, "hh:mm:ss")
         )
+        self.contest_dialog.raise_()
+        self.contest_dialog.activateWindow()
         self.contest_dialog.exec()
 
     def contest_basename_from_dialog(self) -> str:
@@ -2398,7 +2463,10 @@ class MainWindow(QtWidgets.QMainWindow):
                             band = getband(str(self.radio_state.get("vfoa", "0.0")))
                             self.set_band_indicator(band)
                             self.set_window_title()
-                        if self.contest_settings.get("ModeCategory", "") == "SSB":
+                        if self.contest_settings.get("ModeCategory", "") in (
+                            "SSB",
+                            "PHONE",
+                        ):
                             self.setmode("SSB")
                             if int(self.radio_state.get("vfoa", 0)) > 10000000:
                                 self.radio_state["mode"] = "USB"
@@ -2447,6 +2515,8 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.dxcc_window.msg_from_main(cmd)
                 if self.zone_window:
                     self.zone_window.msg_from_main(cmd)
+                if self.multiplier_window:
+                    self.multiplier_window.msg_from_main(cmd)
                 # server
                 if (
                     self.pref.get("useserver", False) is True
@@ -2556,6 +2626,7 @@ class MainWindow(QtWidgets.QMainWindow):
         modes = {
             "CW": (self.Band_Mode_Frame_CW,),
             "SSB": (self.Band_Mode_Frame_SSB,),
+            "PHONE": (self.Band_Mode_Frame_SSB,),
             "RTTY": (self.Band_Mode_Frame_RTTY,),
             "PSK": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
@@ -2565,6 +2636,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.Band_Mode_Frame_FM,
             ),
             "BOTH": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
+            "MIXED": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
             "DIGITAL": (self.Band_Mode_Frame_RTTY,),
             "SSB+CW+DIGITAL": (
                 self.Band_Mode_Frame_RTTY,
@@ -2666,6 +2738,17 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cluster_window.show()
         else:
             self.cluster_window.hide()
+
+    def launch_spotlist_window(self) -> None:
+        """Launch or close the spot list window"""
+        self.pref["spotlistwindow"] = self.actionSpot_List.isChecked()
+        Preferences.save()
+        if self.actionSpot_List.isChecked():
+            self.spotlist_window.show()
+            self.spotlist_window.setActive(True)
+        else:
+            self.spotlist_window.hide()
+            self.spotlist_window.setActive(False)
 
     def launch_check_window(self) -> None:
         """Launch or close the check window"""
@@ -2772,6 +2855,13 @@ class MainWindow(QtWidgets.QMainWindow):
             for indicator in indicators.values():
                 indicator.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
                 indicator.setStyleSheet(f"color: {self.text_color.name()};")
+
+    def mark_multiplier_windows_dirty(self) -> None:
+        """Let the multiplier windows pick up a band change on their timer."""
+        for name in ("dxcc_window", "zone_window", "multiplier_window"):
+            window = getattr(self, name, None)
+            if window is not None:
+                window.mark_dirty()
 
     def set_band_indicator(self, band: str) -> None:
         """
@@ -3489,6 +3579,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.dxcc_window.msg_from_main(cmd)
         if self.zone_window:
             self.zone_window.msg_from_main(cmd)
+        if self.multiplier_window:
+            self.multiplier_window.msg_from_main(cmd)
         if self.rate_window:
             self.rate_window.msg_from_main(cmd)
 
@@ -3519,7 +3611,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         logger.debug("New contest Dialog")
 
-        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH)
+        self.contest_dialog = NewContest(fsutils.APP_DATA_PATH, self)
         if self.current_palette:
             self.contest_dialog.setPalette(self.current_palette)
             self.contest_dialog.exchange.setPalette(self.current_palette)
@@ -3531,6 +3623,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contest_dialog.dateTimeEdit.setTime(QtCore.QTime(0, 0))
         self.contest_dialog.power.setCurrentText("LOW")
         self.contest_dialog.station.setCurrentText("FIXED")
+        self.contest_dialog.raise_()
+        self.contest_dialog.activateWindow()
         self.contest_dialog.exec()
 
     def save_contest(self) -> None:
@@ -4530,12 +4624,15 @@ class MainWindow(QtWidgets.QMainWindow):
             return
 
         band = getband(str(vfo))
+        band_changed = self.radio_state.get("band", "") != band
         self.set_band_indicator(band)
         self.radio_state["vfoa"] = vfo
         self.radio_state["band"] = band
         self.contact["Band"] = get_logged_band(str(vfo))
         self.set_window_title()
         self.clearinputs()
+        if band_changed:
+            self.mark_multiplier_windows_dirty()
 
         cmd = {}
         cmd["cmd"] = "RADIO_STATE"
@@ -4738,21 +4835,31 @@ class MainWindow(QtWidgets.QMainWindow):
                 f"{info.prefix}: {info.continent}/{info.entity} "
                 f"cq:{info.cq_zone} itu:{info.itu_zone}"
             )
-
-            if self.dxcc_window:
-                cmd = {}
-                cmd["cmd"] = "SCROLLTODXCC"
-                cmd["dxcc"] = info.prefix
-                self.dxcc_window.msg_from_main(cmd)
-
-            if self.zone_window:
-                cmd = {}
-                cmd["cmd"] = "SCROLLTOZone"
-                cmd["cq"] = info.cq_zone
-                cmd["itu"] = info.itu_zone
-                self.zone_window.msg_from_main(cmd)
         else:
             self.dx_entity.setText("")
+
+        if (
+            (self.dxcc_window or self.zone_window or self.multiplier_window)
+            and self.contest is not None
+        ):
+            mults = {}
+            for (slot, _name, _key, _per), mult in zip(
+                self.contest.multiplier_slots(), info.mults
+            ):
+                mults[str(slot)] = "" if mult.value is None else str(mult.value)
+            cmd = {
+                "cmd": "SCROLLTOMULT",
+                "mults": mults,
+                "dxcc": "" if info.prefix is None else str(info.prefix),
+                "cq": "" if info.cq_zone is None else str(info.cq_zone),
+                "itu": "" if info.itu_zone is None else str(info.itu_zone),
+            }
+            if self.dxcc_window:
+                self.dxcc_window.msg_from_main(cmd)
+            if self.zone_window:
+                self.zone_window.msg_from_main(cmd)
+            if self.multiplier_window:
+                self.multiplier_window.msg_from_main(cmd)
 
         if info.beam is not None and info.distance is not None:
             self.heading_distance.setText(
@@ -4951,9 +5058,12 @@ class MainWindow(QtWidgets.QMainWindow):
             ):
                 self.set_running(False)
         band = getband(str(vfo))
+        band_changed = self.radio_state.get("band", "") != band
         self.radio_state["band"] = band
         self.contact["Band"] = get_logged_band(str(vfo))
         self.set_band_indicator(band)
+        if band_changed:
+            self.mark_multiplier_windows_dirty()
 
         if self.radio_state.get("mode") != mode:
             info_dirty = True

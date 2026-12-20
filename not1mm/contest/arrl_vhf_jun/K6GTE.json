@@ -14,12 +14,12 @@
     "STXeq": "IC-7300",
     "SAnte": "Dipole",
     "SAntH1": "10m",
-    "BandCategory": "2M"
+    "BandCategory": "2m"
   },
   "contest_settings": {
     "OperatorCategory": "SINGLE-OP",
     "AssistedCategory": "NON-ASSISTED",
-    "BandCategory": "2M",
+    "BandCategory": "2m",
     "ModeCategory": "SSB+CW",
     "PowerCategory": "HIGH",
     "TransmitterCategory": "ONE",

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from PyQt6 import QtGui, QtWidgets
 from PyQt6.QtCore import QUrl
+from PyQt6.QtGui import QTextCursor
 
 from not1mm.clusterwindow import (
     ClusterWindow,
@@ -12,12 +13,13 @@ from not1mm.clusterwindow import (
     parse_spot_href,
     spot_href,
 )
-from not1mm.lib.spots import Spots
+from not1mm.lib import theme
+from not1mm.lib.spots import SpotLineData, Spots
 
 
 def test_parse_cluster_spot_reads_the_line():
     spot = parse_cluster_spot("DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z")
-    assert spot["spotter"] == "K1ABC:"
+    assert spot["spotter"] == "K1ABC"
     assert spot["freq"] == 14020.0
     assert spot["callsign"] == "DL2XYZ"
     assert spot["comment"] == "CW 599"
@@ -139,3 +141,33 @@ def test_non_spot_lines_are_always_appended(app, monkeypatch):
     monkeypatch.setitem(window.pref, "cluster_spots_level", 3)
     window.append_message("hello")
     assert window.clusterOutput.toPlainText() == "hello"
+
+
+def test_spot_line_carries_data_and_marks(app, monkeypatch):
+    store = Spots()
+    window = _window(store)
+    monkeypatch.setitem(window.pref, "cluster_spots_level", 0)
+    line = "DX de K1ABC: 14020.0 DL2XYZ CW 599 1234Z"
+    stored = store.ingest(parse_cluster_spot(line))
+    message, color = theme.spot_status(stored, window.spot_colors)
+    window.append_message(line, color, title=message, spot=stored)
+    window.show()
+    app.processEvents()
+
+    block = window.clusterOutput.document().begin()
+    assert isinstance(block.userData(), SpotLineData)
+    cursor = QTextCursor(block)
+    row = window._row_at(window.clusterOutput.cursorRect(cursor).center())
+    assert row["callsign"] == "DL2XYZ"
+
+    menu = window._build_spot_level_menu(row)
+    labels = [action.text() for action in menu.actions() if action.text()]
+    assert labels[0] == "Mark DL2XYZ"
+    assert "Delete" not in labels
+    assert "Show all spots" in labels
+    next(
+        action for action in menu.actions() if action.text() == "Mark DL2XYZ"
+    ).trigger()
+    row = store.get_spot_by_rowid(row["rowid"])
+    assert row["IsMarked"] == 1
+    window.hide()

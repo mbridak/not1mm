@@ -550,46 +550,6 @@ class DataBase:
             (self.current_contest,),
         )
 
-    def fetch_dxcc_by_band_count(self) -> list:
-        """
-        Fetch list containing count of unique countries by band
-
-        """
-        query = f"""
-                    SELECT CountryPrefix,
-                        SUM(CASE WHEN Band = 1.8 THEN 1 ELSE 0 END) AS '160m',
-                        SUM(CASE WHEN Band = 3.5 THEN 1 ELSE 0 END) AS '80m',
-                        SUM(CASE WHEN Band = 7.0 THEN 1 ELSE 0 END) AS '40m',
-                        SUM(CASE WHEN Band = 14.0 THEN 1 ELSE 0 END) AS '20m',
-                        SUM(CASE WHEN Band = 21.0 THEN 1 ELSE 0 END) AS '15m',
-                        SUM(CASE WHEN Band = 28.0 THEN 1 ELSE 0 END) AS '10m',
-                        COUNT(*) AS Total
-                    FROM DXLOG where ContestNR = {self.current_contest}
-                    GROUP BY CountryPrefix
-                """
-        #                            ORDER BY Total DESC
-        return self.exec_sql_mult(query)
-
-    def fetch_zone_by_band_count(self) -> list:
-        """
-        Fetch list containing count of unique zones by band
-
-        """
-        query = f"""
-                    SELECT ZN,
-                        SUM(CASE WHEN Band = 1.8 THEN 1 ELSE 0 END) AS '160m',
-                        SUM(CASE WHEN Band = 3.5 THEN 1 ELSE 0 END) AS '80m',
-                        SUM(CASE WHEN Band = 7.0 THEN 1 ELSE 0 END) AS '40m',
-                        SUM(CASE WHEN Band = 14.0 THEN 1 ELSE 0 END) AS '20m',
-                        SUM(CASE WHEN Band = 21.0 THEN 1 ELSE 0 END) AS '15m',
-                        SUM(CASE WHEN Band = 28.0 THEN 1 ELSE 0 END) AS '10m',
-                        COUNT(*) AS Total
-                    FROM DXLOG where ContestNR = {self.current_contest}
-                    GROUP BY ZN
-                """
-        #                            ORDER BY Total DESC
-        return self.exec_sql_mult(query)
-
     def fetch_exchange1_unique_count(self) -> dict:
         """
         Fetch count of unique countries
@@ -669,36 +629,6 @@ class DataBase:
         return self.exec_sql(
             "select count(DISTINCT WPXPrefix) as wpx_count from dxlog where ContestNR = ?;",
             (self.current_contest,),
-        )
-
-    def fetch_dxcc_exists(self, dxcc) -> dict:
-        """returns the dict dxcc_count of dxcc existing in current contest."""
-        return self.exec_sql(
-            "select count(*) as dxcc_count from dxlog where CountryPrefix = ? and ContestNR = ?;",
-            (dxcc, self.current_contest),
-        )
-
-    def fetch_dxcc_band_exists(self, dxcc, band) -> dict:
-        """Return the count of a DXCC entity on a band in the current contest."""
-        return self.exec_sql(
-            "select count(*) as dxcc_band_count from dxlog "
-            "where CountryPrefix = ? and Band = ? and ContestNR = ?;",
-            (dxcc, band, self.current_contest),
-        )
-
-    def fetch_dxcc_exists_before_me(self, dxcc, time_stamp) -> dict:
-        """returns the dict dxcc_count of dxcc existing in current contest."""
-        return self.exec_sql(
-            "select count(*) as dxcc_count from dxlog where TS < ? and CountryPrefix = ? and ContestNR = ?;",
-            (time_stamp, dxcc, self.current_contest),
-        )
-
-    def fetch_dxcc_exists_before_me_on_band(self, dxcc, time_stamp, band) -> dict:
-        """Return earlier QSOs with a DXCC entity on a band in this contest."""
-        return self.exec_sql(
-            "select count(*) as dxcc_band_count from dxlog "
-            "where TS < ? and CountryPrefix = ? and Band = ? and ContestNR = ?;",
-            (time_stamp, dxcc, band, self.current_contest),
         )
 
     def fetch_wpx_exists(self, wpx) -> dict:
@@ -813,6 +743,51 @@ class DataBase:
         return self.exec_sql(
             f"select count(*) as count from dxlog where IsMultiplier{mult} = 1 and ContestNR = ?;",
             (self.current_contest,),
+        )
+
+    def fetch_mult_values(self, expression: str) -> list:
+        """Worked multiplier values and counts in this contest."""
+        return self.exec_sql_mult(
+            f"select ({expression}) as value, count(*) as count from dxlog where "
+            f"ContestNR = ? and ({expression}) is not null and ({expression}) != '' "
+            f"group by ({expression});",
+            (self.current_contest,),
+        )
+
+    def fetch_multiplier_presence(
+        self,
+        expression: str,
+        by_band: bool = False,
+        by_mode: bool = False,
+        bands: tuple = (),
+        modes: tuple = (),
+    ) -> list:
+        """Multiplier values and QSO counts grouped by band and/or mode."""
+        selects = [f"({expression}) as mult"]
+        groups = [f"({expression})"]
+        if by_band:
+            selects.append("Band")
+            groups.append("Band")
+        if by_mode:
+            selects.append("Mode")
+            groups.append("Mode")
+        selects.append("count(*) as count")
+        where = [
+            "ContestNR = ?",
+            f"({expression}) is not null",
+            f"({expression}) != ''",
+        ]
+        params = [self.current_contest]
+        if bands:
+            where.append(f"Band IN ({', '.join('?' for _ in bands)})")
+            params.extend(bands)
+        if modes:
+            where.append(f"upper(Mode) IN ({', '.join('?' for _ in modes)})")
+            params.extend(mode.upper() for mode in modes)
+        return self.exec_sql_mult(
+            f"select {', '.join(selects)} from dxlog where "
+            f"{' and '.join(where)} group by {', '.join(groups)};",
+            tuple(params),
         )
 
     def fetch_mult_key_count(self, expression: str, per: tuple = ()) -> dict:

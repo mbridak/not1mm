@@ -39,6 +39,23 @@ class Contest(ContestBase):
     DisplayName = "DARC VHF"
     CabrilloName = "DARC VHF"
     Mode = "BOTH"  # CW SSB BOTH RTTY
+    Bands = (
+        144,
+        222,
+        432,
+        902,
+        1296,
+        2300,
+        3300,
+        5650,
+        10000,
+        24000,
+        47000,
+        75500,
+        119980,
+        134000,
+        241000,
+    )
     EXCHANGE_HINT = "# + 6char grid"
     DupeType = 3  # work each band/mode once
     WritesEDI = True

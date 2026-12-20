@@ -11,7 +11,6 @@ import logging
 import re
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import quote, unquote
 
 from PyQt6 import QtGui, QtNetwork
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
@@ -21,7 +20,13 @@ from not1mm import fsutils
 from not1mm.lib import theme
 from not1mm.lib.i18n import load_ui
 from not1mm.lib.preferences import Preferences
-from not1mm.lib.spots import SPOTS_LEVEL, spot_matches_level
+from not1mm.lib.spots import (
+    SPOTS_LEVEL,
+    SpotLineData,
+    parse_spot_href,
+    spot_href,
+    spot_matches_level,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,31 +44,10 @@ def parse_cluster_spot(data: str) -> dict | None:
     return {
         "ts": datetime.now(UTC).isoformat(" ")[:19],
         "callsign": parts[4],
-        "spotter": parts[2],
+        "spotter": parts[2].rstrip(":"),
         "comment": " ".join(parts[5:-1]),
         "freq": freq,
     }
-
-
-def spot_href(spot: dict) -> str:
-    """Build the anchor href that identifies *spot*."""
-    call = spot.get("callsign")
-    return f"spot:{spot.get('freq')}:{quote(call, safe='')}"
-
-
-def parse_spot_href(href: str) -> dict | None:
-    """Turn a spot href back into a TUNE command, or None."""
-    parts = href.split(":", 2)
-    if len(parts) != 3 or parts[0] != "spot":
-        return None
-    try:
-        freq = float(parts[1])
-    except ValueError:
-        return None
-    call = unquote(parts[2])
-    if not call:
-        return None
-    return {"cmd": "TUNE", "freq": freq, "spot": call}
 
 
 class ClusterWindow(QDockWidget):
@@ -129,6 +113,10 @@ class ClusterWindow(QDockWidget):
                     f"style='text-decoration: none;'>{message}</a>"
                 )
         self.clusterOutput.append(message)
+        if spot is not None:
+            cursor = QtGui.QTextCursor(self.clusterOutput.document())
+            cursor.movePosition(QtGui.QTextCursor.MoveOperation.End)
+            cursor.block().setUserData(SpotLineData(spot))
 
         if at_bottom:
             sb.setValue(sb.maximum())
@@ -145,9 +133,28 @@ class ClusterWindow(QDockWidget):
         self.pref["cluster_spots_level"] = action.level
         Preferences.save()
 
-    def _build_spot_level_menu(self) -> QMenu:
+    def _row_at(self, pos) -> dict | None:
+        cursor = self.clusterOutput.cursorForPosition(pos)
+        data = cursor.block().userData()
+        if not isinstance(data, SpotLineData):
+            return None
+        spot = data.spot
+        return self.spots.get_spot(spot.get("callsign", ""), spot.get("freq"))
+
+    def _build_spot_level_menu(self, row: dict | None = None) -> QMenu:
         """Build the right-click menu for the cluster spot level."""
         menu = QMenu(self)
+        if row is not None:
+            menu.addAction(
+                f"Mark {row.get('callsign')}",
+                lambda: self.spots.set_marked(
+                    row["rowid"],
+                    row["callsign"],
+                    row["freq"],
+                ),
+            )
+            menu.addSeparator()
+
         group = QtGui.QActionGroup(menu)
         group.setExclusive(True)
         current = self.pref.get("cluster_spots_level", 0)
@@ -163,7 +170,7 @@ class ClusterWindow(QDockWidget):
 
     def _spot_level_menu(self, pos) -> None:
         """Show the spot level menu at the right-click position."""
-        menu = self._build_spot_level_menu()
+        menu = self._build_spot_level_menu(self._row_at(pos))
         menu.exec(self.clusterOutput.mapToGlobal(pos))
         menu.deleteLater()
 
@@ -244,7 +251,8 @@ class ClusterWindow(QDockWidget):
                     logger.debug(f"{spot}")
                     stored = self.spots.ingest(spot)
                     message, color = theme.spot_status(stored, self.spot_colors)
-                if spot_matches_level(stored, self.pref.get("cluster_spots_level", 0)):
+                level = self.pref.get("cluster_spots_level", 0)
+                if spot_matches_level(stored, level):
                     self.append_message(data, color, title=message, spot=stored)
                 continue
 

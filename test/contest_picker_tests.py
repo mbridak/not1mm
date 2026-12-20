@@ -9,8 +9,14 @@ from __future__ import annotations
 
 import pytest
 
+from types import SimpleNamespace
+
 from not1mm.lib import contest
-from not1mm.lib.new_contest import fill_picker
+from not1mm.lib.new_contest import (
+    band_options_for_contest,
+    fill_picker,
+    mode_options_for_contest,
+)
 
 
 class StubCombo:
@@ -156,3 +162,56 @@ def test_a_broken_plugin_does_not_break_the_saved_contest_list(monkeypatch):
         contest.contest_label_for_basename("no-such-thing")
         == "no-such-thing (unknown contest)"
     )
+
+
+def test_band_options_follow_the_contest_bands():
+    assert band_options_for_contest(contest.contest_metadata("arrl_10m")) == [
+        "ALL",
+        "10m",
+    ]
+    assert band_options_for_contest(contest.contest_metadata("cq_ww_vhf")) == [
+        "ALL",
+        "6m",
+        "2m",
+    ]
+    darc = band_options_for_contest(contest.contest_metadata("darc_vhf"))
+    assert darc[:4] == ["ALL", "2m", "1.25m", "70cm"]
+    assert {"23cm", "6cm", "3cm", "1mm"} <= set(darc)
+
+
+def test_band_options_for_an_undeclared_contest_use_the_hf_six():
+    assert band_options_for_contest(contest.contest_metadata("general_logging")) == [
+        "ALL",
+        "160m",
+        "80m",
+        "40m",
+        "20m",
+        "15m",
+        "10m",
+    ]
+
+
+@pytest.mark.parametrize(
+    "basename,expected",
+    [
+        ("cq_ww_cw", ["CW"]),
+        ("cq_ww_ssb", ["PHONE"]),
+        ("cq_ww_rtty", ["RTTY"]),
+        ("arrl_field_day", ["MIXED", "CW", "PHONE"]),
+        ("ok1wc", ["CW"]),
+        ("9a_dx", ["MIXED", "CW", "PHONE"]),
+    ],
+)
+def test_mode_options_follow_the_contest_mode(basename, expected):
+    assert mode_options_for_contest(contest.contest_metadata(basename)) == expected
+
+
+def test_mode_options_for_digital_and_unknown_modes():
+    assert mode_options_for_contest(SimpleNamespace(Mode="DIGITAL")) == ["DIGITAL"]
+    assert mode_options_for_contest(SimpleNamespace(Mode="")) == [
+        "MIXED",
+        "CW",
+        "PHONE",
+        "RTTY",
+        "DIGITAL",
+    ]

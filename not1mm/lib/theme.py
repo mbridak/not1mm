@@ -96,6 +96,12 @@ def setDarkMode(self, setdarkmode=False) -> None:
         self.bandmap_window.msg_from_main(cmd)
     if self.cluster_window:
         self.cluster_window.msg_from_main(cmd)
+    if self.spotlist_window:
+        self.spotlist_window.msg_from_main(cmd)
+    for name in ("dxcc_window", "zone_window", "multiplier_window"):
+        window = getattr(self, name, None)
+        if window is not None:
+            window.msg_from_main(cmd)
 
     if setdarkmode:
         self.current_palette = catppuccin.build_palette()

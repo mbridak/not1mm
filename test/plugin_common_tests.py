@@ -32,3 +32,13 @@ def test_contest_time_ignores_an_unparsable_timestamp():
     stamp = plugin_common.contest_time(_ctx("not a date"))
     after = datetime.now(UTC).replace(tzinfo=None)
     assert before <= stamp <= after
+
+
+def test_band_definitions_carry_their_edi_name():
+    from not1mm.lib.ham_utility import BANDS, band2banddef
+
+    assert all(band.edi_name for band in BANDS)
+    assert band2banddef("20m").edi_name == "14 MHz"
+    assert band2banddef("2m").edi_name == "144 MHz"
+    assert band2banddef("23cm").edi_name == "1,3 GHz"
+    assert not hasattr(plugin_common, "_edi_band_table")
