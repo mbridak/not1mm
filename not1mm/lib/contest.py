@@ -90,16 +90,19 @@ def _mult_sort_key(value: str):
 
 def _sorted_mult_values(values) -> tuple[str, ...]:
     """Deduplicated multiplier values in natural numeric/alpha order."""
-    return tuple(sorted({str(value) for value in values if value not in (None, "")}, key=_mult_sort_key))
+    return tuple(
+        sorted(
+            {str(value) for value in values if value not in (None, "")},
+            key=_mult_sort_key,
+        )
+    )
 
 
 @lru_cache(maxsize=1)
 def _cty_country_prefixes() -> tuple[str, ...]:
     """Every primary prefix in cty.dat, for enumerating country multipliers."""
     try:
-        with open(
-            fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8"
-        ) as handle:
+        with open(fsutils.APP_DATA_PATH / "cty.json", "rt", encoding="utf-8") as handle:
             data = json.load(handle)
     except (OSError, ValueError, TypeError):
         return ()

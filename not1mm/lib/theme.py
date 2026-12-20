@@ -16,6 +16,11 @@ from not1mm.lib import catppuccin
 
 logger = logging.getLogger(__name__)
 
+COMPACT_TABLE_STYLE = (
+    "QTableView::item { padding: 1px; }"
+    "QHeaderView::section:vertical { padding: 0px; border: none; }"
+)
+
 
 @dataclass(frozen=True)
 class SpotColors:

@@ -129,16 +129,20 @@ def test_new_mult_spot_click_finds_latest_matching_cell():
                 "IsMultiplier1": is_new,
             }
         )
-    assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("CW",))[
-        "callsign"
-    ] == "NEW"
-    assert store.get_new_mult_spot(
-        1, "DL", band=14.0, modes=("SSB", "AM", "FM")
-    )["callsign"] == "PHONE"
+    assert (
+        store.get_new_mult_spot(1, "DL", band=14.0, modes=("CW",))["callsign"] == "NEW"
+    )
+    assert (
+        store.get_new_mult_spot(1, "DL", band=14.0, modes=("SSB", "AM", "FM"))[
+            "callsign"
+        ]
+        == "PHONE"
+    )
     assert store.get_new_mult_spot(1, "DL")["callsign"] == "OTHERBAND"
-    assert store.get_new_mult_spot(1, "DL", band=7.0, modes=("CW",))[
-        "callsign"
-    ] == "OTHERBAND"
+    assert (
+        store.get_new_mult_spot(1, "DL", band=7.0, modes=("CW",))["callsign"]
+        == "OTHERBAND"
+    )
     assert store.get_new_mult_spot(1, "DL", band=14.0, modes=("RTTY",)) is None
 
 

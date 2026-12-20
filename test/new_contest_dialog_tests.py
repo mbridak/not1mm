@@ -26,13 +26,8 @@ def test_dialog_is_modal_and_stays_on_top(app):
     dialog = NewContest(fsutils.APP_DATA_PATH)
     try:
         assert dialog.isModal() is True
-        assert (
-            dialog.windowModality()
-            == QtCore.Qt.WindowModality.ApplicationModal
-        )
-        assert (
-            dialog.windowFlags() & QtCore.Qt.WindowType.WindowStaysOnTopHint
-        )
+        assert dialog.windowModality() == QtCore.Qt.WindowModality.ApplicationModal
+        assert dialog.windowFlags() & QtCore.Qt.WindowType.WindowStaysOnTopHint
     finally:
         dialog.close()
 

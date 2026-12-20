@@ -962,7 +962,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.multiplier_window = MultiplierWindow(self.actionMultipliers, self)
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.multiplier_window.setFeatures(dockfeatures)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.multiplier_window)
+        self.addDockWidget(
+            Qt.DockWidgetArea.RightDockWidgetArea, self.multiplier_window
+        )
         self.multiplier_window.hide()
         self.multiplier_window.message.connect(self.dockwidget_message)
         self.actionMultipliers.triggered.connect(
@@ -4839,9 +4841,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.dx_entity.setText("")
 
         if (
-            (self.dxcc_window or self.zone_window or self.multiplier_window)
-            and self.contest is not None
-        ):
+            self.dxcc_window or self.zone_window or self.multiplier_window
+        ) and self.contest is not None:
             mults = {}
             for (slot, _name, _key, _per), mult in zip(
                 self.contest.multiplier_slots(), info.mults

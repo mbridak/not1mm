@@ -799,9 +799,7 @@ class Spots(QObject):
         )
         return self.cursor.fetchall()
 
-    def get_new_mult_spot(
-        self, slot: int, value, band=None, modes=None
-    ) -> dict | None:
+    def get_new_mult_spot(self, slot: int, value, band=None, modes=None) -> dict | None:
         """Return the newest new-mult spot for a multiplier cell."""
         if slot not in (1, 2, 3):
             return None
