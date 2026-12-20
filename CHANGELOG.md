@@ -1,3178 +1,3174 @@
 # Changelog
 
-- [2026-12-19] Merge pull request #778 from df7cb/spotlist
-  - Add unified multiplier window
-  - Add Spot List window
-  - Set contest band and mode category choices from contest
-  - Merge pull request #777 from df7cb/hide_worked
-- [2026-12-05] Allow selecting which spots to show in bandmap and cluster windows
-- [2026-12-17] @mbridak Refine band information handling in contact_info. UDP contactinfo: <band> sen...
-  - Merge pull request #776 from df7cb/housekeeping
-- [2026-12-18] Relax tests to allow new UDC files
-- [2026-12-17] Merge pull request #775 from df7cb/clusterspots
-  - Make DX cluster spots clickable and theme their status
-  - Centralize theme handling and spot colors in theme.py
-- [2026-12-16] Show just one splash message (and faster startup)
-  - Merge pull request #773 from mbridak/dont-reset-passband
-  - @mbridak Fix set_mode command to use -1 Fixes #772
-- [2026-12-15] Update RPM spec version to 26.12.15 and synchronize with pyproject.toml
-  - @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
-- [2026-12-14] Merge pull request #770 from df7cb/housekeeping
-  - Align spots housekeeping with clock minutes
-  - Shut down cleanly on SIGINT and SIGTERM
-- [2026-12-13] @mbridak fix f-string formatting in MainWindow
-  - Merge pull request #769 from df7cb/multis
-- [2026-12-14] Add the TTC Tuesday's Telegraphy Contest plugin
-  - Show the third multiplier mark in the log display
-  - Fix the CQ WW RTTY multipliers and exchange boxes
-- [2026-12-13] Re-initialise the contest when the station changes
-  - Assign separate colors to double and triple mults
-  - New action ADD_SPOT: add spot to local bandmap
-  - Keep the dupe answer on ContactInfo
-  - Score from the logged contact, and store points on spots
-- [2026-12-12] Refresh bandmap dupe state when the period changes
-  - Give DupeType 5 the contact context
-  - Refresh stale spot flags on contest and log changes
-  - Simplify spot aging
-- [2026-12-11] Normalize modes, derive spot modes, and simplify Cabrillo
-- [2026-12-12] @mbridak add extract_base_callsign function
-- [2026-12-11] @mbridak Fix macro epanding incomment formatting in not1mm.spec
-  - @mbridak Add build scripts for rpm packaes.
-  - @mbridak Fix layout of Band checkbox items in configuration UI
-- [2026-12-10] Merge pull request #766 from df7cb/spotslib
-  - Restore the callsign SPACE refactor
-  - Track marked spots in an IsMarked column
-  - Merge origin/master into spotslib
-  - Move the spots store into its own library
-  - Merge pull request #736 from DJLax5/issue-721-grab-spot
-- [2026-12-09] Merge pull request #765 from df7cb/macros
-- [2026-12-10] Refactor macro editing
-- [2026-12-08] Merge pull request #763 from df7cb/test-fixes
-  - Add the missing FD-SRR and VHF-TOUR logs and fix their rules
-  - Keep FM and NFM distinct when translating to TCI
-  - Expect CQ WW's zone in NR as well
-  - Update the 6cm and 3cm band tests to the canonical values
-- [2026-12-07] Merge branch 'master' into issue-721-grab-spot
-  - Merge pull request #761 from df7cb/multis
-  - @mbridak Fixes #762
-  - Mark new multipliers in the bandmap
-  - Apply the prefill data to the entry window and cover it with tests
-  - Move the contest prefill hooks onto prefill_contact
-- [2026-12-05] Gather the contact data into ContactInfo before the contest rules
-- [2026-12-06] Spell IsMultiplier3 consistently with other fields
-- [2026-12-03] Merge branch 'master' of http://github.com/mbridak/not1mm
-  - @mbridak Fix ESM not working as expected Fixes #759 Refactor mousePressEvent assignmen...
-- [2026-12-02] Merge pull request #760 from df7cb/debug
-- [2026-11-23] Add Misc menu item for debug logging in selected modules
-- [2026-12-01] Merge pull request #757 from mbridak/speed-up-checkwindow
-  - @mbridak speed up  CheckWindow performance. optimize super_check for improved match extraction
-  - Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
-  - @mbridak changes from rv6fx, VHF/SHF improvements: Bandmap freeze fix on 6cm/3cm, dedi...
-- [2026-11-28] Update version to 26.11.28 and modify changelog entries for clarity
-  - @mbridak Fixed bandmap not expiring old spots.
-- [2026-11-27] @mbridak Fix spot management in BandMapWindow for improved performance. Fixes 100% CPU...
-- [2026-11-25] Merge pull request #750 from microphonon/CQWW
-  - fix logging bug
-  - @mbridak Update send_score method to use dynamicresults instead of scoreinfo
-  - @mbridak Enable broadcast for radio_socket in N1MM class
-  - @mbridak Fix crash on close with cluster window.
-- [2026-11-23] Merge pull request #749 from df7cb/udc
-  - Label every entry box when FrameText leaves a label out
-  - Use the declared entry boxes in the report and exchange actions
-  - @mbridak Update UDC file support for MacOS in user manual
-  - Merge pull request #748 from df7cb/udc-multis
-  - Check for a loaded contest before reading macros
-  - Drop KHz suffix from Freq column header
-  - Move OK1WC Memorial from a plugin to a shipped UDC
-- [2026-11-22] Accept both UDC band spellings in one reader
-  - Identify a contest by its definition's basename
-  - Score the UDC multiplier rules
-  - Build the Cabrillo QSO line from a CabrilloString
-- [2026-11-21] Read .sec section lists by explicit file name
-  - Score contests from a PointsRules declaration
-- [2026-11-20] Load contests from UDC files, and ship the Silent Key Memorial
-  - Read and validate UDC files, and build a contest from one
-  - Document the class-based plugin and the named entry window
-- [2026-11-19] Fill the declared columns and validate the multiplier mapping
-  - Add optional per-box key-binding contexts
-  - Remove the legacy entry-window layer and make SPACE per-box
-  - Migrate the last entry-window shapes to named fields
-  - Migrate the two-box entry-window contests to named fields
-  - Migrate the three-box contests and derive the lookup/ESM fields
-- [2026-11-18] Drive ESM from UDC's QsoErrorString
-  - Migrate the special all-four contests to named fields
-  - Migrate the standard entry-window contests to named fields
-  - Migrate the pilot contests to named entry fields
-  - Build the entry window from the contest's fields
-- [2026-11-17] Refactor space and tab handling
-- [2026-11-19] @mbridak Fix: Prevents undocked windows from clearing their display flags when the mai...
-  - @mbridak Fix: Segfault on quit when TCI is enabled (VFO window's TCI client is never c...
-  - @mbridak Fix: Ensure check window database is accessible before updating current contest. Fixes #747
-  - @mbridak spider cluster command to show WWV information
-  - @mbridak improve parse DX data and update cluster type handling. Fix DX-Spider Cluster...
-- [2026-11-17] @mbridak Fix: Include soapbox lines in Cabrillo. fixes Cabrillo and filled soapbox lin...
-- [2026-11-14] Merge pull request #745 from df7cb/contest-discovery
-  - Build the contest picker from discovered contests
-- [2026-11-13] Merge pull request #743 from df7cb/contest-refactor
-  - Run black on all files touched
-  - Drop the adapter for unconverted contest modules
-  - Convert the general-logging modes to the contest base class
-  - Convert the UKEI, WIA Remembrance and Winter Field Day contests to the contest base class
-  - Convert the Trans-Tasman contest to the contest base class
-  - Convert the grid-exchange contests to the contest base class
-  - Convert the RSGB contests to the contest base class
-- [2026-11-12] Convert the weekly tests to the contest base class
-  - Convert the John Moyle Field Day contest to the contest base class
-  - Convert the VHF/UHF contests to the contest base class
-  - Convert the REF pair to the contest base class
-  - SSA MT: convert the Manadstest pair to classes
-  - SAC: convert the Scandinavian Activity Contest pair to classes
-  - JIDX: convert the CW and phone contests to classes
-  - IARU: convert the Region 1 Field Day pair and IARU HF to classes
-  - RDXC: convert the Russian DX Contest to a class
-  - RDA: convert the Russian District Award contest to a class
-  - RAEM: convert the Ernst Krenkel Memorial contest to a class
-  - PACC: convert the Dutch PACC contest to a class
-  - NA Sprint: convert the Sprint pair to classes
-  - NAQP: convert the three North American QSO Party contests to classes
-  - Oceania: convert the two Oceania DX contests to classes
-  - EU: convert six assorted European contests to classes
-  - ES: convert the four Estonian contests to classes
-  - EA: convert the three URE contests to classes
-  - DARC: convert the three plugins to classes
-  - CWops sprints: convert the five plugins to classes
-  - CQ WW VHF: convert the plugin to a class
-  - CQ WW: convert the CW, SSB and RTTY plugins to classes
-  - CQ 160: convert the two plugins to classes
-  - RAC Canada Day: convert the plugin to a class
-  - QSO parties: convert the three plugins to classes
-  - ARRL Field Day: convert the plugin to a class
-  - ARRL single-band: convert the three plugins to classes
-  - ARRL VHF: convert the three plugins to classes
-  - ARRL SS: convert the two plugins to classes
-  - ARRL DX: convert the two plugins to classes
-  - contest: write the Cabrillo name as the ADIF CONTEST_ID
-- [2026-11-11] contest: make the entry window's TAB order and space handling declarative
-  - ARI: convert the 40/80 and DX plugins to classes
-  - AGCW QRP: convert the plugin to a class
-  - AADX: convert the two All Asia DX plugins to classes
-  - 10-10: convert the four sprints to classes
-  - contest: declare the sent exchange and expand it through process_macro
-  - contest: answer questions about a call (contact_info)
-  - contest: declare the multipliers and answer the dupe/mult questions
-  - tests: pin versions after the plugin module is imported
-- [2026-11-10] contest: identify a contest by its Cabrillo name
-  - contest: use the Cabrillo names the sponsors actually expect
-- [2026-11-09] contest plugins: share a ContestBase class and convert CQ WPX
-  - Merge pull request #740 from microphonon/ss_bandmap
-  - Merge pull request #723 from DJLax5/issue-445-export-dialog
-  - fix main
-  - Merge branch 'master' into issue-445-export-dialog
-  - bandmap for SS
-  - Delete .github/workflows/python-package.yml
-  - @mbridak Fix: Add support for DARC VHF exchange format in ADIF generation
-  - @mbridak disable socket draining in rigctld_command Fixes #738
-- [2026-11-08] Fixed contests: Now accepts the filename in export
-  - Add: Ask for the log export file name with a save dialog (#445)
-- [2026-11-06] Merge pull request #735 from DJLax5/fix-voice-samplerate
-  - Bandmap: Show spots as hints in the callsign field space grabs them
-  - Add audio resampling and play-back at the native sampling rate of the desired output sound devices
-  - Bandmap: skip dupes when on action NEXT_SPOT and PREV_SPOT
-  - Bandmap: move the worked check into is_dupe()
-- [2026-11-05] Merge pull request #732 from DJLax5/issue-717-band-memory
-  - Removed Preference.save in the update band memory
-- [2026-11-04] Merge branch 'master' of http://github.com/mbridak/not1mm
-  - Merge pull request #725 from DJLax5/issue-719-cq-freq
-  - Merge pull request #728 from DJLax5/issue-717-band-memory
-  - Merge pull request #727 from DJLax5/issue-722-utc-clock
-- [2026-11-01] Band buttons: remember last frequency per band, mode and VFO (#717)
-  - Store CQ frequency on F1 Key and Click, adds  switch to S&P on QSY option
-- [2026-11-04] Adds a UTC clock to the top right of the main window
-- [2026-11-03] Merge pull request #726 from DJLax5/issue-718-spot-dx
-  - Merge pull request #731 from df7cb/new-spots-clear-freq
-  - Make "new spots clear frequency" configurable
-  - Merge pull request #730 from df7cb/contest
-  - tci: the CW test expects the wrong command for sending text
-  - Cabrillo name of EUHFC is EUHFC
-  - tests: add the contest log corpus, its generator and its runner
-  - US contests: in-area scoring and the empty section
-  - VHF and distance contests: the band and mode multipliers
-  - Award, DX and activity contests: the DXCC models and the prefixes
-  - European HF contests: the stored exchange, the geographic points and the prefill
-  - SAC: match the entities cty.dat actually stores
-  - AADX contests: work out the duplicate before re-scoring, and guard the lookups
-  - 10-10 contests: read the logged exchange, not the entry field
-  - REF contests: the multiplier model and the stragglers
-  - ARI contests: scoring, prefixes and the 40-80 Cabrillo name
-  - JIDX contests: score only JA-DX contacts, and the Cabrillo category
-  - NAQP and the CW activity tests
-  - URE (Spain) contests: the exchange, EF0F and the multipliers
-  - SSA Manadstest: the multiplier key and a locator crash
-  - DARC contests: the DOK and prefix multipliers, and re-scoring duplicates
-  - ERAU (Estonia) contests: the ES-only rule and the dupe windows
-  - RSGB and UK contests: credit, modes and the multiplier model
-  - WIA and VK contests: the dupe windows, the prefixes and the Oceania points
-  - IARU contests: multipliers once per band, and the entrant's own zone
-  - ARRL contests: contest credit, multipliers and the mode/band tables
-  - CQ contests: fix the country, QTH and band multipliers
-  - plugin_common: round-trip the station callsign through ADIF
-  - ham_utility: add band_mhz_of() to normalise a stored band
-  - database: make the period duplicate window half-open
-  - plugin_common: read a contact's own time for a windowed dupe rule
-  - plugin_common: share the ADIF import and the Cabrillo/EDI export
-- [2026-11-01] Merge pull request #724 from DJLax5/issue-715-cabrillo-crash
-  - Removed my call to a generic one
-  - Merge pull request #711 from rxcomm/na-sprint
-  - Fix Cabrillo export crash on QSO without exchange (#715)
-  - Make SPOT_DX key action use MainWindow.spot_dx (#718)
-- [2026-09-25] This commit adds support for a new contest, the NA Sprint. Rules for the contest are a...
-- [2026-10-30] Merge pull request #709 from microphonon/statistics
-  - add CTY ZN breakdown
-- [2026-10-29] Merge pull request #708 from microphonon/qso_party
-- [2026-10-28] fix qso parties
-  - @mbridak Fix: Enable socket draining and improve logging format in rigctld_command and...
-- [2026-10-27] @mbridak Fix: Add additional indexes to improve database query performance
-  - @mbridak Fix: Add drain_socket method to toss stale data.
-- [2026-10-26] @mbridak Fix: Add support for {VOICE0} macro to trigger voice memory 0
-  - @mbridak Fix: Add is_floatable method to validate float conversion for frequency checks
-- [2026-10-23] Merge branch 'master' of http://github.com/mbridak/not1mm
-  - @mbridak Fix: Add online_score_xml to WAG plugin fixes #702
-- [2026-10-18] @mbridak Fix: update Cabrillo timestamp handling and improve location formatting
-- [2026-10-17] @mbridak Fix: Cabrillo output formatting for multiple county lines.
-- [2026-10-11] @mbridak Fix: frequency in Cabrillo QSO field.
-- [2026-10-05] @mbridak Fix: ADIF output for CQP. Fixes #695
-  - @mbridak Fix: ADIF contest name to preferred enumerated value.
-  - @mbridak Adjust CW place holder text to make it clear that it's not an actual value in the field.
-- [2026-10-02] @mbridak fix: EditContact dialog had no theme applied.
-  - @mbridak made contact edit and edit keys dialogs modal so they would appear above floating windows.
-- [2026-10-01] @mbridak fix: exclude DX from spc count. Fixes #694
-  - @mbridak Enhance exchange handling for county lines in CQP Cabrillo format
-  - @mbridak correct exchange for CQP.
-  - @mbridak Update main.py to supress 59/9 insertions for CQP.
-  - Implement feature X to enhance user experience and optimize performance
-- [2026-09-27] @mbridak Fix: ESM flow for outside NA. Other suppoprting code. CQ WW RTTY issues Fixes #692
-  - @mbridak Added link to SwiftKeyer.
-- [2026-09-24] Merge pull request #690 from rxcomm/retransmit-corrected-call
-  - ran black not1mm test . on this branch
-- [2026-09-20] Apply corrected-call-before-QRZ/TU to all remaining ESM plugins
-  - Apply corrected-call-before-QRZ/TU to CWT plugin
-  - Add option to resend corrected callsign before QRZ/TU in Run-mode ESM
-- [2026-09-19] @mbridak Fix: update score report fields for contest and operator information
-- [2026-09-18] Merge branch 'master' of http://github.com/mbridak/not1mm
-  - @mbridak Add send n1mm score packet.
-  - @mbridak Fix: quotation marks inside f-srtring.
-- [2026-09-11] Merge pull request #687 from chibondking/contactinfo-zone-key
-  - contactinfo: fix the key so CQ zone actually reaches the packet
-- [2026-09-10] Merge pull request #686 from chibondking/contactinfo-continent-prefix
-  - Remove stray editor swap file committed by mistake
-  - contactinfo: send the real Continent and CountryPrefix
-  - @mbridak Refactor dialog handling to use exec() instead of open() for modal behavior
-- [2026-09-07] Merge pull request #681 from Cryptems-Industries/fix-iaru-fieldday-r1-scoring
-  - fixed output of 0 to 000 to conform to iaru rg 1 fd cabrillo logging rules
-  - added option for automatic test discovery
-  - fixed wrong multiplier calculation for iaru fd r1
-- [2026-09-06] Merge pull request #680 from microphonon/cwo
-  - fix Cabrillo formatting
-- [2026-09-05] remove flatpak file
-  - Merge pull request #678 from df7cb/adif-callsign
-  - Fix /P callsigns in adif export
-- [2026-09-03] @mbridak Add gen_edi function to plugin_common. removed the 3 different edi functions ...
-  - @mbridak fix: timestamp in EDI export in ta_vhf_uhf_contest
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak fix: reduce timeout for HamQTH API requests to 1s, willy tested willy approved.
-- [2026-09-02] Merge pull request #677 from sblanchard/master
-  - fix: MST ft8_handler no longer logs a lone received serial as the name
-  - fix: CWO ft8_handler reads SRX_STRING and never leaks the previous exchange
-  - Merge upstream mbridak/master (PR #4): callbook timeout 2s, v26.9.2
-  - Merge pull request #3 from sblanchard/ft8-handler-cw-sprints
-  - @mbridak Reduce callbook lookup timeout from 10 seconds to 2.
-  - Add ft8_handler to CWT, SST, MST and CW Open plugins
-- [2026-09-01] Add script to automate flatpak update process
-- [2026-08-31] Fix handling of SentNr and NR in EDI output; enhance bandinMHz mapping tests
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Add NAC VHF contest
-  - Merge pull request #2 from mbridak/master
-- [2026-08-30] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak CWO plugin: improved contact variable handling
-- [2026-08-28] @mbridak correct cabrillo name in ukei-dx
-  - Merge pull request #673 from ra0sms/add-rda-contest
-  - Add RDA Contest plugin
-- [2026-08-26] Merge pull request #672 from mbridak/add-CQP
-  - @mbridak Add California QSO Party plugin and UI updates.
-  - @mbridak Update schwaben add ESM, adjust advance_on_space configuration
-- [2026-08-25] @mbridak Update Catppuccin color definitions and adjust CheckWindow background colors ...
-- [2026-08-24] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak More Portuguese updates.
-  - @mbridak Update dupe checking logic and improve band point validation in CQ WW VHF
-  - @mbridak Correct spelling of Majestad.
-  - @mbridak remove redundant language.
-  - @mbridak Some Portuguese corrections.
-- [2026-08-23] @mbridak Add CQ WW VHF
-  - @mbridak Add DARC Schwaben
-  - Merge pull request #670 from mbridak/add-rsgb-beru
-  - @mbridak fix: improve code readability and update exchange hint
-- [2026-08-22] @mbridak first try adding rsgb beru
-- [2026-08-21] Merge pull request #669 from mbridak/Fix-bandmap-marked-spots-disappearing
-  - @mbridak Fix: marked spots retention.
-- [2026-08-20] @mbridak Add Portuguese language support for Brazil and Portugal
-  - @mbridak Fix: light mode band indicators. Refactor font weight.
-- [2026-08-19] Merge pull request #665 from mbridak/fix-adif-import
-  - @mbridak Handle both OperationalError and IntegrityError in exec_sql_commit method
-  - Merge pull request #664 from mbridak/add-wpx-to-stats
-  - @mbridak Add WPX statistics to the stats window
-  - Merge pull request #663 from mbridak/improve-voice-keying
-  - @mbridak Refactor voice keying logic to improve handling.
-- [2026-08-18] @mbridak Update UI elements in bandmap and cluster windows to use icons instead of tex...
-  - @mbridak Add Catppuccin Latte theme for light mode.
-  - @mbridak Add Catppuccin Mocha theme to fix dark mode handling on Gnome.
-  - @mbridak disable darkmode in gnome.
-- [2026-08-17] Merge pull request #661 from mbridak/660-font-cluster
-  - @mbridak Add cluster window font resize buttons.
-  - @mbridak Fix: main window title.
-- [2026-08-16] @mbridak Fix:  The tray icon and other stuff sometimes persisted after quit.
-- [2026-08-15] @mbridak Fix: clusterwindow always opened at program lanch.
-- [2026-08-14] Merge pull request #658 from mbridak/language-translations
-  - @mbridak Refactor plugin interfaces to use Qt translation for labels
-  - @mbridak Add initial translations.
-  - @mbridak Add internationalization support and language preferences
-- [2026-08-13] Merge pull request #656 from mbridak/add-rdxc-contest
-  - @mbridak Add RDXC contest.
-- [2026-08-12] @mbridak Update installation instructions for Flatpak support
-  - Merge pull request #655 from mbridak/flatpak
-  - @mbridak Generate flatpak.
-  - @mbridak Test is running as flatpak and don't do the xdg menu stuff.
-  - @mbridak Add DBus access.
-- [2026-08-11] @mbridak Add portaudio module with build configuration and source URL
-  - @mbridak Update Flatpak configuration: bump runtime and base versions, adjust filesyst...
-  - @mbridak Add build script and update Flatpak configuration for not1mm
-  - Merge pull request #654 from mbridak/add-trans-tasman
-  - @mbridak Add Trans Tasman contest support and update UI
-  - @mbridak Update EXCHANGE_HINT to use "#" for John Moyle Field Day and Oceania DX plugins
-  - Merge pull request #1 from mbridak/master
-- [2026-08-10] Merge pull request #653 from mbridak/john-moyle-field-day
-  - @mbridak Add JOHN MOYLE FIELD DAY plugin
-- [2026-08-09] Merge pull request #650 from IonixV/master
-  - Merge pull request #652 from mbridak/add-oceania-dx
-  - @mbridak Add Oceania DX CW and SSB plugins.
-  - Merge branch 'master' into master
-- [2026-08-08] Merge pull request #651 from mbridak/649-not1mm-2687-crashes-after-sending-qso-to-renfield
-  - @mbridak Fix: Update datetime parsing to handle timezone information in server command expiration
-  - Fix formatting of the code of conduct header
-- [2026-08-07] @mbridak Add imp_adif import to multiple plugins.
-  - Merge pull request #647 from Koji-Kawano/all_asia
-  - All Asia DX contest 1st commit
-- [2026-08-06] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Update version to 26.8.6 and refresh changelog with recent changes
-  - Merge pull request #645 from df7cb/band
-- [2026-08-05] Consolidate band/frequency conversion into a single source-of-truth table
-- [2026-08-04] Remove some dead variables
-- [2026-08-06] Merge branch 'master' into all_asia
-- [2026-08-05] Merge pull request #644 from df7cb/spotdx
-  - Move SPOTDX to clusterwindow.py
-  - temporary commit for All Asia
-- [2026-08-04] @mbridak add 3hr band/mode dupe check to rd contest.
-- [2026-08-03] @mbridak RD-Contest Update cabrillo function: enhance mode handling and format output ...
-  - Merge pull request #641 from mbridak/rd-contest
-  - @mbridak Update WIA Remembrance plugin: enhance scoring logic and clarify exchange instructions
-  - Merge pull request #640 from df7cb/clusterwindow
-- [2026-07-28] Create a Cluster window
-- [2026-08-02] @mbridak Maybe Fix: update TCI sendcw method to use cw_macros command for CW transmission
-  - @mbridak Fix: maybe Add: send cw_macros_stop command in stopcw method
-  - @mbridak Fix: self assigned variable in rsgb-iota
-  - Merge pull request #639 from df7cb/euhfc
-  - Fix more Cabrillo names and enable online scores
-  - Online scoring for EUHFC
-- [2026-08-01] Merge pull request #638 from sblanchard/add-tci-support
-  - docs: record cw_msg signature confirmed working on live AetherSDR
-  - docs: note TCI rig control support in changelog
-  - Wire TCI into vfo.py, fix online staleness, add missing send_cat_string stub
-  - test: add fake TCI server for integration testing
-  - Correct stale RTTY mode expectation in plan Task 4 test
-  - feat: wire TCI backend into radio dispatch, settings, and UI
-  - feat: add TciCAT backend implementing the CAT contract over TCI
-  - fix: release socket/timer on their own thread after close(), fix backoff double-increm...
-  - feat: add TCI websocket client with state cache
-  - feat: add TCI protocol parsing and mode translation
-  - docs: fix TCI handshake doc overclaim, wrong comment, and stat rounding
-  - Add TCI probe and record live AetherSDR handshake
-  - Ignore .superpowers scratch directory
-  - Correct TCI port to 50001 to match the AetherSDR under test
-  - Add implementation plan for TCI CAT backend (phase 1)
-  - Add design spec for TCI support (AetherSDR compatibility)
-- [2026-07-31] @mbridak Remove extra European HF Championship contest entry from contests.sql
-  - @mbridak Add WIA Remembrance contest support and update UI for new contest entry
-- [2026-07-30] Merge pull request #636 from mbridak/add-hadx
-  - @mbridak Add HADX contest support and update UI for new contest entry
-- [2026-07-28] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Merge pull request #635 from mbridak/cqws
-  - @mbridak Add CQWS contest option to new contest UI
-  - @mbridak Add CQ World Scout plugin
-  - Merge pull request #634 from df7cb/cat-ri
-  - Refactor RI macro CAT functions
-  - Merge pull request #633 from ivica3730k/master
-  - feat: add European HF Championship contest
-- [2026-07-27] Merge pull request #632 from df7cb/rigctld-lock
-  - Protect rigctld_command with a lock
-- [2026-07-26] Merge pull request #631 from df7cb/actions
-- [2026-07-27] Add rotator actions
-  - Rotator: Add rotate 30° left/right buttons
-- [2026-07-26] Add actions to increment/decrement report and exchange
-  - Action names need to be UPPER CASE
-  - Merge pull request #630 from ivica3730k/master
-  - fix: properly select VFO from rigctld
-  - @mbridak Fix: RSGB IOTA call history.
-  - Merge pull request #628 from df7cb/hotkey-help
-  - Merge branch 'master' into hotkey-help
-  - Merge pull request #626 from df7cb/operator
-  - Merge pull request #627 from df7cb/radio-race
-  - Merge pull request #625 from df7cb/nesteddocks
-  - Build Hotkeys help window from actual key bindings
-- [2026-07-25] Make OPON an action and connect it to Ctrl+O
-  - Move current operator to preferences
-  - Initialize rig_control.cat earlier
-  - Set MainWindow dock option AllowNestedDocks
-- [2026-07-24] @mbridak Update Python version requirement to 3.11, 3.10 EOL in October.
-  - @mbridak Refactor datetime handling to use UTC. Combined nested if statments with 'and...
-- [2026-07-23] Merge pull request #623 from df7cb/contestnr
-- [2026-07-24] Fix corruption of current_contest after changing settings
-- [2026-07-20] Merge pull request #621 from df7cb/sync-vfos
-- [2026-07-21] Synchronize VFOs
-- [2026-07-19] @mbridak Fix: Replace slashes in current_op with dashes for file path consistency
-- [2026-07-18] Merge pull request #619 from df7cb/edit-keys
-- [2026-07-14] Configure key bindings in a new Edit Keys dialog
-- [2026-07-17] @mbridak Remove unused import of dumps from json in __main__.py
-- [2026-07-16] Merge pull request #618 from df7cb/preferences
-- [2026-07-17] Save bandmap zoom level in preferences
-- [2026-07-16] Refactor lookupservice setup
-  - Move preferences handling into a single place
-- [2026-07-13] Merge pull request #616 from df7cb/refactor-rigctld
-- [2026-07-07] Refactor rigctld methods and align PTT state across CAT backends
-- [2026-07-12] Merge pull request #615 from df7cb/bandmap-zoom
-  - Fix bandmap zoom on 160m
-- [2026-07-11] @mbridak Add MacOS classifier to project metadata
-- [2026-07-10] Merge pull request #614 from df7cb/database-race
-  - Fix race condition opening the database
-- [2026-07-06] Create AGENTS.md
-- [2026-07-05] Merge pull request #613 from df7cb/cat-classes
-  - Fix: Handle float format frequency responses in certain rigctld emulators
-- [2026-07-03] Split CAT class into three separate for flrig, rigctld and fake
-- [2026-07-05] GitBook: Update content
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-- [2026-07-04] Merge pull request #610 from ivica3730k/master
-  - fix: remove unecessary cleanup for pr
-  - fix: check for audio interface availability on startup - guard the ui… (#1)
-  - @mbridak Fix: lz-dx points, Oddly the dict was accessed as a list...
-- [2026-07-03] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Add cabrillo stub to ta vhf uhf to prevent crash.
-  - GitBook: Update content
-  - @mbridak Fix contest name casing and improve error handling in New Contest dialog
-- [2026-07-02] Merge pull request #606 from df7cb/commit
-  - Add "commit" parameter to exec_sql_commit
-- [2026-06-29] Merge pull request #603 from dawkagaming/dawkagaming-patch-1
-  - Update the metainfo file
-- [2026-06-25] Merge pull request #602 from Egco2811/feature/ta-vhf-uhf-contest
-  - run black
-  - implemented edi export, reverted freq changes
-  - Merge branch 'mbridak:master' into master
-  - @mbridak Fix: unresponsive interface after loading call history file.
-  - changed dummy frequencies to match the default turkish 70cm and 2m bands
-  - adjusted sent received fills to fit the FM format
-  - renamed the file to match the .ui file
-  - added ta_vhf_uhf contest
-- [2026-06-23] Merge pull request #600 from df7cb/database
-  - Fixup: Simplify database queries
-- [2026-06-22] Merge pull request #599 from df7cb/ok1wc
-  - Merge pull request #598 from df7cb/database
-  - Add OK1WC Memorial Contest
-- [2026-06-15] Simplify database queries
-- [2026-06-21] @mbridak Fix: Ignore errors when reading utf8 history files and exclude commented line...
-- [2026-06-20] Refactor: Clean up code and improve readability in darc_vhf.py
-- [2026-06-17] @mbridak Add app icon for macos.
-  - Add JetBrains Mono font to various UI elements in main.ui
-  - Update version to 26.6.17 and fix changelog entries for recent changes
-  - Fix XML syntax by closing <family> tags in configuration.ui
-- [2026-06-16] Add script to automate version updates in pyproject.toml and version.py
-  - Remove outdated version update script
-  - Update version to 26.6.16.1 in version.py and pyproject.toml; add script to automate version updates
-  - @mbridak Add {PREVCALL} macro.
-  - @mbridak fix is_it_dark function to return a bool value instead of None.
-  - @mbridak Add font weight property to UI files for consistency
-  - @mbridak Get rid of the font warning.
-  - Update version to 26.6.16, fix SQL queries in StatsWindow, and add changelog entry
-  - @mbridak Fix SQL queries in StatsWindow to include more CW modes.
-- [2026-06-14] Update version to 26.6.14.1, add changelog entry for PR #591, and reflect changes in README
-  - Merge pull request #591 from df7cb/trayicon
-  - Set tray icon earlier
-  - @mbridak Changes the app name on MacOS from Python to Not1MM.
-  - @mbridak Add a MacOS specific dependancy.
-  - Update version to 26.6.14 and fix dependency name in changelog and README
-  - Fix dependency name for adif-io in pyproject.toml
-- [2026-06-13] @mbridak Update EXCHANGE_HINT for clarity in EUDX plugin
-- [2026-06-11] Add EUDX contest entry to Not1MM user manual
-  - Update version to 26.6.11 and add EUDX contest entry to changelog and README
-  - Remove greeting from SOAPBOX_HINT in EUDX plugin
-  - @mbridak Add EUDX
-  - Add additional assertions for module imports in CQ WW CW plugin
-- [2026-06-09] Update version to 26.6.9.1 and add changelog entry for sound device check
-  - Handle multiple exceptions in voice keying stream
-  - Update version to 26.6.9 and document recent changes in changelog and README
-  - @mbridak prevent {} macros from cycling PTT in CW mode.
-  - update scp and cty
-  - Remove D-Bus notification helper implementation from notification.py
-- [2026-06-08] Lets try that again
-  - Bump version to 26.6.8.1 in version.py and pyproject.toml
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Remove dbus-python libglib2.0-dev and libdbus-1-dev from installation require...
-  - Merge pull request #589 from d3m3vilurr/bypass-dbus-on-windows
-  - Update installation requirements in INSTALL.md and README.md to include libglib2.0-dev...
-- [2026-06-09] Bypass installing dbus-python on non linux platform
-- [2026-06-08] Bump version to 26.6.8 in version.py and pyproject.toml
-  - Remove version constraint for dbus-python dependency
-- [2026-06-07] @mbridak Bump version to 26.6.7.1 and update changelog and README for recent changes
-  - Merge pull request #585 from df7cb/cluster-rate
-  - Merge pull request #586 from df7cb/rig-timeout
-  - Allow more time for rig connection
-  - @mbridak Bump version to 26.6.7 and update changelog and README for ADIF generation fix
-  - Process all pending spots every cycle
-  - Merge pull request #584 from mbridak/583-stroke-character-in-call-prevents-saving-adif
-  - @mbridak Fix ADIF filename generation to replace '/' with '-' in callsign and remove u...
-- [2026-06-05] Merge pull request #582 from microphonon/manual_edits
-  - Attempt to fic not1mm.pdf merge conflict
-  - Bump version to 26.6.5.1 in version.py and pyproject.toml
-  - Merge pull request #581 from mbridak/580-adif-import-bug
-  - Update changelog and README to document fixes for ADIF import bugs
-  - Fix ADIF import frequency handling and improve logging for missing frequencies
-  - Add temp.txt to .gitignore to exclude temporary testing files
-  - @mbridak Fix typo in method name for showing message box during ADIF import
-  - Update version to 26.6.5 and document recent changes in changelog and README
-  - Merge pull request #579 from mbridak/new_notifications
-  - Enhance error handling with message boxes and improve voice keying functionality
-- [2026-06-03] edits to the user manual
-- [2026-06-02] Add D-Bus notification support for Linux and clean up code
-- [2026-06-01] Update changelog and README to document recent changes
-  - Bump version to 26.6.1 in version.py and pyproject.toml
-  - Remove debug print statement from process_esm function
-- [2026-05-31] Update version to 26.5.31 and document recent changes in changelog and README
-  - Merge pull request #577 from mbridak/576-small-bug-command-buttons
-  - Fix command button state handling in MainWindow class
-- [2026-05-30] Update DX-Pedition plugin documentation: clarify ESM mode behavior and add usage instructions
-  - Update version to 26.5.30 and document recent changes in changelog and README
-  - Enhance DX-Pedition plugin: manage previous call state and improve button logic in process_esm
-- [2026-05-29] Remove debug print statement from receive method in BandMapWindow class
-  - Bump
-  - Kinda broke logins. So fixed that.
-  - Update version to 26.5.29, refactor bandmap.py for improved performance.
-- [2026-05-28] Update version to 26.5.28 and enhance changelog and README with recent changes
-  - Alter ESM behaviour for dxpedition.
-- [2026-05-27] Add new cloud icon images: blue, grey, and update green and red icons
-  - Add blue and grey server icons to MainWindow and update server icon logic
-- [2026-05-25] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Remove extensive comments and test calls from PACC plugin
-- [2026-05-23] Merge pull request #572 from heldis/master
-  - Fix config and user data directories creation on Linux
-- [2026-05-22] Update version to 26.5.22, add DXPedition plugin details to documentation, and update changelog
-  - Merge pull request #571 from mbridak/570-dxpedition-log
-  - Initialize contest plugin by setting it to running state
-  - Add DXPEDITION option to new contest UI and implement DX-Pedition logging plugin
-- [2026-05-20] Update version to 26.5.20 and document recent changes in changelog and README
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Changed  CAT status icons.
-  - Merge pull request #569 from heldis/master
-  - Update ES Field Day to 120m total and ES LL KV dupe interval to 15m
-- [2026-05-13] Update version to 26.5.13 and document recent changes in changelog and README
-- [2026-05-12] Merge pull request #567 from df7cb/preserve-marked
-  - Don't let telnet spots overwrite MARKED spots
-- [2026-05-11] Update version to 26.5.11 and document recent changes in changelog and README
-  - Merge pull request #566 from mbridak/528-editing-text-in-the-qso-exchange-box
-  - Merge pull request #565 from microphonon/cwtab
-  - Refactor text handling in MainWindow to restore cursor position after text modification
-  - Clarify text change handling and clean up conditional formatting in MainWindow
-  - fix more typos in manual
-  - fix typos in manual
-  - even more manual edits
-  - more manual edits
-  - edited user guide
-  - edits to the cw configuration tab
-- [2026-05-09] Add metainfo.xml for desktop application configuration
-- [2026-05-08] Update version to 26.5.8 and enhance changelog and README with recent changes
-  - Merge pull request #563 from mbridak/525-rework-pacc
-  - Merge branch 'master' into 525-rework-pacc
-  - Add ui.xml to .gitignore
-  - Remove ui.xml and add pull_master_to_branch.md to .gitignore
-  - Merge pull request #562 from dawkagaming/patch-1
-  - Added keywords for the .desktop file
-- [2026-05-07] add instructions for pulling master into branch
-  - Merge remote-tracking branch 'origin/master' into 525-rework-pacc
-  - Add Dutch contest logic to points calculation
-  - Merge pull request #561 from microphonon/dual_mode_VFO_bump
-  - fixed typo
-  - VFO bump depends on mode
-  - Merge branch 'dual_mode_VFO_bump' of https://github.com/microphonon/not1mm into dual_mode_VFO_bump
-  - Add call history support.
-- [2026-05-06] Merge pull request #559 from microphonon/bumpVFO
-- [2026-05-07] select VFO step depending on mode
-  - Merge pull request #560 from mbridak/530-wrong-checkpartial-hilighting-in-telnet-column
-  - Fixed telnet spots check in the checkwindow.
-- [2026-05-06] restore deleted text from manual
-  - Update version to 26.5.6.1 and document configuration changes in changelog and README
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - used trim_ui.sh to remove what should be normal stuff.
-  - Merge pull request #557 from microphonon/notdark
-  - prep
-  - Keyboard control to bump VFO frequency
-  - Merge branch 'master' into 525-rework-pacc
-  - Edits for light background UI window
-  - Update version to 26.5.6, add recent changes to changelog and README
-  - Update not1mm.pdf with latest changes
-  - Merge pull request #556 from df7cb/bandmap-menu
-- [2026-05-03] Add context menu on bandmap spots
-- [2026-05-05] Update version to 26.5.5, fix crash in cabrillo generation in changelog and README
-  - Merge pull request #553 from mbridak/552-after-installing-latest-update-not-able-to-wr...
-  - Fix mode comparison logic in cabrillo function across multiple plugins
-- [2026-05-04] Update version to 26.5.4 and enhance changelog and README with recent changes
-  - Merge pull request #549 from df7cb/mark-cq
-  - Merge pull request #548 from df7cb/cut-numbers
-  - Merge pull request #547 from df7cb/khz
-  - Merge pull request #551 from mbridak/550-cabrillo-qso-line-cw-mode
-  - Refactor CW mode handling in Cabrillo format for multiple plugins
-- [2026-05-03] Remember CQ frequencies
-  - Send serials with CW cut numbers
-- [2026-05-02] Remove padding around bandmap scroll area
-  - Convert bandmap to kHz
-  - Merge pull request #545 from df7cb/cwstepping
-  - Configurable CW stepping
-- [2026-05-01] Merge pull request #544 from mbridak/541-vfo-window-with-white-background-and-white-numbers
-  - Change LCD number color from white to green in VfoWindow
-- [2026-04-30] Merge pull request #543 from df7cb/degrees
-  - Merge pull request #542 from df7cb/icon
-  - Show rotator azimuth in dock window title
-- [2026-04-29] Set desktop file name so icon is shown in task bar
-- [2026-04-27] Update not1mm.pdf with latest changes
-  - Merge pull request #540 from df7cb/bandmap-worked
-  - Add worked stations to bandmap and teach it about bands
-- [2026-04-26] Updates for release.
-  - Merge pull request #536 from df7cb/stats-sort-bands
-  - Merge pull request #535 from df7cb/focus
-  - Merge pull request #534 from df7cb/stop-all
-  - Merge pull request #537 from df7cb/dupe-red
-  - Merge pull request #538 from df7cb/macro-spacing
-  - Merge pull request #532 from df7cb/cwstep
-  - Merge pull request #531 from df7cb/cwspeed
-  - Merge pull request #529 from TnxQSO-Admin/feature/ssa-mt
-- [2026-04-25] Color callsign red on dupes
-  - Fix space between adjacent macros
-  - Sort bands in Stats window
-  - Prevent rotator, dxcc and zone windows from stealing focus
-  - Make ESC (the key and the button) stop CW and the rotator
-  - Support rotating to long-path direction
-  - PgUp/PgDown change CW speed by 2 wpm
-  - Keep self.cw.speed and self.cw_speed.value() in sync
-- [2026-04-22] Add SSA Månadstest (SSA MT) contest plugin for CW and SSB
-- [2026-04-14] Remove RAC official stations and update ADIF generation to use PACC
-  - @mbridak Update version to 26.4.14, fix changelog and README for stroke character bug ...
-  - Merge pull request #526 from mbridak/524-stroke-character-in-station-call-breaks-file-structure
-  - @mbridak Fix filename generation in Cabrillo logs to replace '/' with '-' in station call signs
-- [2026-04-08] Update version to 26.4.8, enhance documentation, and add AGCW QRP contest support
-  - Merge pull request #522 from mbridak/agcw-qrp
-  - Refactor AGCW QRP plugin: remove unused member variable and streamline database queries
-  - Update PyPI download badges in README.md for improved visibility
-- [2026-03-21] Refactor NR formatting and clean up unused imports in AGCW QRP plugin
-  - Update accessible name for member number and enhance SentNr formatting in AGCW QRP plugin
-  - Refactor QSO Points and update hints in AGCW QRP plugin
-- [2026-03-18] Add AGCW QRP contest support from Michael Hartje DK5HH and update UI for new contest entry
-- [2026-03-15] @mbridak Add Dutch PACC contest to supported contests list in documentation
-- [2026-03-13] Bump version to 26.3.13 in version.py and pyproject.toml
-  - Merge pull request #513 from mbridak/489-is-it-possible-to-add-pacc-contest
-  - @mbridak Add Dutch PACC contest support and update documentation
-  - Clarify RSGB IOTA exchange type description in contest exchanges documentation
-- [2026-03-11] Add supported contests list to README
-  - @mbridak Update version to 26.3.11 and document recent changes in changelog and README
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Add RSGB IOTA and update contest lists in documentation
-  - Merge pull request #512 from mbridak/rsgb-iota
-  - @mbridak Update multiplier calculation in scoring logic
-  - Refactor scoring logic and improve IOTA reference formatting in points calculation
-  - @mbridak Generate correct cabrillo
-  - Merge remote-tracking branch 'origin' into rsgb-iota
-  - Format SentNr to uppercase in cabrillo output
-  - Add response from Tom Wagner addressing previous email concerns
-- [2026-03-10] Add closing remark to correspondence with Tom Wagner
-  - Clarify interoperability limitations with N1MM in README and add correspondence with Tom Wagner
-- [2026-03-09] Update changelog. Bump version for ADIF fix.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Enhance documentation with index support and clarify contest logging details
-- [2026-03-06] Merge pull request #507 from trgosk/feature/fix-adif-import
-  - Fix ADIF Import
-- [2026-03-03] Update version to 26.3.3, refresh changelog and README with recent pull requests
-  - Merge pull request #506 from ki4mcw/rover-logic
-  - added logic around roving
-- [2026-03-02] Add Rove dialog for editing rover location and UI integration
-- [2026-02-25] Update version to 26.2.25 and refresh changelog and README with recent pull requests
-  - Merge pull request #504 from ki4mcw/qso_party_rst+county
-  - QSO Party draft 1.1
-- [2026-02-24] Merge pull request #502 from ki4mcw/qso_party_sn+county
-  - Merge pull request #503 from ki4mcw/fix-window-close-pref-update
-  - fix window close pref update
-- [2026-02-23] qso party 1st draft
-- [2026-02-22] Merge branch 'master' of https://github.com/mbridak/not1mm into rsgb-iota
-- [2026-02-21] Merge pull request #500 from ki4mcw/fix_dupe_indicator
-  - fix_dupe_indicator
-- [2026-02-20] Add known issues section to user manual
-  - Add known issues section to README.md
-- [2026-02-16] Merge remote-tracking branch 'origin/master' into rsgb-iota
-  - Update version to 26.2.16 and reflect recent changes in changelog and README
-  - Merge pull request #498 from csibbitt/fix_slash_crash
-- [2026-02-15] Fix crash when there is a / in an editted macro
-- [2026-02-13] Update installation instructions in README and INSTALL.md for clarity
-- [2026-02-11] Merge pull request #497 from natersoz/natersoz/fix_darwin_vfo
-- [2026-02-10] black not1mm/vfo.py
-  - On Darwin, fix USB device rummaging stall
-- [2026-02-06] Merge branch 'master' of https://github.com/mbridak/not1mm into rsgb-iota
-- [2026-02-04] Update version to 26.2.4 and add entry for space weather command handling in changelog
-  - Update publication date in user manual to February 2026
-  - Merge pull request #494 from microphonon/master
-  - Remove debug print statements and commented-out code in BandMapWindow.
-  - Merge pull request #495 from mbridak/spaceweather
-  - Add space weather command handling and update UI title
-  - Add files via upload
-- [2026-01-31] Update version to 26.1.31 and enhance changelog with recent changes
-  - Merge pull request #491 from mbridak/account-for-password-prompt-case
-  - Normalize case for login and password prompts in BandMapWindow
-  - Fix syntax error in conditional check for date input in parse_gitlog.sh
-  - Add RSGB IOTA contest details and update UI for new contest. Stil have to finish it.
-- [2026-01-28] copy ukeidx as a starting point for rsgb iota.
-  - Update version to 26.1.28.2 and enhance changelog with recent changes
-  - Merge pull request #488 from mbridak/482-cabrillo-exports-do-not-contain-the-correct-m...
-  - Enhance Cabrillo export mode identifiers for Winter Field Day plugin
-  - Merge branch 'master' into 482-cabrillo-exports-do-not-contain-the-correct-mode-identi...
-  - Merge pull request #487 from mbridak/486-crash-if-no-route-to-flrig-cat-host
-  - Update version to 26.1.28.1, add OSError handling in changelog and README
-  - Add OSError handling in CAT class methods
-  - Update version to 26.1.28, revise changelog and README for recent changes
-  - Merge pull request #485 from mbridak/484-1mm-doesnt-launch-if-the-route-to-flrig-fails
-  - Add TimeoutError handling in CAT class methods
-  - Enhance Winter Field Day plugin: update mode handling and add FT8 packet processing
-- [2026-01-24] Update version to 26.1.24, revise changelog and README for recent changes
-  - Merge pull request #481 from mbridak/478-crashes-save-qso
-  - Add error handling for data parsing in MainWindow class
-- [2026-01-23] Update version to 26.1.23 and revise changelog and README for recent changes
-  - Merge pull request #477 from mbridak/highlight-599
-  - Add edit_rst checkbox to settings and update highlight logic for QLineEdit
-  - Fix date handling in git log script: use today's date if no argument is provided
-  - Add scripts to log and process git commit messages
-- [2026-01-19] Enhance tab navigation: add highlight for '599' input in QLineEdit fields
-  - Refactor TODO list: remove completed items and enhance RST field input instructions
-  - Bump version to 26.1.19 and update changelog with recent changes
-  - Update installation command in version update prompt
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Update numpy and soundfile module sources to use wheel files and updated SHA256 checksums
-- [2026-01-18] Merge pull request #476 from perja12/perja/fix_crash_rigctl
-- [2026-01-17] Fix a crash when calling rigctl before it is ready
-- [2026-01-13] Update runtime and base versions to 6.9 in YAML configuration; enhance python3-modules...
-- [2026-01-07] Add SOAPBOX_HINT to various contest plugins and update placeholder texts in NewContest dialog
-  - Refactor contest exchanges table formatting and add contest points and mults documentation
-- [2026-01-04] Add type hints for method parameters in MainWindow and DataBase classes
-  - Add D-Bus notification helper class for desktop notifications
-- [2025-12-27] Bump version to 25.12.27.1, update changelog and README with recent changes
-  - Enable and disable CW interface fields based on selected port hints
-  - Bump version to 25.12.27, update changelog and README with recent changes
-  - Fix file path handling for macro files and enhance logging output
-- [2025-12-24] Fix typo in macro editing instructions in user manual
-- [2025-12-23] Bump version to 25.12.23, update changelog and README with recent changes
-  - Add macro editing functionality and dependency on 'sh' library
-  - Add RSGB 80M CC to contest list in user manual
-- [2025-12-22] Add UDC class for parsing UDC files with section handling
-- [2025-12-21] Remove debug print statement for current_sn in MainWindow class
-  - Bump version to 25.12.21 and update changelog and README with recent changes
-  - Initialize server channel in MainWindow for multicast communication
-- [2025-12-17] Update user manual with revised dates and section titles for clarity
-- [2025-12-16] Bump version to 25.12.16, update changelog and README with new CW speed setting feature
-  - @mbridak Update CW speed preference handling in MainWindow class
-- [2025-12-15] Update user manual with detailed exchange macro instructions and add example image
-  - Comment out unused code for processing login data in BandMapWindow class
-  - Enable debug mode based on environment variable in __main__.py
-- [2025-12-11] Bump version to 25.12.11 and update changelog and README
-  - Refactor dump printing and improve report checks in CAT class
-- [2025-12-10] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Bump version to 25.12.10 and update related files; remove debug print statement in ban...
-- [2025-12-09] Merge pull request #470 from mbridak/display-cluster-text
-  - Add debug print statements for SEND_CLUSTER environment variable
-  - removed trailing space making linter happy.
-  - Update version to 25.12.9 and add tooltips to DXCC tracker in changelog and README
-  - Merge pull request #469 from mbridak/dxcc-code-to-entity-name-as-tool-tip
-  - Add tooltips for DXCC entities in the DXCC table and improve data loading
-  - Unified the greeness.
-- [2025-12-07] Update version to 25.12.7 and reflect changes in changelog and README
-  - Merge pull request #467 from mbridak/a-fix-for-#464
-  - send a space after f-keys
-- [2025-12-06] Update version to 25.12.6 and reflect changes in changelog and README
-  - Merge pull request #466 from mbridak/465-correct-cabrillo-operators-line
-  - Merge pull request #463 from aknrdureegaesr/correct_qrg_rounding
-  - Corrected the Cabrillo OPERATORS line.
-  - On output to Cabrillo logs, frequencies now properly rounded.
-- [2025-12-02] Update changelog and README with recent fix for RateWindow not updating when Q count is zero
-  - Merge pull request #459 from mbridak/Fix_ratewindow_count
-  - Refactor command handling in multiple windows to include "DELETE" and improve readability
-  - Bump version to 25.12.2 and update changelog for recent PR merge
-  - Merge pull request #454 from aknrdureegaesr/logged_not_wiped_qso_to_cluster
-  - Allow to send a QSO to the cluster (immediately) after logging.
-- [2025-12-01] Add methods to retrieve contest profile and list from the database
-  - Fix typos in function names and UI elements; update styles for clarity
-  - Update changelog
-  - Merge pull request #444 from mbridak/fix_for_#440
-  - updated
-  - Enhance show_message_box functionality to support non-blocking dialogs
-  - Merge pull request #441 from mbridak/439-not1mm-crashed-with-xmlparsersexpatexpaterror...
-  - Fixed annoying lint error by disabling it.
-  - Bump version to 25.12.1 and update changelog for XML parsing crash fix
-  - Remove redundant XML parsing in HamQTH class lookup method
-- [2025-11-11] Merge pull request #434 from mbridak/place_holder
-  - Add Estonian LL Cup to contest lists and introduce state abbreviations in ss.py
-- [2025-11-08] Merge pull request #433 from heldis/master
-  - Add ES LL KV contest support: - Add ES LL KV to contest dropdown - Add dupe checking s...
-- [2025-11-02] @mbridak For issue #430
-- [2025-10-30] Enhance user manual: update page styles and add Zone window description
-  - Remove unnecessary blank line in README.md
-  - Bump version to 25.10.30 and update changelog and README
-  - @mbridak Added zone tracker window.
-  - @mbridak Added scroll checkbox to tracker window.
-  - @mbridak removed autoscroll widget.
-  - @mbridak Added fetch_zone_by_band_count
-  - @mbridak removed autoscroll stuff. changed bare except to ValueError
-  - @mbridak Update donor list
-- [2025-10-29] updated changelog
-  - Bump version to 25.10.29 in version.py and pyproject.toml
-  - Remove ORDER BY clause from DXLOG query in fetch_country_count method
-  - Fix visibility check in get_log method to use active state
-  - Add log retrieval in DXCC window activation and improve visibility check
-  - Change item matching in dxcc_table to match exactly in scrollToDXCC method
-  - Fix license format in pyproject.toml
-- [2025-10-28] Bump version to 25.10.28 in version.py and pyproject.toml
-  - Add dependencies for libxslt and libxml2 in user manual; fix typos in documentation
-  - Update changelog and README with recent changes: Levenshtein library updated to rapidf...
-  - Remove unused import of QtGui from checkwindow.py
-  - Levenshtein library not building on Python 3.14
-  - Refactor datetime usage in MainWindow for improved readability
-- [2025-10-27] Add autoscroll functionality to DXCC window in main window
-  - Add autoscroll option to DXCC window in settings dialog
-  - Add scrollToDXCC method to DXCCWindow for table navigation
-  - Updated manual adding TX, RX and TX/RX macros.
-  - Merge pull request #426 from csibbitt/rxtx_macros
-- [2025-10-26] Add TX/RX macros
-- [2025-10-18] Bump version to 25.10.18 and update changelog and README with recent fix
-  - Fix issue Crash when selecting contest WAG Fixes #424
-- [2025-10-14] Bump and doc for release.
-  - Fix: synchronize mycall attribute between MainWindow and ChatWindow
-- [2025-10-12] not sure what or why this is here...
-- [2025-10-10] Add: include numpy and adif_io to requirements
-  - removed contests that were already added.
-  - removed unneeded
-- [2025-10-09] Fix: correct Markdown link syntax for Multi Multi Serial Number support
-  - Fix: update Multi Multi references to link to the dedicated documentation
-  - Fix: update user manual link to point to the correct PDF location
-  - Fix: table of contents
-  - Refactor README.md: Clean up formatting, remove outdated sections, and add documentation links
-  - Fix typos and improve wording in Not1MM user manual
-- [2025-10-08] Update Not1MM user manual with additional configuration options and features
-  - Add Multi Multi contest operations section to user manual and include related images
-  - Add Not1MM user manual in LaTeX format
-  - Add documentation for Call History files, Contest specific notes, and ESM feature
-  - Add Multi Multi contest operations documentation and working contests list
-- [2025-10-07] add pic
-- [2025-10-06] Just Because
-  - Merge pull request #423 from mbridak/fix_next_serial_no_value
-  - Refactor serial number handling in MainWindow class
-  - Merge pull request #421 from mbridak/420-i-broke-non-multi-multi-dupes
-  - Bump and doc for release.
-  - Fix duplicate check logic in MainWindow class
-  - Bump and Doc for release.
-  - Merge pull request #419 from mbridak/fix_70cm_in_bandmap
-  - remove print statement used for debugging.
-  - Remove duplicate import of QFont in bandmap.py
-  - Add additional bands and improve band handling logic in Band class
-- [2025-10-05] Merge pull request #416 from mbridak/server-serial-number
-  - Merge branch 'master' into server-serial-number
-  - update changelog
-  - Bump version
-  - Refactor duplicate checking logic in MainWindow to handle ISDUPE subject and improve i...
-  - add design.md to ignore list.
-- [2025-09-30] Update docs for renfield group server.
-- [2025-09-29] Refactor serial number handling to use current_sn instead of database retrieval in multiple plugins
-  - Bump and doc.
-  - Merge pull request #415 from mbridak/414-cqww-rtty-cabrillo-file-is-missing-a-space-be...
-  - @mbridak fix: add space after ZN in cabrillo output format
-  - @mbridak Implement serial number handling in MainWindow and update helvetia plugin to use current_sn
-- [2025-09-26] update workflow.
-  - add scratch
-- [2025-09-22] add placeholder text.
-  - @mbridak Once again I forget to supress Focus.
-  - To close issue #370
-  - Add PyPI downloads badge to README.md
-- [2025-09-21] Add "Work All Germany" to the README.
-  - @mbridak bump and doc
-  - Refactor chat history text color and comment out unused code
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Add ChatWindow functionality to MainWindow. This includes setting up and managing a ne...
-  - Add chat functionality with a new QDockWidget for messaging.
-- [2025-09-19] Merge pull request #413 from xentux/update_installation_ubuntu
-  - Merge pull request #412 from xentux/contest_wag
-  - added Ubuntu 25.04
-  - Bugfix recalculate_mults non-DL stn
-  - clean up
-  - implemeted recalculate_mults()
-- [2025-09-18] show_mults(), plugin version
-- [2025-09-14] changed logging
-- [2025-09-13] 1st version that works basically
-  - added test for get_district()
-- [2025-09-12] documented rules and station test DL or not DL
-  - added WAG contest
-- [2025-09-11] Merge pull request #409 from xentux/fix_darc_xmas_rcvd
-  - Fix #408 DARC XMAS rcvd exch
-- [2025-09-10] Add 'im_the_master' preference and update UI layout for configuration
-- [2025-09-08] Refactor contact change command emission to use db_record directly
-  - Update version to 25.9.8 and reflect changes in changelog and README
-- [2025-09-07] Merge pull request #405 from Warpnugget/fix_cwo_plugin
-  - Update version to 25.9.7 and reflect changes in changelog and README
-  - Add server state command handling in MainWindow
-  - update cabrillo generate
-  - database issue
-  - fix database issue
-- [2025-09-06] update cabr
-  - Parse name and nr
-- [2025-09-05] change to call history
-- [2025-08-26] Fix OOPS and Bump version to 25.8.26.1 and update related files
-  - Update version to 25.8.26 and add recent changes to changelog and README
-- [2025-08-25] Update rebuild script to use 'uv' for building and installing the package
-  - Refactor command handling in MainWindow to improve server communication and clean up debug prints
-- [2025-08-24] @mbridak Comment out server command appending in MainWindow
-  - Add handling for CONTEST_REQUEST command in server channel
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Clear terminal before displaying multicast listener information
-- [2025-08-21] Merge pull request #403 from ki4mcw/Issue-#380-Dupe-indicator
-- [2025-08-20] @ki4mcw Issue #380 Dupe indicator
-- [2025-08-19] Update multicast port and group for listener
-  - Remove commented-out code
-- [2025-08-18] Merge pull request #400 from ki4mcw/ADIF-import-non-ASCII
-- [2025-08-17] @ki4mcw ADIF import non-ASCII characters
-  - Merge pull request #399 from ki4mcw/ADIF-import-update-3
-- [2025-08-16] @ki4mcw Fix modality of progress bars
-  - Merge pull request #398 from ki4mcw/ADIF-import-updates
-  - @ki4mcw ADIF import updates 2
-- [2025-08-15] Refactor code formatting and remove unnecessary whitespace in multiple files
-- [2025-08-14] Bump version to 25.8.14 and update changelog
-  - Merge pull request #396 from ki4mcw/ADIF-import-updates
-  - Refactor error message formatting
-  - @ki4mcw ADIF import updates
-- [2025-08-13] @ki4mcw ADIF import updates
-  - Update version to 25.8.13 and reflect changes in changelog and README
-  - @mbridak Supress popup message from vfo.py if knob not found.
-- [2025-08-12] Merge pull request #395 from ki4mcw/ADIF-import
-- [2025-08-11] @ki4mcw ADIF import
-  - Update iaru_hf.py
-- [2025-08-09] @mbridak Bump and Doc for release.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - Refactor send_string method to define newline character earlier and replace "^M" in message
-  - Merge pull request #394 from ki4mcw/Log-sorting
-  - @ki4mcw Log sorting
-  - @mbridak Fix rigctl socket receive loop.
-  - @mbridak Update CW mode handling in gen_adif function to include additional variants
-  - @mbridak Remove unused functions for fetching station ARRL section and state codes
-  - @mbridak Ran thru black
-  - @mbridak Update ADIF version to 3.1.5 in gen_adif function
-- [2025-08-07] @mbridak Refactor stop CW control logic.
-  - @mbridak Bump and Doc for release.
-  - Merge pull request #387 from ki4mcw/Make-all-window-titles-system-font
-  - Merge pull request #392 from ki4mcw/Binary-CAT-codes-in-macros
-  - Merge pull request #393 from ki4mcw/Fix-macro-selection-with-flrig
-  - Fix macro selection with flrig
-- [2025-08-06] RI<space> to RI<colon>
-  - CAT macros for rigctld
-  - Link fix
-  - Add instructions for "RI" macros
-  - Add code for "RI" macros
-  - Introduce "RI" macros
-- [2025-08-05] Merge pull request #391 from ki4mcw/Bandmap-font
-  - Merge pull request #390 from ki4mcw/Check-window-lists-wrong-contest
-- [2025-08-04] Bandmap font
-- [2025-08-03] Bandmap font
-  - Check window lists entries from wrong contest
-  - Merge branch 'mbridak:master' into Make-all-window-titles-system-font
-  - @mbridak Bump and Doc for push to PyPi.
-  - Merge pull request #388 from ki4mcw/Issue-#374---add-digits-in-bandmap
-  - Merge pull request #389 from ki4mcw/Dont-force-uppercase-in-general-logging
-  - Whoops - bug fix
-  - Disable forced uppercase
-- [2025-08-02] Issue #374 add digits to bandmap
-  - Merge branch 'mbridak:master' into master
-  - Update main.ui
-  - Make all window titles system font
-  - @mbridak still thinking
-  - Merge pull request #386 from ki4mcw/Uncheck-box-on-window-close
-  - Merge pull request #3 from ki4mcw/Uncheck-box-on-window-close
-  - Uncheck-box-on-window-close
-- [2025-08-01] Merge pull request #385 from ki4mcw/Fix-floating-Callsign-label
-  - Merge pull request #383 from ki4mcw/ki4mcw-add-op-to-fd-log
-- [2025-07-31] Merge pull request #1 from ki4mcw/ki4mcw-patch-1
-  - Add Op to FD log table
-  - Fix floating Callsign label
-  - Contrasting color for column headers
-  - @mbridak Bump and Doc for release.
-  - @mbridak Improve error handling in QRZ and HamQTH lookups; ensure robust XML parsing a...
-- [2025-07-29] @mbridak Enhance grid square validation in gen_adif method using regex
-  - @mbridak Update version to 25.7.29.1 and enhance duplicate check for short calls.
-  - @mbridak Bump and Doc for release.
-  - Add 'Mark Contacts Dirty' action and connect to mark_all_dirty method
-  - @mbridak Add make_all_dirty method and enhance duplicate check query in DataBase class
-- [2025-07-26] Update version to 25.7.26 and enhance documentation for CW Ops CW Open Contest
-  - Merge pull request #362 from digitaltheology/cwo
-  - Added plugin for CW-OPS CW Open Contest
-- [2025-07-23] Merge pull request #361 from awandahl/master
-  - Update cat_interface.py
-- [2025-07-22] Bump and Doc
-  - Merge pull request #360 from digitaltheology/rsgb-contests
-  - A few minor edits.
-  - Forgot to run through black, so...
-  - Added plugin for RSGB 80m Club Championship Contests
-- [2025-07-20] Refactor super_check method to streamline results filtering and enhance readability; e...
-  - update
-- [2025-07-13] @mbridak Fix cabrillo output to use 'NR' instead of 'ZN' for contact number
-  - @mbridak Bump and Doc for release.
-  - @mbridak Fix mode validation to ensure numeric values are not accepted
-- [2025-07-12] @mbridak Bump and Doc for publishing.
-  - @mbridak Add "Mode" column to IARU Field Day logs for CW and SSB plugins
-  - @mbridak Move dark_watcher call to the bottom of MainWindow __init__.
-- [2025-07-10] Merge pull request #355 from aknrdureegaesr/cache_supercheck_background_colors
-- [2025-07-11] Cache the background colors so the mode determination happens less often.
-- [2025-07-10] Merge pull request #354 from aknrdureegaesr/fix_supercheck_undark_mode_contrast
-- [2025-07-11] Improve checkpartial contrast if not using dark mode.
-- [2025-07-10] Merge pull request #353 from aknrdureegaesr/doc_black_and_pytest
-  - Documenting black and pytest, and change the sources so black does nothing.
-- [2025-07-08] Document {PREVNR}
-- [2025-07-03] Update version to 25.7.3, fix CAT online indicator, and update changelog and README
-- [2025-06-21] @mbridak Refactor VfoWindow class: change old_vfo type to int, update discover_device ...
-- [2025-06-20] @mbridak Update changelog and README for Rotator tab addition; refactor Rotator interf...
-- [2025-06-18] @mbridak re-added delay after sending esm macros.
-  - @mbridak Bump and Doc for release.
-  - @mbridak Refactor specific_contest_check_dupe logic to include None checks for time pe...
-  - @mbridak Refactor code by removing unused imports and commenting out unused functions for clarity
-  - @mbridak Comment out unused station code retrieval functions
-  - @mbridak Refactor datetime usage and remove unused get_station_license_class function.
-  - @mbridak Remove unused get_station_license_class function.
-  - Merge pull request #344 from term73/develop
-  - Fix serialnumber prefill for ES MANUAL KEY contest
-  - @mbridak bump for release
-  - @mbridak Refactor HamDB and QRZ lookup error handling and logging
-  - Merge branch 'mbridak:master' into develop
-  - @mbridak made pylance happy.
-  - @mbridak remove 0.3 second pause when sending esm keys
-- [2025-06-16] bump
-  - @mbridak try an experiment
-  - trim
-  - @mbridak Bump and Doc for release.
-  - Merge pull request #343 from awandahl/master
-  - Update general_logging.py
-- [2025-06-15] @mbridak Bump and Doc for release.
-  - @mbridak Once again, I forgot to change new elements to nofocus... Heavy sigh.
-  - @mbridak Add some types
-  - @mbridak Add check for window visible before get_log
-  - @mbridak Add a call to request worked list after setActive.
-- [2025-06-14] @mbridak Refactor type annotations and improve variable declarations in StatsWindow class
-  - @mbridak Refactor type annotations and improve variable declarations in VfoWindow class
-- [2025-06-13] @mbridak Bump and Doc for release.
-  - @mbridak Add mouse press event handling to RotatorWindow for position setting
-  - @mbridak Bump and Doc for ralease.
-  - @mbridak Update rotator window pics.
-  - @mbridak Add stop and park buttons with functionality in RotatorWindow
-  - @mbridak Refactor RotatorWindow class for improved type hinting and code clarity
-- [2025-06-12] @mbridak Refactor RotatorInterface initialization and method signatures for type hinting
-  - @mbridak Update version to 25.6.12 and enhance grid square handling in main window
-- [2025-06-11] @mbridak bump
-  - @mbridak Change the rotator map. Make the needles a little thicker.
-- [2025-06-10] @mbridak Bump and Doc for pypi release.
-  - Merge pull request #337 from mbridak/rotator_window
-  - @mbridak point pic at master branch.
-  - @mbridak save generated rotator maps to reload later.
-  - @mbridak removed extra space.
-  - @mbridak Display users name as returned from QRZ at the bottom of the window.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Bump and doc for a push to pypi.
-  - @mbridak Made it a little useful.
-  - @mbridak Add default elevation to set_position
-  - Merge pull request #336 from dj1yfk/master
-  - fix calculate_wpx_prefix
-  - @mbridak Name the NSEW buttons.
-  - @mbridak Add rotator interface.
-  - Add ES Manual Key Contest
-  - @mbridak point to rotator branch for placeholder graphic.
-  - @mbridak Add snippet for rotator window.
-  - @mbridak Change contest heading needle color.
-  - @mbridak simplify buttons for space.
-  - @mbridak Add placeholder pic for rotator window.
-  - @mbridak Cleanup and add types.
-- [2025-06-09] @mbridak Add a rotator widget
-  - @mbridak trim
-  - @mbridak Add uvx package@latest
-- [2025-06-08] @mbridak rewrote the dxcc tracker.
-  - @mbridak removed WAL mode.
-- [2025-06-07] @mbridak bump and doc.
-  - @mbridak Fix Focus issue
-- [2025-06-06] @mbridak Update Donors list
-- [2025-06-05] @mbridak Updated docs with dxcc window.
-  - @mbridak Add
-  - @mbridak shorten title
-  - @mbridak Remove name of db from window title.
-  - @mbridak Bump
-  - @mbridak Typo
-- [2025-06-04] @mbridak Might be nice is the widget focused on the current contest.
-  - @mbridak Remove the 'None' responces.
-  - @mbridak Bump and Doc
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Add a dxcc/band widget.
-  - @mbridak trim
-- [2025-06-03] Merge pull request #330 from microphonon/microphonon-README
-  - @mbridak typo
-  - @mbridak Fix creash caused by SSL cert expiration from supercheckpartial.com
-- [2025-06-02] @mbridak Crash Fix. Change initial self.pref from None to a dict.
-  - Update README.md
-  - Merge branch 'mbridak:master' into master
-- [2025-06-01] @mbridak Bump and Doc
-  - Merge pull request #329 from term73/develop
-  - @mbridak Add alternate striping for table lines.
-  - Merge pull request #3 from mbridak/master
-  - ES Field Day get Estonian region code from the state field
-- [2025-05-31] ES Field Day get station region code from ARRL Section of the station setup
-  - @mbridak Bump and Doc
-  - @mbridak fix indent.
-  - @mbridak Update
-  - @mbridak Trim
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak send station info to server.
-  - Merge pull request #328 from term73/master
-- [2025-05-30] New MASTER.SCP file
-  - Merge pull request #2 from mbridak/master
-- [2025-05-29] Merge pull request #1 from term73/develop
-  - add ES Field Day mults calculation initial version
-  - @mbridak Send NEWDB to server.
-- [2025-05-27] Changes to  points  calculation for ES Field Day
-  - @mbridak Simplified the access of the dict returned by cty_lookup()
-  - @mbridak moved install instructions into it's own file.
-- [2025-05-26] add changes related  to ES  Field Day Contest
-  - Merge branch 'mbridak:master' into develop
-  - Modifications related to ES Field Day
-  - @mbridak minor fixes bump
-  - @mbridak Missing lib, quieted some useless warnings.
-  - @mbridak Forgot to add the fldigi handler.
-  - @mbridak Fix Cabrillo output.
-  - @mbridak Update contest list
-  - @mbridak Bump and Doc.
-  - @mbridak Add ARI DX
-  - @mbridak Fix mults.
-  - @mbridak Updated VFO docs.
-  - @mbridak Updated Bandmap section.
-  - @mbridak Add
-- [2025-05-25] @mbridak reorder
-  - @mbridak Make sure rate and stats window update with db change.
-  - @mbridak Added preferred dict access methods.
-  - @mbridak Expanded on changes.
-  - Merge pull request #326 from mbridak/talk_to_the_server
-  - Merge branch 'master' into talk_to_the_server
-  - @mbridak Add {PREVNR} Macro.
-  - @mbridak Add get_last_serial()
-  - @mbridak Trim
-- [2025-05-22] Trap ValueError
-  - typo
-  - Bump and doc
-  - @mbridak Trap possible ValueError from user input.
-- [2025-05-21] Bump and Doc
-  - @mbridak Fix crash from unsafe dict key access when processing F1-F12.
-  - Merge branch 'talk_to_the_server' of https://github.com/mbridak/not1mm into talk_to_the_server
-- [2025-05-20] @mbridak remove debug print statements.
-  - @mbridak Don't iterate over None
-  - .
-  - @mbridak force fusion on macos
-  - @mbridak Add Mac support for vfo knob.
-  - another dupe field...
-  - @mbridak removed duplicate field.
-  - @mbridak add missing checkbox
-  - Merge branch 'master' into talk_to_the_server
-  - Merge pull request #321 from mbridak/mcfont
-  - @mbridak unscrew the mac
-  - @mbridak bring back the light
-  - @mbridak return font family name.
-  - @mbridak swap fonts
-- [2025-05-19] @mbridak missing ;
-  - @mbridak font not working on macos
-  - @mbridak add ds_store to ignore.
-- [2025-05-16] @mbridak Add some more status characters.
-  - @mbridak trap keyboard interrupt.
-- [2025-05-14] @mbridak Add build dir to gitignore.
-  - @mbridak add build dir to gitignore
-  - Merge remote-tracking branch 'origin/master' into talk_to_the_server
-  - @mbridak Added documentation on using uv.
-  - @mbridak Bump and Doc.
-- [2025-05-13] @mbridak Add server status icon.
-  - @mbridak Check for records at startup marked as dirty, and resend those to the server.
-- [2025-05-12] @mbridak Add fetch_all_dirty_contacts function.
-  - @mbridak Fix the VFO routine.
-- [2025-05-09] @mbridak Pause VFO knob polling radio.
-  - @mbridak Enable the group settings tab
-  - @mbridak Fix crash caused by possible index error.
-- [2025-05-08] @mbridak Add some mode indicators.
-- [2025-05-07] @mbridak server record change
-  - @mbridak more WIP
-- [2025-05-06] Merge remote-tracking branch 'origin/master' into talk_to_the_server Pull changes from main.
-  - Merge pull request #319 from alduhoo/alduhoo/cw/padding
-  - Merge remote-tracking branch 'origin/master' into talk_to_the_server @mbridak Merge in...
-  - @mbridak Add some code to talk to the server.
-  - @mbridak trim
-  - @mbridak Add clear_dirty_flag()
-  - Merge pull request #320 from Koji-Kawano/stop_morse
-  - <esc> key stop sending cw on rigctld.
-  - <esc> key stop cw on rigctld.
-  - Revert "stop_morse Update cat_interface.py"
-  - Revert "stop_morse  Update __main__.py"
-- [2025-05-05] Add settings for CW padding when sending serial number
-- [2025-05-04] stop_morse Update cat_interface.py
-  - stop_morse  Update __main__.py
-- [2025-04-28] @mbridak Bump and Doc
-  - Merge pull request #317 from microphonon/vhf_contests
-  - Add files via upload
-  - Delete vhf_sprint.py
-- [2025-04-25] @mbridak Bump and Doc
-  - Merge pull request #316 from microphonon/cwt
-  - Merge pull request #315 from microphonon/markdowns
-  - Merge pull request #314 from microphonon/vhf_contests
-- [2025-04-24] Delete new_contest.ui
-  - Add files via upload
-  - Update Anatomy_Of_A_Plugin.md
-  - Delete vhf_sprint.py
-  - Delete arrl_vhf_sep.py
-  - Delete arrl_vhf_jun.py
-  - Delete arrl_vhf_jan.py
-- [2025-04-23] @mbridak Check if returned mode has garbage in it.
-- [2025-04-22] @mbridak Bump and doc
-  - @mbridak Don't update the screen if the screen is closed.
-  - @mbridak stop processing ratewindow database queries if window not visible.
-  - @mbridak Removed some redundant code blocks.
-  - @mbridak change debug logger scope.
-  - @mbridak Store BW when polling mode with rigctld.
-  - @mbridak Don't poll the vfo if vfo window not open.
-- [2025-04-21] @mbridak bump and doc
-  - @mbridak Add a debug line to __setmode_rigctld and __get_serial_string
-- [2025-04-19] @mbridak Add a couple more
-  - @mbridak Add FM and AM as input-able commands to the callsign field.
-  - fix parameters
-  - fix datetype error
-  - @mbridak Changed S&P QSY wipe from 50hz to 500hz.
-  - minor changes related to ES Open Contest
-- [2025-04-18] Merge pull request #311 from mbridak/clear_inputs_when_qsy_sandp
-  - @mbridak clear inputs when qsy sandp.
-- [2025-04-17] @mbridak Documented the new voice macro usage.
-  - @mbridak Testing sending radio voice memories
-- [2025-04-16] @mbridak Bump and Doc
-  - Merge pull request #310 from mbridak/callchange_not_triggering_serial_number_change
-  - @mbridak Fix: callchange not updating serial number.
-- [2025-04-15] Merge branch 'master' into develop
-  - @mbridak Bump and Doc.
-  - ES Open Contest plugin
-  - @mbridak Corrections to specific_contest_check_dupe
-  - @mbridak Corrected dupe_type 5 check for existing function.
-  - @mbridak Update donors
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Wrong name of plugin.
-- [2025-04-14] Merge pull request #308 from mbridak/307-khz---khz
-  - @mbridak Fix Khz abbreviation in the log window.
-  - @mbridak Fixed an oops.
-  - @mbridak Bump and Doc.
-  - Merge pull request #306 from mbridak/es_ll_kv
-  - @mbridak scoring
-  - @mbridak We'll call it ES OPEN.
-  - @mbridak Fix Crash if contest didn't have edi.
-- [2025-04-13] @mbridak Fix: JIDX cabrillo crash.
-  - @mbridak trim cruft.
-  - @mbridak Add donor
-  - @mbridak Starting ES LL KV.
-- [2025-04-12] @mbridak Updated docs.
-  - @mbridak Add Auto CQ progress indicator.
-  - @mbridak fixed issue with winkeyer not sending multiple macro keys in ESM mode.
-- [2025-04-11] @mbridakfixed a crash
-  - @mbridak updated winkeyer interface to add a way to stop the keyer.
-  - Merge pull request #303 from mbridak/add-sac-cw-ssb
-  - @mbridak Add Scandinavian Activity Contest.
-- [2025-04-10] @mbridak update help dialog.
-  - @mbridak bump and doc
-  - @mbridak Add CTRL-R to toggle Run state.
-  - @mbridak Add ARI 40/80 contest.
-  - @mbridak Updated list of contest exchange types.
-  - @mbridak trim cruft
-  - @mbridak Add an Auto CQ visual indicator.
-- [2025-04-09] Merge pull request #297 from mbridak/add_ukeicc
-  - Merge branch 'master' into add_ukeicc
-  - @mbridak bump and doc
-  - @mbridak Add call history support to ukeidx.
-  - @mbridak made load_call_history tolerant of leading blank lines.
-  - @mbridak Add mults to ukeidx
-  - @mbridak Add score calc to ukeidx
-- [2025-04-08] @mbridak Cabrillo name is ukei-dx.
-  - Merge pull request #298 from mbridak/296-tab-between-entry-fields-ends-up-in-the-stats...
-  - @mbridak Remove focus from tablewidget in the statistics widget window.
-  - @mbridak set up the fields and cab output.
-- [2025-04-07] @mbridak bump and doc
-  - @mbridak Copy existing contest to modify.
-  - Merge pull request #295 from dj1yfk/master
-  - Fix typos / copy&paste errors in SP DX contest definition
-- [2025-04-05] @mbridak Add more info on plugins.
-  - @mbridak made a table of it.
-  - @mbridak Update plugin information.
-  - @mbridak add spdx
-  - Merge pull request #294 from mbridak/add_spdx
-  - @mbridak Add SPDX
-- [2025-04-02] @mbridak Add note about auto-switching to run mode when Auto CQ is started.
-  - @mbridak Update Python Pill
-  - @mbridak Tweeked rate current hour display.
-  - @mbridak bump and doc.
-  - @mbridak Add tool tips.
-  - @mbridak Updated.
-  - @mbridak Change Zoom in and out button text. Add tooltips.
-  - @mbridak Add FocusPolicy::
-  - @mbridak Update image
-- [2025-04-01] @mbridak Add a couple links.
-  - @mbridak removed cruft. Changed some if thing: to if thing is True:
-  - @mbridak Update minimum Python version from 3.9 to 3.10 since it's EOL in a few months.
-  - @mbridak add uv.lock
-  - update ignore file
-  - @mbridak Bump and doc
-  - @mbridak Trimmed code cruft.
-  - @mbridak Remove unused fields from UI and code cruft.
-  - @mbridak Fix: statistics window not populating when initially activated from the window menu.
-- [2025-03-31] @mbridak Bump and doc
-  - @mbridak recolor rate lables
-  - Merge pull request #289 from mbridak/testing_dark
-  - @mbridak bump and doc.
-  - Oh I'm sure this will do it...
-  - maybe this
-  - maybe this.
-- [2025-03-30] testing
-  - Just testing
-- [2025-03-27] @mbridak Detect systems dark mode and apply the same. Maybe...
-  - @mbridak updated
-- [2025-03-26] @mbridak Add more DI and PH modeto stats window.
-  - Merge pull request #287 from mbridak/enforce_dupes_equal_zero
-  - @mbridak make sure if contact is a dupe to record zero points.
-- [2025-03-25] @mbridak bump and doc
-  - @mbridak improve process messaging.
-  - @mbridak change to safer dict key access.
-- [2025-03-24] @mbridak corrected project license.
-  - @mbridak darkmode palatte
-  - @mbridak resize columns to fit.
-  - @mbridak Update font.
-  - Merge pull request #285 from mbridak/update_stats_window
-  - @mbridak Add CW, PH, and DI fields to the statistics window.
-  - @mbridak removed depricated license classifier, added project license string.
-- [2025-03-23] Merge pull request #283 from mbridak/add_statistics_window
-  - @mbridak Add a statistics window.
-- [2025-03-19] Bump and Doc
-  - @mbridak Add EA Majistad SSB, Correct call history for EA Majistad CW.
-  - @mbridak Process thru black formatter. Add newline="" to file open.
-  - Add contest id to adif out.
-  - Merge pull request #280 from DD5MJ/darc_vhf
-  - Add darc_vhf contest
-- [2025-03-18] @mbridak Update list of contests.
-  - Merge pull request #279 from mbridak/add_ea_majistad_cw
-  - @mbridak Add His Maj King of Spain CW.
-- [2025-03-17] @mbridak change watch string in fldigi qso packet to SRX_STRING
-  - Merge pull request #278 from mbridak/add_ea_rtty
-  - @mbridak Add eadx100 mult.
-  - @mbridak Add newline="" to open statement, windows users getting double CR's at the en...
-  - @mbridak Add EA RTTY, Still needs work on mults.
-- [2025-03-16] @mbridak Added contest specific notes for RandomGram.
-- [2025-03-14] @mbridak Bump and Doc
-  - @mbridak Add call history support to ARRL Field Day.
-  - @mbridak Add remarks on call history
-  - @mbridak Moved
-  - @mbridak Add keys used for each contest.
-- [2025-03-10] @mbridak bump and doc
-  - @mbridak small change of not much note.
-- [2025-03-05] @mbridak Doc and bump
-  - @mbridak skip updating certain things if the window is not active.
-  - @mbridak Not spamming the bandmap with same poll_radio info. Add FM, AM to phone and D...
-- [2025-03-04] @mbridak trim
-- [2025-03-02] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak removed logging data sent to cluster.
-  - Remove debug log info
-  - Merge pull request #277 from mbridak/better_late_than_never
-  - @mbridak Add call history support to ARRL DX. Just in time for it to be over.
-- [2025-03-01] @mbridak Add macros
-- [2025-02-26] Merge pull request #274 from mbridak/toggle_to_run_state_when_auto_cq
-  - @mbridak Switch to a run state when engaging auto cq
-- [2025-02-22] Merge pull request #273 from mbridak/auto_cq
-  - @mbridak Add Auto CQ
-- [2025-02-20] Update _config.yml
-  - Create _config.yml
-- [2025-02-16] @mbridak Add some ALT keys to open/close widgets.
-  - @mbridak make it exec-able.
-- [2025-02-12] @mbridak bump and doc
-  - Merge pull request #272 from alduhoo/alduhoo/contest/rg
-  - Add RandomGram event
-- [2025-02-08] @mbridak typo
-- [2025-02-06] @mbridak removed duplicate error message.
-  - @mbridak Corect logging scope.
-  - @mbridak removed duplicate import.
-  - @mbridak Add script to trim ui files.
-  - @mbridak Bump and Doc
-  - Merge pull request #270 from mbridak/trim_ui_files
-  - @mbridak Trim new elements from UI files, cause people be running old stuff.
-- [2025-02-03] @mbridak Add a donor, Yay donors!
-- [2025-01-29] Merge pull request #267 from mbridak/allow_cluster_passwords
-  - @mbridak Add password field for cluster signin
-- [2025-01-27] @mbridak adjust ft8 adif parse
-  - @mbridak Adjusted ft8 adif parser for general log.
-  - @mbridak add ft8 listener to general logger
-  - @mbridak change cabrillo name. fix scoring.
-  - change testing
-  - Merge pull request #263 from mbridak/add_labre_rs_digi
-  - @update contest list
-  - @mbridak Add Labre RS Digi
-  - Merge pull request #262 from mbridak/update_pop_up
-  - @mbridak Update popup about updates.
-  - @mbridak passing time.
-- [2025-01-26] @mbridak Change bandmap marked color.
-  - Merge pull request #259 from mbridak/more_macros
-  - @mbridak Add more macros
-  - @mbridak Add more macros.
-- [2025-01-25] @mbridak bump and doc
-  - Merge pull request #256 from mbridak/Add_call_history_to_REF
-  - @mbridak Add call history to REF
-  - @mbridak Fix:ratewindow failed to change stats when contest changed.
-  - @mbridak Bump and Doc
-  - @mbridak Correct logwindow update after recalc mults.
-  - Merge pull request #255 from mbridak/Remove_multicast_calls_on_mult_recalcs
-  - @mbridak remove calls to multicast on mult recalcs since there is no interface and causing a crash.
-  - Merge pull request #254 from mbridak/Fix_radio_mode_changes
-  - @mbridak fix mode changes from radio.
-  - @mbridak updated install instructions for ubuntu 24.04
-- [2025-01-24] @mbridak update pic
-  - @mbridak trim fat
-  - @mbridak Fix: f-string quote mismatch in ratewindow.py
-- [2025-01-23] @mbridak Add action to msg_from_main call.
-  - @mbridak Add some msg_from_main calls to rate window.
-  - bump
-  - @mbridak Bump and Doc Rate Window.
-  - @mbridak Add pic of rate window.
-  - Merge pull request #249 from mbridak/Add_Rate_Window
-  - @mbridak Fixed some rate queries.
-  - @mbridak renamed a label.
-  - @mbridak Fix capitalizations.
-  - @mbridak Removed bashing on general logging.
-- [2025-01-21] @mbridak Change db mode to WAL
-- [2025-01-15] @mbridak Fix bug in ADIF output where mode showed as CW-R and not CW.
-  - Merge pull request #248 from mbridak/cw-r_to_cw_in_adif
-  - @mbridak FIX ADIF doesn't like CW-R
-- [2025-01-14] @mbridak error checking, add 10/100 q's per hour.
-  - @mbridak typo
-  - @mbridak get rate window to auto update.
-- [2025-01-13] @mbridak Add Rate Window menu item.
-  - @mbridak Initial class RateWindow
-  - @mbridak Label color
-  - @mbridak Set point size
-  - @mbridak Add ratewindow.ui
-  - @mbridak rtty as dg
-- [2025-01-06] @mbridak Altered RTTY RU UDP ADIF parse.
-- [2025-01-03] @mbridak Forgot to add the fldigi udp qso parser.
-- [2025-01-01] Merge pull request #243 from mbridak/add_arrl_rtty_ru
-  - @mbridak Add ARRL RTTY Roundup.
-- [2024-12-29] Add {LOGIT} macro.
-- [2024-12-15] Merge pull request #241 from awandahl/no_name-general-logging
-  - Update general_logging.py
-  - @mbridak Fixed TAB focus when bandmap is active.
-- [2024-12-14] Merge pull request #239 from mbridak/change_fldigi_qso_detection
-  - @mbridak Bump and Doc
-  - @mbridak Change how we get qso's from fldigi. Instead of watching the qsofile, we watc...
-  - @mbridak remove unneeded class.
-  - @mbridak Add fldigi udp adif settings screen.
-- [2024-12-12] Add a try exception for a unicode decode error
-- [2024-12-11] @mbridak Add RTC to RAC Canada Day, ARRL VHF, ARRL Field Day, ARRL SS, ARRL DX, 10 10
-  - @mbridak Add RTC to IARU HF, IARU Field Day, DARC XMAS, CQ WW, CQ WPX
-- [2024-12-09] @mbridak Add RTC to Winter Field Day, Stew Perry, REF, RAEM, NAQP, LZ-DX, JIDX
-- [2024-12-08] Add RTC to ARRL 10M, Tweaked cabrillo file output.
-  - Changed cabrillo names for Weekly RTTY, CW Ops CWT and K1USN SST.
-  - @mbridak changed cabrillo name from K1USN-SST to K1USNSST
-  - @mbridak changed cabrillo name from cwops-cwt to cw-ops
-  - @mbridak Changed cabrillo name from weekly-rtty to wrt
-  - @mbridak small update to the RTC mult id.
-  - @mbridak Fix: Weekly RTTY mults. Add RTC to Weekly RTTY.
-  - @mbridak trimmed done
-- [2024-12-06] @mbridak add RTC to K1USN
-- [2024-12-05] @mbridak forgot to add arrl 160 to list of contests.
-  - @mbridak cleanup rtc responses
-  - only "K", "KL", "KH0", "KH1", "KH2", "KH3", "KH4", "KH5", "KH6", "KH7", "KH8", "KH9", ...
-  - @mbridak bump and doc
-  - @mbridak black linter changes
-  - @mbridak cleaner xml update
-  - @mbridak rtc for arrl 160
-  - update comment
-  - @mbridak updated pic
-  - @mbridak Update info on options tab.
-  - @mbridak Bump and Doc
-  - Merge pull request #236 from mbridak/Real_Time_Scoring
-  - @mbridak Add rtc settings to dialog.
-  - @mbridak Add RTCService thread and preferences.
-  - @mbridak Add some functions needed for RTC services to text contests.
-  - @mbridak Add RTCService class.
-  - @mbridak Correct description.
-  - Merge pull request #235 from alduhoo/alduhoo/adif/stationCallsign
-- [2024-12-04] Add STATION_CALLSIGN field to ADIF output
-  - @mbridak Some minor edits.
-  - @mbridak No longer true.
-  - @mbridak typo
-- [2024-12-03] @mbridak Add ARRL 160
-  - @mbridak Add fetch_exchange1_unique_count
-  - Merge pull request #234 from mbridak/delete_marked_spots
-  - @mbridak Add button to delete marked spots.
-- [2024-11-30] @mbridak Add online_score_xml generator
-  - Messing around with real time scoring.
-- [2024-11-27] @mbridak Added CAT poll interval.
-- [2024-11-26] @mbridak Changed ESC and CRTL-W functions.
-  - @mbridak bump and doc
-  - @mbridak Trying something new.
-  - @mbridak Set window title after opon.
-- [2024-11-25] @mbridak typo
-  - @mbridak Bump and doc
-  - Merge pull request #228 from mbridak/Fix_RPRT_showing_as_a_mode
-  - @mbridak fix rprt showing as a mode.
-  - Merge pull request #227 from mbridak/Fix_CQWW_Scoring
-  - @mbridak Fix CQWW CW and SSB Scoring.
-- [2024-11-24] @mbridak Bump and Doc.
-  - @mbridak Add ESM to the 10 10 contests.
-  - @mbridak Add ESM and call History to ARRL 10m
-  - @mbridak Add ESM to ARRL VHF
-  - @mbridak Add ESM and Call History.
-  - @mbridak Bump and Doc
-- [2024-11-23] @mbridak Add ESM
-  - @mbridak
-  - @mbridak Bump and Doc
-  - @mbridak Made macros per contest and mode.
-- [2024-11-21] @mbridak Changed read_cw_macros() to read_macros() and edit_cw_macros() to edit_macros()
-  - @mbridak Merged PR from alduhoo setting CW Speed via rigctld, Added ESM and call histo...
-  - @mbridak linter
-  - Merge pull request #220 from alduhoo/alduhoo/cw/speed
-- [2024-11-20] Support setting CW speed via rigctl
-- [2024-11-19] @mbridak Add a Donor.
-  - @mbridak bump and doc
-  - @mbridak Add super secret file.
-  - @mbridak Add Call History
-  - @mbridak Fix Medium speed test. Add ESM.
-  - @mbridak fix advance on space for other_2
-  - @mbridak Add ESM to JIDX.
-  - @mbridak Add ESM to Phone Weekly Test.
-  - @mbridak Add ESM to Stew Perry Topband.
-- [2024-11-18] @mbridak removed un-needed findchild calls.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak bump and doc
-  - Merge pull request #219 from mbridak/218-darc-xmas-crash-when-changing-fields
-  - @mbridak Fix next_field and tab order.
-- [2024-11-17] Merge pull request #217 from dg9vh/darc-xmas
-  - Bugfixing Labels
-  - Bugfixing
-  - Adding DARC XMAS - Contest
-  - @mbridak removed commented out code.
-  - @mbridak Moved lz-dx below k1usn
-  - @mbridak bump and doc changes
-  - @mbridak Run thru black.
-  - Merge pull request #216 from dg9vh/lz-dx-contest
-  - Adding LZ DX Contest
-- [2024-11-15] @mbridak add data to usertext
-  - @mbridak Made checkwindow font bigger and match a little more contrasted.
-- [2024-11-14] @mbridak Documented Call History File usage.
-  - @mbridak Add call history screenshot.
-- [2024-11-12] @mbridak hide history info line when not needed.
-  - @mbridak fix qt version check
-  - @mbridak bump Shhh
-  - @mbridak Had an Oops, better not mention it.
-  - @mbridak bump and doc.
-  - @mbridak Add trapping for bad ipv4 address
-- [2024-11-10] @mbridak bump and Doc.
-  - Merge pull request #213 from mbridak/fixing_flrig_just_a_bit
-  - @mbridak trying to fix flrig just a bit.
-- [2024-11-08] @mbridak removed useless print statement
-  - @mbridak still trying.
-- [2024-11-07] @mbridak flatpak closer but ... No Go.
-  - @mbridak ignore ./flatpak-builder folder
-  - @mbridak trying flatpak again...
-- [2024-11-06] @mbridak Added Call history to ARRL VHF, CQ160, CQWW, StewPerry, Weekly RTTY
-- [2024-11-05] @mbridak bump and doc
-  - Merge pull request #211 from mbridak/session_what_session
-  - @mbridak Provided initial condition for root.
-- [2024-11-03] @mbridak Bump and Doc
-  - @mbridak Add Call History
-  - @mbridak Add Call History to NAQP
-  - @mbridak Fix Call History import
-  - @mbridak Add Call History to WFD
-  - @mbridak Add ESM and Call History to Helvetia.
-  - @mbridak fixed CWT ESM, Add CWT Call History.
-  - @mbridak Clear history_info with clearinputs()
-  - @mbridak Doc options tab
-  - @mbridak Add config options pic.
-  - @mbridak Updated show_key_help
-  - @mbridak Forgot to change the base encoding of the cabrillo.
-  - @mbridak Document the CTRL-= combo.
-  - @mbridak Added RAEM
-- [2024-11-02] @mbridak Bump and Doc
-  - Merge pull request #209 from mbridak/121-call-history
-  - @mbridak add check_call_history
-  - @mbridak Add CTRL = to log without sending ESM text.
-  - @mbridak Add fetch_call_history
-  - @mbridak add functions to support the command buttons.
-  - @mbridak Add menu item to show command buttons.
-- [2024-11-01] @mbridak Save and load use call history flag in the settings.
-  - @mbridak Add "Use Call History" check box.
-  - @mbridak hide the group tab
-  - @mbridak Add function to load a call history file.
-- [2024-10-30] @mbridak removed primary key, adjusted column sizes.
-  - @mbridak Add add_callhistory_items, remove some NOT NULL flags from callhistory table.
-  - @mbridak add_callhistory_item
-  - @mbridak Add an exclude folder.
-  - @mbridak Add delete_callhistory
-  - @mbridak Add create_callhistory_table
-- [2024-10-29] @mbridak contests to add.
-- [2024-10-27] @mbridak Changed when zone is populated in CQ WW.
-  - @mbridak flew too close to the sun...
-  - Merge pull request #206 from mbridak/wayland_allow_undockable_widgets
-  - @mbridak Allow undocking widgets while using Wayland if PyQt6 version is atleast 6.7.1
-  - Merge pull request #205 from mbridak/fix_ssb_when_crossing_10m
-  - Fix ssb modes send to radio when crossing between the 10M boundary.
-- [2024-10-26] Merge pull request #204 from mbridak/contact_info_not_cleared_between_qsos
-  - @mbridak dict received another dict object instead of a copy of the dict object.
-  - @mbridak bump and doc.
-  - @mbridak removed debug print.
-  - Merge pull request #202 from mbridak/drop_beacons_from_bandmap
-  - @mbridak Drop Beacons from bandmap.
-  - Merge pull request #201 from mbridak/couple_personal_annoyances
-  - @mbridak trap a unicode decode error caused by bad telnet data.
-  - @mbridak Clear inputs when seeking to a call from the bandmap via the arrow up and down.
-- [2024-10-25] Merge pull request #196 from mbridak/your_choice_ascii_or_utf
-  - @mbridak bump and doc
-  - @mbridak Add choice of Cabrillos in ASCII or UTF8
-- [2024-10-24] Merge pull request #194 from mbridak/make_cabrillo_use_utf-8
-  - @mbridak bump and doc
-  - @mbridak create Cabrillo files with UTF-8 encoding.
-  - @mbridak doc changes
-  - @awandahl Score dupes as 0 points.
-  - @mbridak selfish commit so I don't have to rerecord.
-  - @mbridak Corrected typo.
-  - Merge pull request #192 from mbridak/forgot_about_the_vfo_window
-  - @mbridak bump and doc.
-- [2024-10-23] @mbridak Forgot to convert the vfo window. Thats how useful that is.
-  - Merge pull request #191 from mbridak/multi-marked_to_single_marked
-  - @mbridak bump and doc
-  - @mbridak Remove previous marked calls when marking the same call.
-- [2024-10-22] Merge pull request #190 from mbridak/too_many_peeps_in_the_club
-  - @mbridak OOpsie
-  - @mbridak remove REF from todo. Update readme.
-  - @mbridak Added ESM to RAC Canada Day. Added French REF.
-- [2024-10-21] @mbridak Bump and doc.
-  - @mbridak Reduced max matches returned to improve performance.
-  - @mbridak trim cruft
-- [2024-10-20] Merge pull request #188 from mbridak/187-widgets-fail-to-update-when-there-is-no-network-connection
-  - @mbridak Got rid of the multicast UDP inter-widget messaging scheme. Using signals and...
-  - @mbridak ReWrote how the widgets interact. I porbably broke a thing or two. Let me know.
-  - @mbridak added ESM to ARRL DX.
-  - @mbridak Resizing headers in the main log window will trigger resizing the focused log headers.
-- [2024-10-19] Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Bump and doc
-  - Merge pull request #186 from mbridak/rewrite_cat_control_be_bold_be_brave
-  - @mbridak Change the way signal emitted after change.
-  - @mbridak Shutdown radio thread before closing.
-  - @mbridak Rewrite cat control to have a fake radio. This should simplify the state of t...
-  - Merge pull request #185 from mbridak/recheck-esm-state-on-run-sandp-toggle
-  - @mbridak Callout contests in list with ESM in bold.
-  - @mbridak Add ESM to ARRL Field Day and Winter Field Day.
-  - @mbridak Removed statement saying ESM only worked in CQ WW.
-  - @mbridak bump and doc
-  - @mbridak Recheck ESM button states when the run/s&p state is toggled.
-- [2024-10-18] removed unneeded print statement.
-  - @mbridak bump and doc
-- [2024-10-17] Merge pull request #182 from mbridak/Fix_marked_spot_time_in_bandmap
-  - @mbridak Fix the time of the marked spot in the bandmap.
-  - @mbridak Add ESM to ARRL SS
-  - @mbridak bump and doc
-  - @mbridak fixed Dupe check.
-  - @mbridak reorder change mode and interface update.
-  - @mbridak resend mode if no RPRT 0 from rigctld.
-  - Change to align with ESM.
-  - @mbridak updated.
-  - @mbridak revert delta time back to 1
-  - @mbridak Doc and Bump.
-  - @mbridak Trimmed.
-  - @mbridak Have the checkwindow not process events while not active. It's a resource hog.
-  - @mbridak Add profiler view.
-  - @mbridak Poll time to delta 2.
-  - speeding up button transitions.
-  - @mbridak Trying a smaller timeout for the rigctlsocket.
-  - @mbridak Nothing to look at.
-- [2024-10-15] @mbridak Increase maximum CW speed to 99...
-  - @mbridak bump and doc
-  - Merge pull request #178 from mbridak/allow_slashes_in_call_check
-  - @mbridak Allow slashes in callsign during ESM check.
-  - @mbridak Add ESM to NAQP, Add RTTY to NAQP.
-- [2024-10-14] @mbridak Add ESM to CQ WPX.
-- [2024-10-13] @mbridak Bump and Doc.
-  - @mbridak Add ESM to CWT.
-  - @mbridak Add ESM to K1USN.
-  - @mbridak Added ESM to the Weekly RTTY.
-- [2024-10-11] @mbridak Moved creation of a dict with keys of input objects in to the MainWindow clas...
-  - @mbridak Made some if's, elif's.
-  - @mbridak Updated 'Keyboard commands' table.
-  - @mbridak Bump and Doc.
-  - Merge pull request #170 from mbridak/Add_ESM_to_CQWWSSB_RTTY
-  - @mbridak Add ESM to CQWW ssb and rtty.
-- [2024-10-10] @mbridak correct ESM images.
-  - @mbridak Add ESM PICS.
-  - @mbridak Changed indent levels for the ESM docs.
-  - @mbridak Document ESM.
-  - @mbridak Bump version and doc ESM.
-  - Merge pull request #169 from mbridak/ESM_or_Redacted_due_to_swear_words
-  - @mbridak Remove unused print statement.
-  - @mbridak Working ESM.
-  - @mbridak Highlight ESM function keys based on state of input widgets.
-- [2024-10-09] @mbridak send self to self.contest.process_esm().
-  - @mbridak Check for ESM, Check if contest has ESM function defined.
-  - @mbridak Add ESM F-key for QSOB4
-  - @mbridak Load and save ESM settings.
-  - @mbridak Add option TAB to configuration menu for ESM opt in and F-Key definition.
-  - @mbridak Add functions to manage color highlighting of a QPushButton.
-- [2024-10-08] @mbridak Update to ARRL SS reccomended exchange macro.
-  - @mbridak Add a couple tool tips.
-  - Merge pull request #167 from mbridak/Change_CW_placeholder_text
-  - @mbridak Fix crash on Tune to spot. Change placeholder text for the CW port for those ...
-- [2024-10-07] @mbridak add ui.xml to ignore file.
-- [2024-10-06] @mbridak Add Station information.
-  - @mbridak Removed duplicate ARRL VHF SEP. Add test for file exists before deleting.
-  - Merge pull request #165 from driechers/pytest
-  - @mbridak Add missing port number to pywinkeyer.
-  - CQ contests syntax errors
-- [2024-10-05] Bugfix: Fixed depricated log function call
-  - main: Made __main__.py importable for testing
-  - Test: Created inital pytestqt test
-- [2024-10-06] @mbridak Removed 60, 30, 17 and 12M from the default list of bands.
-- [2024-10-05] Merge pull request #164 from mbridak/Save_bandmap_aged_timer_in_preferences
-  - @mbridak Store the bandmap spots age timer in the preferences.
-  - @mbridak Doc and Bump
-  - Merge pull request #163 from mbridak/Reselect_contest_after_db_chosen
-  - Force reselction of contest after different DB opened.
-- [2024-10-04] @mbridak removed redundant text.
-- [2024-10-02] @mbridak Bump and doc
-  - Merge pull request #161 from mbridak/Add_wpx_rtty
-  - @mbridak Add CQ WPX RTTY.
-- [2024-10-01] @mbridak Start work on WPX RTTY.
-  - @mbridak Doc update.
-  - Merge pull request #160 from mbridak/Update_splash_screen
-  - @mbridak Extend splash screen use.
-  - Merge pull request #159 from mbridak:Update_key_help
-  - @mbridak Update key help dialog.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - @mbridak Bump and Doc.
-- [2024-09-30] Merge pull request #158 from mbridak/work_on_data_modes
-  - @mbridak Add couple more modes.
-  - Merge pull request #157 from driechers/bugfix_cwt_dupe
-  - Merge pull request #156 from driechers/mst_serial
-  - cwt fixed error on duplicate entry in cwt
-  - MST Removed leading zeros on serial numbers
-- [2024-09-29] @mbridak Corrected Cabrillo generation for CQWWRTTY.
-  - @mbridak Condensed contest list.
-- [2024-09-28] @mbridak Fix Cabrillo and ADIF export for cqwwrtty.
-  - @mbridak bump
-  - @mbridak bump and doc
-  - @mbridak Add RTTY-R, LSB-D, USB-D, AM-D, FM-D, DIGI-U, DIGI-L, RTTYR, PKTLSB, PKTUSB t...
-  - @mbridak Added mode field to log display on general logging.
-  - @mbridak Cleaned up some conditionals, Added more modes to trigger RTTY band/mode field.
-  - @mbridak Added minimum size for 599 fields.
-- [2024-09-25] Merge pull request #154 from mbridak/fix_crash_when_CAT_toggled_to_None
-  - @mbridak Fix odd crash when CAT was set, then changed to None
-  - @mbridak bump and doc.
-  - Merge pull request #152 from mbridak/fix_formatting_on_band_tab
-  - @mbridak Fixed formatting of the configuration band tab.
-  - Merge pull request #143 from awandahl/master
-  - Merge pull request #151 from mbridak/fix_qrz_lookup_crash
-  - @mbridak Fix crash when looking up non existant call with qrz.
-  - Fixed band inconsistencies
-- [2024-09-24] @mbridak Bump and doc
-  - Merge pull request #148 from mbridak/fix_cwt
-  - @mbridak correct sql query.
-  - Track last data mode.
-- [2024-09-23] @mbridak Bump and Doc
-  - @mbridak Send RTTY macro stuff to fldigi when the radio mode is RTTY, USB-D, LSB-D, PK...
-  - @mbridak Add get_mode_list method to poll for supported radio modes. Fixed getting res...
-  - @mbridak tweek to the rtty macros.
-  - @mbridak Add list of modes the radio supports when interface is init'd.
-- [2024-09-22] doc and bump
-  - Merge pull request #146 from mbridak/cq_ww_rtty
-  - Merge branch 'master' into cq_ww_rtty
-  - default to prepend newline.
-  - add macros to rtty
-  - Add class to send tx strings to fldigi.
-  - add macro file for rtty
-- [2024-09-21] fix tab and space movement.
-  - Merge pull request #145 from mbridak/144-crash-when-fldigi-is-running
-  - @mbridak Check for 'NONE' returned from fldigi.
-- [2024-09-20] Add fldigi stuff
-  - fixed adif
-  - fix cabrillo output
-- [2024-09-21] More line breaks
-  - Fixed line breaks
-- [2024-09-20] 599 for rtty
-  - mults
-  - points calc.
-  - removed unused var
-  - trap exception connection error
-  - Validated XML
-  - Updated WARC bands + 4M
-- [2024-09-19] updated
-  - Start work on cq ww rtty
-- [2024-09-17] Add SAC to todo
-  - Don't send empty CW strings, so other software doesn't crash...
-- [2024-09-15] @mbridak bugfix: Fixing an ARRL VHF Cabrillo format error.
-- [2024-09-14] @mbridak BugFix. Starting lookups fail init if no settings.
-- [2024-09-12] @mbridak doc: change message about logging digital modes.
-  - @mbridak bugfix: Fixed WSJT-X MFSK submodes FT4 Q65 & JT9.
-  - @mbridak thin the font.
-- [2024-09-11] @mbridak doc changes.
-  - @mbridak bump
-  - @mbridak Refactor: Removed all the sketchy threaded call lookups. They're now implimen...
-  - @mbridak fix: HamQTH nick and adr_name tags.
-  - @mbridak Add: LookupService class.
-  - @mbridak refactor: cleaned up QRZlookup class. Removed unused parse_lookup
-  - Merge pull request #133 from mbridak/132-something-is-consuming-too-much-cpu-time
-  - @mbridak doc changes
-  - @mbridak bugfix: Fixed high clock cycle usage from the FlDigiWatcher class.
-  - bump
-  - Merge pull request #131 from mbridak/130-hamqth-lookups-seem-broken
-  - @mbridak bugfix: Fixed the HamQTH lookup(), Much cleaner now. Removed parse_lookup()
-- [2024-09-10] @mbridak Removed mapping of FM to PH in the ARRL VHF Cabrillo logs.
-  - @mbridak Bump and doc changes.
-  - @mbridak bump and doc
-  - @mbridak ft8_watcher now used default WSJT-X Multicast address and port.
-  - @mbridak add helper script to update changes.
-  - @mbridak Sync changelog.
-  - @mbridak drop extra debug print statements.
-  - Add FT8 and fldigi stuff to ARRL VHF
-- [2024-09-09] bump and doc
-  - trimmed
-  - Add IARU Fieldday R1 CW and SSB
-  - Add 2 methods to get dxcc in contest.
-  - add iaru r1 fieldday
-- [2024-09-08] bump and doc
-  - Correct n1mm radio info
-- [2024-09-07] fix exchange.
-  - Added info on FT8 and RTTY
-  - Updated note about Data and RTTY.
-- [2024-09-06] bump and doc
-  - add utility script
-  - Add Weekly RTTY
-  - add typing
-- [2024-09-05] bump
-  - dump and doc
-  - trim
-  - Add debug msg
-- [2024-09-04] repurpose the ft8 qso handler to also handle fldigi.
-  - Add class to watch for fldigi qso's in a separate thread.
-- [2024-09-03] Add FT4
-  - Document changes adding FT8 to Field Day.
-  - bump
-  - Add FT8 to ARRL Field Day
-- [2024-09-02] Trapped possible errors with file access.
-  - trapped possible json.dumps errors.
-  - removed redundant check for self.pref.get("contest")
-  - Added json decoding error trapping.
-- [2024-08-31] still trying and failing to build a flatpak.
-  - removed calls to self.database.fetch_mult1_count() and self.database.fetch_mult2_count...
-  - removed fetch_mult1_count and fetch_mult2_count and replaced with a generic fetch_mult...
-- [2024-08-30] add numpy
-- [2024-08-29] start
-- [2024-08-27] updated contests todo list
-  - Doc changes and bump version.
-  - Added Helvetia contest.
-  - Add fetch_mult2_count and fetch_country_count to database class.
-- [2024-08-24] Add parse_udc to ham_utility
-- [2024-08-22] Add splash screen
-  - add loading screen
-- [2024-08-20] Updated prerequisits. Add Mint 22 install recipe. Note about licxcb-cursor0.
-  - Bump and doc changes.
-  - Add K1USN SST
-- [2024-08-17] bump and doc
-  - Fix a stupid bug.
-  - document  changes disallowing floatable dock widgets since Wayland breaks this.
-  - Make dockable widgets not floatable if using Wayland.
-  - Delete not1mm/.vscode directory
-  - Delete not1mm/.DS_Store
-  - update ignore
-  - doc and bump
-  - cruft removal.
-  - removed import of psutil and re, removed unused check_process function.
-  - removed dependency of psutil and re
-- [2024-07-31] doc change
-  - bump
-  - Serial number leading Zeros sent as T in CW.
-- [2024-07-30] .
-- [2024-07-29] doc changes
-  - Merge pull request #123 from mbridak/114-cw-operation-via-flrig
-  - Merge branch 'master' into 114-cw-operation-via-flrig
-  - bump
-  - Set flrig's cw send speed.
-- [2024-07-28] doc changes
-  - bump
-  - Merge pull request #122 from mbridak/114-cw-operation-via-flrig
-  - try number 2 for flrig cw.
-  - testing some ft8 stuff.
-- [2024-07-25] Merge pull request #119 from mbridak/master
-  - Have VFO dock widget handle disconnect/reconnect events of the USB VFO knob more gracefully.
-  - Merge pull request #118 from mbridak/114-cw-operation-via-flrig
-  - dump and doc
-- [2024-07-22] test
-- [2024-07-21] add categories
-- [2024-07-19] Merge pull request #116 from mbridak/111-window-position-location-is-not-saved-on-exit
-  - Add QSettings to re/store window and dock widget states.
-  - width and height a wee bit smaller
-  - Trap value error
-  - doc changes
-  - update version number
-- [2024-07-13] Merge pull request #106 from mbridak/105-app-crashing-sporadically-when-changing-frequency
-  - bump and doc
-  - trap exception
-- [2024-07-12] bump
-  - notyet
-  - Updated Docs
-  - Update base CTY and SCP files
-  - removed utcnow deprication.
-- [2024-06-27] Corrected ADIF contest_id for the Phone Weekly Test.
-  - alt logo
-  - score report update
-- [2024-06-08] slight lateral unimportant update.
-- [2024-06-01] bump and doc
-  - Pad S/N with leading zeros.
-- [2024-05-31] move initial read of macros to after contest is loaded.
-  - correct dropdown menu font.
-- [2024-05-25] point calc change
-  - bump and doc changes
-  - a whoopsie in point calc.
-- [2024-05-22] update
-- [2024-05-16] left out header
-- [2024-05-11] Add Manjaro install recipe.
-- [2024-05-10] Merge pull request #102 from mbridak/101-nonsense-from-rigctrld-causes-a-glitch-in-the-matrix
-  - doc
-  - bump
-  - Add sanity check for vfo data
-- [2024-05-09] bump
-  - Add ICWC Medium Speed Test
-  - reset the snt field label back to default.
-  - doc changes
-  - Add ICWC MST
-  - not important
-  - Added catch post mainloop close crash.
-  - updated ignore file
-  - Not important
-  - Allowed using 599 field for MST contest.
-- [2024-05-02] update
-  - Updated install instructions for Ubuntu 22.04
-- [2024-05-01] bump and doc
-  - Add voice keying thread class.
-- [2024-04-30] typo
-  - bump and doc changes
-  - sent to wrong cat interface
-  - left out radio button setting in settings.py
-  - Allow CW to be sent thru rigctld CAT
-- [2024-04-27] update
-  - doc changes
-  - removed unused import.
-  - Cleaned up dark mode settings.
-- [2024-04-26] restructured.
-  - bump
-  - defaulted the extra windows as false and pref darkmode.
-  - add ubuntu 24.04 install instructions.
-- [2024-04-25] Add install instructions for Fedora 40
-  - bump and doc.
-  - remove unused CAT lib from main.
-  - reorder poll_radio callback
-  - reduce delta time to poll.
-  - doc and bump
-  - Make the log window default to the top of the logger. Cause I want it that way.
-  - Stop the process from consuming 100% of free CPU time.
-- [2024-04-24] Merge pull request #100 from mbridak/99-if-cat-configured-and-no-radio-connected-the-i...
-  - trimmed.
-  - Added 1 second timeout for thread teardown.
-  - move port setup to run function.
-  - thread control
-  - bump and doc
-  - Move CAT into a thread.
-- [2024-04-23] more debug stuff for ft8
-- [2024-04-17] moved ctyfile into the mainwindow object and out of the global variable space.
-  - Add highlight for exact match.
-  - bump and doc.
-  - Cleanup
-  - Stop fsutils/appdata from creating useless .not1mm and .username folder structures on ...
-- [2024-04-16] Merge pull request #98 from ckuhtz/patch-1
-  - looking why we're creating .not1mm folder in the main directory...
-  - typo
-  - Update README.md
-- [2024-04-15] trap OSError if no sound device.
-  - bump and doc
-  - Tighter call matching results.
-- [2024-04-09] doc and bump
-  - window icon
-  - removed unused import
-  - check for portaudio instead of crash boom.
-  - fixed segfault.
-  - Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/not1mm/not1mm/_...
-  - it was Waylands fault.
-  - bump and doc.
-  - removed DockWidgetFloatable from the dock widgets since my wee brain can't figure out ...
-  - Added a minimun size for the lcd digits.
-  - added subwindow defaults to default preference dict.
-  - defaulting bandmap to left
-  - trimmed unused property
-  - updated
-  - doc changes
-  - bump
-  - Check window interface_ip somehow changed. Changed it back.
-  - replaced a qt5 straggler
-- [2024-04-08] bump
-  - Uh Yeah.
-- [2024-04-07] bump and doc.
-  - Add FT8Watcher class.
-  - Add a class to watch for FT8 packets.
-  - add program to inject an ft8 test packet.
-- [2024-04-04] bomp and doc
-  - moved widget init to main init.
-  - Made widgets open state persist.
-  - fixed bare except
-  - remove extra print statements
-  - doc
-  - bump
-  - Add Exchange hints
-  - Add mechanism to display an exchange hint when adding a contest.
-  - check palette exists
-- [2024-04-02] bump and doc
-  - Added lru_cache to callsign lookups.
-  - trim
-  - Add dockwidget featurs
-  - changed another pyqt5 ref to pyqt6
-  - updated made with pill
-  - Qt6
-  - removed frame.
-  - changed label
-  - Migrated to Qt6
-- [2024-04-01] bump and doc
-  - Fixed left docking corner. Fix re-focus callsign field when clicking on check partial call.
-  - doc changes
-  - Corrected logwindow docking.
-  - Fixed vfo and checkwindow dock.
-  - Merge pull request #95 from mbridak/Something-interesting
-  - Add color indicators, poached from kyleboyle
-  - remove for loop. replace with lambda and filter.
-  - linter
-  - Removed un-needed loops and widgets.
-- [2024-03-31] Failed at building a flatpak.
-  - Tried making a flatpak. failed. it wont build numpy...
-- [2024-03-28] a little document rework.
-- [2024-03-27] Removed connection check in bandmap preventing marked calls from appearing.
-  - doc feature.
-  - bump and doc
-  - made checkwindow items clickable.
-  - general edit.
-- [2024-03-26] updated prerequisites
-- [2024-03-25] Added back install recipes.
-  - bump
-  - Applied theme to edit contact dialog.
-  - updated
-  - doc
-  - Add more files to ignore.
-  - Dark mode sorted out. Probably.
-  - excluded junk from being included in the package.
-  - bump and doc
-  - remove Tab focus from sub window elements.
-- [2024-03-24] forgot the background size
-  - It was a wee bit too big.
-  - removed temp debugging print statement.
-  - Merge pull request #93 from mbridak/92-arrow-down-no-longer-gets-you-the-next-callsign...
-  - bump and doc
-  - removed set of curley braces in sql call. removed a self.callsignField.selectAll() call.
-  - linter fodder
-  - reworked paths restoring function to linux clients.
-  - updated
-  - import reorder for linter.
-  - ignore wip
-- [2024-03-23] doc changes
-- [2024-03-22] Linter
-- [2024-03-21] doc changes
-  - trying to fix vfo gui wierdness
-  - linter stuff
-  - fix Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/not1mm/not1...
-  - fix Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/not1mm/not1...
-  - fix broke help dialog
-  - bump
-  - fix TypeError: fromLocalFile(localfile: Optional[str]): argument 1 has unexpected type 'PosixPath'
-  - Merge pull request #91 from kyleboyle/master
-- [2024-03-20] add appdata dep to module meta
-  - correct bandmap dx cluster connectivity based on window state
-  - Merge remote-tracking branch 'upstream/master'
-  - refactoring, updates for cross platform, single process dockable windows
-- [2024-03-19] more darkmode stuff
-  - dark mode stuff.
-  - Merge branch 'play-with-darkmode' into master
-  - Merge pull request #89 from mbridak/88-im-facing-some-lag-while-typing-the-callsign
-  - bump and doc
-  - removed bloat
-  - ignore virt environment folder
-  - more dark stuff
-- [2024-03-18] logging
-  - removed darkdetect lib
-  - cleanup
-  - corrected scene text and line colors.
-  - rm unneeded print
-  - try freq color
-  - drop lib
-  - little better
-  - Add darkdetect lib
-- [2024-03-17] more
-  - Add some libs
-  - it's a start
-  - ignore venv
-  - it's a start.
-- [2024-03-15] bump and doc changes.
-  - Add Save/Fail confirmation dialog when saving ADIF can Cabrillo files.
-  - first cut at windows runtime
-  - Change CWR to CW in the ADIF output.
-- [2024-03-13] bump and doc changes.
-  - Add cq 160 ssb to contest list
-  - Add CQ 160 SSB plugin
-  - Add CQ 160 CW plugin.
-  - Add CQ 160 CW to contest dropdown.
-  - Updated gen_adif() adding pfx tag and cq160 code.
-  - removed useless comment.
-  - Add fetch_mult1_count to database class
-  - Add a couple contests to the todo list.
-- [2024-03-09] updated the help window. still sucks..
-  - Add CTRL-M to Help->Hotkeys
-  - bump and doc
-  - Marked calls not first appear in blue, until worked then red.
-  - removed addmark() changed addspot() to accomodate.
-- [2024-03-07] bump and doc
-  - Add function doc string.
-- [2024-03-06] Merge pull request #85 from arodland/scp-fuzzy-match-v2
-- [2024-03-05] Improved fuzzy matching
-- [2024-03-02] Merge pull request #83 from mbridak/82-bandmap-and-spots-should-work-without-telnet
-  - doc changes.
-  - bump
-  - Added spots marked by main window.
-  - Add CTRL-M for MARKDX multicast message.
-  - only exec icon install code on linux.
-  - update
-  - typo
-  - trim page size
-  - trim imports.
-  - doc changes
-  - trimmed unused imports.
-  - check if comment line returned from scp.
-  - ran thru black.
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - update icon.
-  - add files to ignore.
-  - Merge pull request #81 from arodland/scp-fuzzy-match
-  - Use thefuzz fuzzy matcher for SCP results
-- [2024-02-21] bump and doc.
-  - Monitor for TUNE packets and set external vfo.
-  - rm commented code snippet.
-- [2024-02-20] bump and doc
-  - add decimals to number.
-  - increase visible digits
-- [2024-02-19] bump and doc
-  - replaced depricated UTC code. Tested against Python 3.9
-- [2024-02-16] bump and doc
-  - replaced depricated code
-- [2024-02-15] doc changes
-  - bump
-  - Fixed the mults.
-  - changed string to int
-  - stopped log window from inadvertently changing the mult flags.
-  - changed a string to int
-- [2024-02-14] fixed recalc mults.
-  - removed deprication.
-  - bump and doc changes.
-  - corrected show_mults if you're not in W/VE.
-  - add fetch_arrldx_state_prov_count
-- [2024-02-13] bump and doc change.
-  - Merge pull request #80 from mbridak/79-arrl-dx-cw-not-assigning-points-to-contacts
-  - Corrected point assignment.
-  - Stole a simulant. needs modification.
-- [2024-02-04] Add missing CLUB tag.
-  - Fix cabrillo name, add club tag.
-  - bump
-  - doc changes
-  - updated
-- [2024-02-03] bump and doc.
-  - clean up
-  - add getpacket
-- [2024-02-02] Merge pull request #73 from wvolz/use-multicast-lib
-- [2024-02-01] bump and doc
-  - Merge pull request #77 from mbridak/74-timeout-too-low-for-cat-interface-netrig
-  - timeout back to .5
-  - Merge pull request #76 from mbridak/75-cannot-open-bandmap-window
-  - Quote mismatch in an f-string.
-- [2024-01-30] use multicast lib for other tools/windows, load settings from prefs
-- [2024-01-29] bump and doc pr
-  - Merge pull request #70 from wvolz/logwindow-no-item-fix
-  - logwindow: only call edit if item selected
-- [2024-01-28] bump and doc changes to cabrillo output.
-  - List out station and all ops in the cabrillo Operators field.
-  - Added get_ops()
-- [2024-01-27] bump and doc update.
-  - update
-  - trivial
-  - fix crash if vfo null.
-  - get_unique_band_and_mode returning wrong value.
-- [2024-01-22] Document change and bump version.
-  - Merge pull request #67 from mbridak/66-bandmappy-now-crashes-on-ctrl-g-from-main
-  - crash fix, bandmap.py, string was presented as tuple.
-- [2024-01-21] Merge pull request #65 from mbridak/development
-  - bump
-  - doc fix to get_logged_band
-  - fixed crash in get_logged_band if frequency out of band.
-- [2024-01-18] Added more code documentation.
-- [2024-01-16] Fix possible crash when cabrillo generated without a station call.
-  - doc changes
-  - bump
-  - bump version
-  - add Stew Perry Topband
-- [2024-01-15] bump version
-  - Updated docs
-  - Added check for plugin.
-  - Added the phone weekly test.
-- [2024-01-11] updated with black link and link to HYNEK SCHLAWACK artical.
-- [2023-12-24] Fix bug where no bands showed on firstrun.
-  - doc changes
-  - update version
-- [2023-12-22] black formatter
-  - doc changes
-  - bump
-  - refactored some code.
-- [2023-12-21] rm text file
-- [2023-12-20] removed vhf contests
-  - doc changes
-  - Add arrl vhf jun sep to dropdown.
-  - bump
-  - Add ARRL VHF Jun and Sep
-- [2023-12-19] Doc VHF contest and Band config screen.
-  - add bands configure screenshot
-  - fixed dupe
-  - fix mults
-  - add 902 1296 2300+ bands
-  - cleanup
-  - bump
-  - doc
-  - show only active bands from settings.
-  - fix 1.25 band ssb indicator.
-- [2023-12-18] add bands to pref, add vhf.
-  - add arrl vhf jan
-  - add vhf frequencies
-  - Save and restore band checkboxes
-  - Add Band tab with band checkboxes
-- [2023-12-17] rm arrl 10m
-  - bump
-  - doc changes
-  - add MM and DX mults
-  - fixed show_mults()
-- [2023-12-16] cleanup
-  - add alt text
-  - add arrl 10m
-  - add
-  - update.
-- [2023-12-12] wiki
-- [2023-12-07] needed
-- [2023-12-05] Made the linter happy.
-  - doc changes
-  - bump
-  - remove deprecated code.
-- [2023-12-04] bump
-  - doc changes
-  - fixed get_points()
-  - Add get_points()
-- [2023-12-03] Update list of supported contest
-  - QRP Mult
-  - Updated contest names
-  - bump
-  - doc changes
-  - stx_string and srx_string tags for FD and WFD.
-  - Work on WFD plugin
-- [2023-11-30] doc changes
-  - bump
-  - Add seconds to ADIF timeon tag.
-  - Add ADIF CONTEST_ID tags.
-  - fixed 40m band tag
-  - Added contest_id, fixed SSB mode and submode tags.
-  - remove ADIF code, import common adif function.
-  - Add lib for common contest plugin functions.
-- [2023-11-29] doc changes
-  - bump version
-  - Add BAND to adif export.
-  - add function to calc bandstring for adif.
-- [2023-11-18] typos
-- [2023-11-16] doc
-  - bump
-  - rm pkgutil
-  - fixed missing tag in xml tree.
-- [2023-11-15] walk back deprecation change
-  - bump
-  - updated doc
-  - Made the linter happy.
-- [2023-11-14] DeprecationWarning: 'pkgutil.get_loader'
-- [2023-11-13] Merge pull request #56 from wvolz/bugfix-macos-psutilcrash
-  - fix crash on MacOS related to psutil accessdenied
-  - doc changes.
-  - bump
-  - check_process() True only if python opened file.
-  - Merge pull request #53 from DE8MSH/patch-2
-  - configuration.ui
-- [2023-11-12] Merge pull request #52 from mbridak/48-lookup-not-working
-  - docs
-  - bump
-  - corrected hamqth lookup to return a dict not tuple
-  - trim unused import
-  - add -y option
-  - dev with pipx not fun
-  - doc changes
-  - bump version
-  - Trap TypeError when grid is of None type.
-  - fix indent
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - trap TypeError when value is None.
-  - Merge pull request #45 from DE8MSH/patch-1
-  - main.ui
-- [2023-11-09] add
-- [2023-11-02] doc changes
-  - update verision
-  - missing dependency pyserial
-- [2023-10-31] fixed regex string
-  - switch rebuild script to pipx
-  - bump version
-  - update docs
-  - trap crashes for no xmlrpc interface.
-  - Add method to set radio icon.
-  - Add radio Icon
-- [2023-10-29] combined exceptions
-  - updated data files
-  - updated attribution
-- [2023-10-28] Document PR change. Update version.
-  - Merge pull request #39 from bseidenberg/master
-- [2023-10-27] Fix crash opening windows on systems with zombie processes
-- [2023-10-22] typo.. go figure..
-  - Merge branch 'master' of https://github.com/mbridak/not1mm
-  - update
-- [2023-09-10] Merge pull request #37 from linustolke/allow_connecting_to_rbn
-  - Allow connecting to rbn.telegraphy.de
-- [2023-09-04] update log filename format.
-- [2023-09-03] Merge pull request #35 from mbridak/33-log-window-crashes-when-entering-an-incorrect-number
-  - add safe float function
-  - doc
-  - bump
-  - fixed crash with invalid frequency.
-  - disambiguate frequency column.
-  - document
-  - add accessibility stuff. hopefully.
-  - updated hotkeys dialog.
-  - Added some hopefully screen reader friendly stuff.
-- [2023-09-02] updated
-  - Add freeform CW send field.
-  - Update changelog and readme
-  - Update version
-  - Add freeform CW entry.
-- [2023-09-01] Just some function documentation.
-- [2023-08-28] add some type hints
-  - update
-- [2023-08-25] better method type annotation.
-  - Document code.
-- [2023-08-24] update doc
-  - Add knob pics
-  - Doc and bump
-  - Add date-time stamp to adi and log filenames.
-  - add vfo box
-  - more to do
-  - add update_version script
-  - add update_version.sh
-- [2023-08-21] doc and bump
-  - add RTTY to fakefreq
-  - made bband/mode indicators clickable.
-- [2023-08-19] Add plate
-  - Typo
-- [2023-08-15] incorperated changes from @trapeznikovk
-- [2023-08-14] Update dxlog adding dirty column.
-- [2023-08-11] updated help file.
-- [2023-08-09] bump and doc changes.
-  - update pics
-  - clear telnet column when no match.
-  - order telnet data
-  - Added matching cals from the telnet cluster.
-- [2023-08-07] back to gif
-  - try again
-  - try webm
-  - add
-  - Add VFO
-  - Merge pull request #22 from mbridak/16-change-frequency-in-bandmap
-  - bump and doc
-  - remove
-  - device autodetection and message dialog.
-  - trim
-  - autodetect pico vfoknob
-  - add challenge response.
-  - Add sanity check.
-  - add blinky light.
-- [2023-08-06] animated gif
-  - knob for encoder
-  - Add pico firmware.
-  - better display update.
-  - Mo Betta
-  - Trapped valueerror
-  - trap value error
-  - Add action for VFO
-  - Add vfo to window menu.
-  - typo
-  - add vfo docs
-  - add pic of encoder
-  - add proof of concept. needs massaging.
-  - add vfo ui
-  - bump
-  - updated docs for check window.
-  - Add screenshot of check window.
-  - Add parsing of local log.
-  - Add column names.
-  - add method get_like_calls_and_bands
-- [2023-08-05] Merge pull request #21 from mbridak/20-add-a-check-window
-  - doc changes
-  - bump
-  - removed unused libs
-  - Quit sub window when main app sends HALT.
-  - emit HALT packet when File->Quit
-  - broadcast HALT message when closing.
-  - reduce window size.
-  - Add launch check window function.
-  - Add check window to menu
-  - hide unused columns
-  - removed 2 unused imports
-  - removed ref to unused method.
-- [2023-08-04] add check window app
-  - add window
-- [2023-08-03] scp class
-  - Moved SCP stuff to it's own class
-- [2023-07-29] minor
-  - bump and doc
-  - Add advance to next field on space.
-  - Add YOUTH overlay
-- [2023-07-28] Doc changes
-  - Add NAQP contest plugins.
-  - add NAQP SSSB and CW
-  - added functions to support NAQP
-  - moved name column to middle.
-  - bump
-  - redisplay mults/score after recalculating mults.
-  - advance fields on space.
-- [2023-07-27] check if bandwidth returned is digits.
-  - bump and doc
-  - minor
-- [2023-07-13] update base scp and cty
-  - Bump, doc add of iaru hf
-  - add IARU HF
-  - tweek freq
-  - add fetch_zn_band_mode_count
-- [2023-07-11] Add FM and AM to FD plugin.
-  - bump
-  - Doc changes.
-  - Add mode
-  - Tint already worked.
-  - Add Mode to logwindow
-  - Send worked list to bandmap.
-  - Use Black
-- [2023-07-05] doc the fix
-  - bump
-  - fixed core dump after CTRL-G
-  - trimmed columns
-- [2023-07-02] Add comment.
-  - bump and doc
-  - Reduced columns in the Log Window.
-  - update docs
-  - bunp
-  - Add watch for GETWORKEDLIST.
-  - add request_workedlist method
-  - updated docs
-  - Change work before color.
-  - Add
-- [2023-06-30] bump
-  - corrected score calc.
-  - updated docs
-  - calculate mults.
-  - Add contact band if no CAT
-  - Canada Day points, serial nr / province /territory
-  - starting work on Canada Day
-  - updated add call
-- [2023-06-29] update docs
-- [2023-06-28] doc changes
-  - highlight call in read if already worked on band.
-  - send calls and worked on band list to udp stream.
-  - add method to get call and bands worked.
-  - add testing
-- [2023-06-22] correct version
-- [2023-06-21] bump
-  - More cty work.
-  - cty work
-- [2023-06-20] update donors
-- [2023-06-18] Update issue templates
-  - Fix unchangable RST.
-  - doc changes
-  - bump
-  - Add
-  - Pinned lib notctyparser to >= 26.6.18
-- [2023-06-17] pin
-  - doc changes
-  - Trap ValueError
-  - bump
-  - docstring work
-  - remove
-- [2023-06-16] trim
-  - Add help dialog and menu to update MASTER.SCP
-  - Add menu items.
-  - update
-  - add
-  - Doc changes
-  - bump
-  - send F1-12 button text, not tooltip.
-- [2023-06-15] Update python-package.yml
-  - bump and doc changes
-  - Add help menu for hotkeys
-  - Updated docs
-- [2023-06-14] bump
-  - Doc changes.
-  - Added basic checks to see if contest was defined
-- [2023-06-12] Added quit
-- [2023-06-07] typo
-- [2023-06-03] trivial
-  - more todo
-- [2023-06-02] Add warc bands in bandmap. Add auto cty update.
-- [2023-05-31] add ctyparser
-  - doc changes
-  - bump
-  - updated
-  - trivial
-- [2023-05-30] Change default multicast group.
-  - doc changes.
-  - bump
-- [2023-05-29] update
-  - contributors
-  - doc change.
-  - bump
-  - Hide CATEGORY-OVERLAY if set to N/A.
-- [2023-05-28] Dupe check on TAB
-  - Doc and bump
-- [2023-05-27] doc changes
-  - corrected scoring.
-  - doc and bump
-  - Fixed whacky frequency lengths.
-- [2023-05-26] trying app.setStyle
-  - OOps bug fix.
-  - bump
-  - Removed crappy darkmode code. Got new crappy code.
-  - doc changes
-  - remove
-- [2023-05-25] More docs is good docs.
-- [2023-05-24] document more stuff.
-  - doc changes
-  - updated log level on error.
-  - Corrected cellchange triggering another cellchange
-  - bump and change update
-  - General cleanup
-  - Added n1mm contactdelete packet sending.
-  - removed prettyPrint xml.
-- [2023-05-23] Update docs and bump
-  - Specify multiple n1mm IP:Port Pairs.
-  - convert dialog to new n1mm format.
-  - remove n1mm_ip
-  - add betatest flag
-  - Add
-- [2023-05-22] doc changes
-  - stripped contest name of '-' in xml output.
-  - Added xml fields, reduced network chatter
-  - removed a couple logging lines to make it quieter.
-  - changed output xml format.
-  - More work on contactinfo packets.
-- [2023-05-21] fix crash: failed to check if n1mm object existed.
-- [2023-05-20] Doc changes
-  - got n1mm radio info packets broadcasting.
-  - traped a permission error.
-- [2023-05-19] changed jump to next/prev spot to Up/Down arrow.
-  - updated changes
-  - corrected bandwidth return from flrig.
-  - load up the n1mm class and test small emit packet.
-  - Add logic to save/load new checkboxes.
-  - update docs
-  - Add flags to turn on/off types of packets to emit.
-  - Turn on n1mm tab in config dialog.
-  - Add version checker.
-  - Add n1mm packet sniffer
-  - updated flrig testing doohickies.
-  - got rid of unused var
-  - Added exception for xmlrpc.client.Fault.
-  - Fake flrig connection for testing.
-- [2023-05-18] doc
-  - Merge branches 'master' and 'master' of https://github.com/mbridak/not1mm
-  - reinit CAT if offline.
-  - thank you to KB3ORR for the donation!
-  - Merge pull request #2 from vk6flab/patch-docker
-  - Added Docker support
-- [2023-05-17] Set mode on startup.
-  - Bandmap centers on the VFO after frequency change.
-  - CTRL-G tunes to matching spot.
-- [2023-05-15] CTRL-S to spot current callsign to cluster.
-- [2023-05-13] remove
-  - add
-- [2023-05-12] bump
-  - catch sqlite error when spot has no freq.
-  - made linter happy
-  - doc more changes
-  - PageUp/Down now +/- the cw speed for k1el.
-  - doc changes
-  - removed cruft
-  - add markdownlint.json
-  - updated
-  - Reload system preferences when reconnecting.
-- [2023-05-11] updated required python version.
-  - Updated doc
-  - Was hard to see on dark background.
-  - doc changes
-  - Added calls to change winkeyer speed via xmlrpc.
-  - Add set_winkeyer_speed()
-  - Changing minimum python version to 3.10
-  - band/mode indicator not appearing.
-  - add mainscreen w/ callouts.
-  - Update python-package.yml
-  - Create python-package.yml
-  - Add Main screen with callouts
-  - typo
-  - Fix: missing numpy dep. No CAT freq to bandmap.
-- [2023-05-10] Fix: crash in bandmap. Update docs.
-  - documented Ubuntu installs. You should use Fedora.
-  - fix: crash
-- [2023-05-09] fix: calling pttoff when no CAT
-  - Swapped NextSpot/PrevSpot
-  - reordered a couple elements
-  - add
-  - fix: voice not keying on LSB.
-  - fixed bug voice not keying on LSB.
-  - bump
-  - Add jump to next/prev spots
-  - changed 1 sec timers to udp readyRead().
-- [2023-05-08] bump
-  - update
-  - dark style
-  - fixed font
-  - simplified interface()
-- [2023-05-07] typo
-  - Added bandwidth marker to bandmap.
-  - settings change
-  - doc
-- [2023-05-06] Added a station ID to the multicast packets.
-  - bump and doc
-  - update and add configurations pic
-  - Added cluster filter options to bandmap.
-- [2023-05-05] typo
-  - Bump and Doc
-  - Filled out the stubs.
-  - ADIF and cabrillo
-  - scoring and mults
-  - Add fetch_sect_exists fetch_sect_exists_before_me
-  - Add pic showing sweepstakes parser.
-  - Add reset_label()
-  - Rewrote much of the log window.
-  - Add ARRL SS (not readty yet)
-  - Add other_2_changed()
-  - update
-- [2023-05-04] Changed dupe_type
-  - add reset label
-  - Working on sweepstakes
-  - renamed label
-  - Doc and bump.
-  - Operators line in cabrillo was not pulling info.
-  - fix window title not changing.
-- [2023-05-03] Doc # macro
-  - Add # macro
-- [2023-05-01] added comment to tool tip. added filter command.
-  - Added other 10 10 CW and Phone contests.
-  - Add AR Cluster setting.
-  - bump
-  - Updated changes
-  - Add
-  - forced uppercase in exchange and operator fields.
-  - force uppercase in callsign field
-  - Added show_message_box()
-- [2023-04-29] update bandmap
-  - bump
-  - Added connection button.
-  - fixed rxmarker not updating or removing.
-  - fixed spacing and margins
-  - fixed font in windoiw menu
-  - updated
-  - update
-  - Fix: unnecessary screen updates on UDP packets.
-  - Add environment variable
-  - Add no-name-in-module
-- [2023-04-28] doc bandmap
-  - Clicking on spot in bandmap now tunes radio.
-  - Note bandmap window.
-  - Added multicast broadcast of radio state.
-  - Added UDP multicast, Added RX Indicator.
-  - Add pic of bandmap window.
-  - bump
-  - Add menu item for bandmap.
-  - renamed
-  - Add bandmap code
-  - Zoom works.
-- [2023-04-27] more testing
-  - More work on bandmap
-- [2023-04-26] broke
-- [2023-04-25] just some testing stuff
-  - bump
-  - uppercase inputs
-- [2023-04-24] Updated changes of note
-  - removed old background color from UI
-  - handle edit existing contest if not existing.
-  - add message about ubuntu lts.
-  - Filled out more info defining a plugin.
-  - more things
-  - bump
-  - updated chages of note
-  - Call contest.predupe before the dupe check.
-  - Added predupe() called after callsign changed.
-- [2023-04-23] updated changes of not
-  - bump and doc
-  - started plugin docs. not done.
-  - update
-  - Add EXCH macro
-  - Had columns messed up.
-  - Add fetch_call_exists and fetch_call_count
-- [2023-04-21] removed cloudlog reference.
-  - updated voice
-  - replaced recorded phonetics.
-  - typo
-  - Added section for installing via pip.
-  - Updated macro section.
-  - update
-  - bump
-  - updated
-  - reworked config menu
-  - doc
-  - Add PTT on/off to flrig
-  - trivial
-  - docs
-  - Phrases were mp3 not wav... Converted and resaved.
-  - messing with sample rates
-- [2023-04-20] updated docs
-  - Added sound device selector to config dialog.
-  - cleanup
-  - bump
-  - Added code to edit existing contest parameters.
-  - renamed a label
-  - Added update_contest()
-  - Corrected logwindow column
-  - Add ARRL DX
-- [2023-04-19] adding work on arrl dx
-  - Add column to log window
-  - remove
-  - add ptt info
-  - trim
-- [2023-04-18] update docs
-  - Added phonetics dir. I checked this time.
-  - another ptt bug.
-  - Oops left out ptt off
-  - Add PTT on/off
-  - left out the wav files...
-  - more things to do
-  - updated
-  - typo
-  - documented voice keying.
-  - changed Edit CW Macros to edit macros
-  - Changed Edit CW Macros to Edit Macros.
-  - some crash fixes
-  - more voicekeying files
-  - Add voice phrases.
-  - Voice keying baby steps.
-  - Add NATO phonetic wav files for voice keying.
-- [2023-04-17] playing with sound
-  - cleanup
-  - Update
-- [2023-04-15] Delete python-package.yml
-  - Create python-package.yml
-  - Reworded the Configuration Settings section.
-  - More documentation.
-  - Bump, changed project state from planning to beta
-  - Title change.
-  - corrected tabstops
-  - Title change. Disabled some future tabs.
-- [2023-04-13] Beta
-  - load settings after they are changed.
-  - fixed displayed log columns.
-  - bump and docs
-- [2023-04-12] bump
-  - debug log message
-  - Added dynamic columns.
-  - Added udp task queue
-  - Added link
-  - Updated docs.
-  - Updated docs
-- [2023-04-11] Added list of working contests.
-  - removed wpx rtty since I can't figure out scoring.
-  - Mo Betta.
-  - Doc changes.
-  - oopsie bump
-  - fixed the prefill.
-  - moved NR to field 4 and so sentnr is back at 3.
-  - updated changes.
-  - more linter nonsense
-  - made linter happy
-  - took out print statement.
-  - filled out stubs mirroring whats in cq ww ssb.
-  - correct nr and sentnr
-  - autofill country, cq and itu zones from call.
-  - bump
-  - worked on cw ww
-  - Add fetch_zn_band_count() and others
-  - add cw ww cw and ssb
-  - fix crash when prev contest db has been deleted.
-- [2023-04-10] trim
-  - The always useful about dialog.
-  - update docs
-  - Updated docs
-  - bump
-  - Add
-  - Moved CW keyer and CAT to configure settings.
-  - removed json import.
-  - remove qrz dialog, coved to config dialog
-  - remove loading of config file since it's passed in
-  - Add actionConfiguration_Settings
-  - Add configuration dialog window.
-- [2023-04-06] Added menu item to edit cw macros.
-  - Updated docs.
-  - Add several methods dealing with NR field.
-  - Add JIDX CW and JIDX PH contests.
-  - Display more columns.
-  - Add SNT and SENTNR cw macros.
-  - Updated docs and bump version.
-- [2023-04-05] Add Sect and Exchange1 fields to log window.
-  - fixed fields tab focus order.
-  - fixed bug in get_logged_band()
-  - updated pics
-  - Add cabrillo()
-  - typo
-  - Updated docs
-  - bump
-  - Filled some stubs.
-  - Add get_unique_band_and_mode()
-  - Fixed bug where list wasnt a list and not iterable Send NEWDB message to log window. W...
-  - only show Q's from current contest.
-- [2023-04-04] Update Docs.
-  - add hide_band_mode() to hide unused mode frames.
-  - cleaned up debug
-  - Add cabrillo name, and next field set to other_1.
-  - Tells DB what current contest Nr. is
-  - database now minds current contest.
-  - bump
-  - Defaulting opon to station call if opon blank. Hiding command buttons by default.
-  - Fixed up the ADIF output on General Logging.
-  - Text formatting of station settings.
-- [2023-04-03] update
-  - Force station settings then new contest w/ new db.
-  - Add general logging type.
-  - Add cabrillo categories.
-  - add adif output.
-  - Fixed timedate cell alignment.
-  - updated
-  - Add
-  - Load an existing contest.
-  - Add more cabrillo categories.
-  - change width of window.
-- [2023-03-31] select contest.
-  - Create FUNDING.yml
-  - Saving station information in contest DB.
-  - typo
-  - Add missing psutil to dependencies.
-- [2023-03-30] reset score/mults when db changed.
-  - set window title with current db.
-  - Updated doc w/ add database
-  - bump
-  - Added create New or open Existing databases.
-  - Added a bunch or error checking.
-  - Add menu items for db and contest.
-  - Add filepicker
-  - sanity check for set_band_indicator
-- [2023-03-29] updated
-  - more bandmode frames.
-  - Added 2 more band/mode frames.
-  - add testing folder
-  - updated doc.
-  - updated docs
-  - bump
-  - add new_contest_dialog
-  - add add_contest
-  - add
-- [2023-03-28] Add new contest dialog.
-  - Add WPX RTTY
-  - Added stubs
-  - updated
-  - bump
-  - Updated doc
-  - Add recalculate_mults
-  - Add fetch_wpx_exists_before_me
-  - Added menu to recalculate multipliers.
-- [2023-03-27] bump
-  - update docs
-  - Fixed callsign textfield editing.
-  - add
-- [2023-03-25] update docs
-  - add version import
-  - add variable dupe checking
-  - added dupe and dupe on band.
-  - Moved cabrillo function to plugin.
-  - Add CQ WPX CW plugin.
-  - update doc and bump.
-  - fixed min call length before save. fix cabrillo tag for state-province.
-  - Add adif output.
-  - Add generate adif menu item
-- [2023-03-24] update doc and bump
-  - add debug lines
-  - Added online flag to flrig
-  - Updated docs and bump.
-  - Add autocheck for flrig or rigctld
-  - Changed couple placeholder texts.
-  - fixed name collision.
-  - basic Dupe checking, vfo and mode processing.
-  - Add Dupe indicator
-  - add check_dupe_on_band_mode
-- [2023-03-23] added launch_log_window function.
-  - resized columns.
-  - Add menu item to relaunch log window.
-  - Adjusted logwindow cells for wpx.
-  - Adjusted size
-  - update
-  - Add cabrillo section.
-  - Updated doc
-  - bump
-  - Checks for None type
-  - typo
-  - Added beginning of cabrillo log
-  - Updated Cabrillo name
-  - Add Generate Cabrillo under File menu
-- [2023-03-22] changed cabrillo name
-  - updated docs
-  - bump
-  - updated
-  - set IsRunQSO and IsOriginal swapped qso and mult in status line.
-  - corrected doc string
-  - Set IsMultiplier1 if wpx is unique.
-  - store band in db. set OP to station call on startup. show op and contest in title bar.
-  - truncate band float if decimal is a 0
-  - add get_logged_band()
-  - Set OP to station call on startup.
-  - trim
-  - Nothing of note.
-  - updated prefil to get serial number.
-  - add def get_serial
-- [2023-03-21] bump
-  - show mults/qsos and score at bottom.
-  - add def fetch_qso_count
-  - Corrected input fields. Add def show_qso
-  - Add fetch_points
-  - Add mults/points/score
-  - Add check for points.
-  - Add points function.
-  - call contest prefill
-  - add stub
-  - add interface, prefill etc.
-  - add interface and prefill etc.
-  - add prefill dummy
-  - smaller
-  - tweek
-  - Add wpx count and wpx exists functions to DB.
-  - add debug
-  - add research folder
-- [2023-03-20] Don't log if call < 4, has no digits or no letters
-  - trim.
-  - right click edit added to focused contact window.
-  - add ignores.
-  - set vars
-  - Updated changes section.
-  - updated documentation for editing a contact.
-  - bump
-  - Add edit cell and edit dialog pic.
-  - Added right click for edit dialog.
-  - Added EditContact class and populated the GUI.
-  - Added an editContact class.
-  - Added a fetch by uuid.
-  - Gave names to all the QLineEdit objects.
-  - Set a contrasting placeholder text color.
-  - Add edit contact UI
-- [2023-03-17] add speed var
-  - add right click context menu req.
-  - hooked up the cw speed change widget.
-  - check to see if logwindow running before spawning.
-  - Add check_process method.
-  - Show filtered contacts.
-  - send CALLCHANGED message.
-  - add fetch_like_calls method.
-  - updated
-  - removed
-  - Update README.md
-  - add
-  - Multicast class
-  - Add multicast class import.
-  - typo
-  - moved common multicast code into a class module.
-  - updated docs.
-  - Added some debug logging.
-  - bump
-  - remove watchdog.
-  - Removed file watcher. Add multicast udp messaging.
-  - size adjust
-  - Add multicast UDP server message to update log.
-  - update
-- [2023-03-16] removed vertical header
-- [2023-03-15] Add doubleclick and cell edit events.
-  - update
-  - slight refractor
-  - resize columns and window.
-  - Add checkmark icon.
-  - minor
-  - trim
-  - Add checkmark icon
-  - add
-  - fix typo
-  - Add watchdog dependency
-  - bump
-  - moved startup code.
-  - Launch log window.
-  - took out hard coded path to db
-  - widened the window
-  - Watched for db changes and updates the log display
-- [2023-03-14] add a window
-  - .
-  - add start of log window.
-  - reshuffle imports
-  - Add gnome interface files.
-  - update
-  - Convert string to float before divide.
-- [2023-03-10] start work on saving contact to DB.
-  - Add some default contact values.
-  - Add function calculate_wpx_prefix
-- [2023-03-09] bump
-  - Hooked up the CW macros.
-  - Changed Min Max Default cw speeds for spinner.
-  - update
-  - Show freq/mode for non CAT radios.
-  - Moved network callsign lookup into a thread.
-- [2023-03-08] Fix RTTY mode discovery on startup.
-  - set minimum size for bandmode indicator.
-  - bump
-  - Other uses for call field.
-  - Add RTTY
-  - Updated.
-  - Band indicators
-  - Frequency and mode changes viq the callsign field.
-  - reduced input text font size.
-  - reduced debug noise.
-- [2023-03-07] forgot to include sql filetype in the toml file.
-  - bump
-  - updated dxlog column names.
-  - updated db tester
-  - fixed debug messages.
-  - commands to populate Contests table.
-  - Added tables
-  - Add Database class
-- [2023-03-06] Add docstring... PEP8 Grrrr.
-  - More pylint pep8 stuff. Moved some classes out into their own lib file. Again because ...
-  - Moved some classes into their own lib file.
-  - pylint... Need I say more.
-- [2023-03-02] yup
-- [2023-03-01] updated doc
-  - Update heading pics
-  - bump
-  - Added init_contest and set_tab_prev
-  - implimented Shift-Tab of fields
-  - fixed crash due to no sane default.
-- [2023-02-26] tab key
-- [2023-02-25] reread pref
-  - Add qrz class and settings logic
-  - add qrz settings menu item
-  - add qrz use dialog
-- [2023-02-24] Add keyPressEvent override to process tab and fkey
-  - Added general logging plugin stump
-  - Added cw speed spinbox.
-  - Added reciprocol bearing
-- [2023-02-23] updated showing settings dialog
-  - Added a bunch of settings fields (not used yet)
-  - bump and update.
-  - Add settings dialog. remember window size and pos.
-  - Add settings UI
-- [2023-02-22] add cty_lookup and check_callsign
-  - add bearing/distance with latlon.
-  - add mode and dupe type
-  - add
-  - updated doc cty.dat
-  - bump
-  - add pic for heading and distance.
-- [2023-02-21] updated
-  - Add view menu snapshot
-  - Add edit macro snapshot
-  - bump
-  - Add edit macro dialog.
-  - Added Preference menu item.
-- [2023-02-20] add interface
-  - updated
-  - Started plugins stubs
-  - add
-  - Initial stubbs for contest plugins.
-  - updated doc
-  - bump
-  - fixed debug messages.
-  - Save view states
-- [2023-02-17] Added a dxcc entity database.
-  - Changed project status to planning.
-- [2023-02-16] Added another field.
-- [2023-02-15] Figured out right click on a button.
-  - Updated pic
-  - Updated docs
-  - Connected run/sp radio buttons.
-  - bump
-  - updated docs
-  - Added darkmode qss
-  - added timeout exception on regctld init.
-- [2023-02-14] Add for later
-  - Added XDG paths
-- [2023-02-13] Updated docs
-- [2023-02-12] updated pic
-  - qrz session
-  - updated docs
-  - bump
-  - QRZ, still needs work.
-  - Add preference file
-  - Add a dark mode
-  - Added an OPON dialog.
-  - Updated docs
-  - Added view menu to show and hide onscreen elements
-  - Converted some H and V Box layouts to frames.
-- [2023-02-10] bump
-  - updated
-  - import CAT control lib abnd some stuff.
-  - Add some ham utilities.
-  - Add some dots.
-  - Renamed dotindicators. center alignment for bands.
-  - Add default window size. and others.
-- [2023-02-09] trim
-  - remove
-  - hide crap
-  - Relative reference to images.
-  - Add pyc files.
-  - first commit
+- [2026-12-20] Michael Bridak: @mbridak update UDC parsing placing section File Note into SOAPBOX_HINT.
+- [2026-12-19] Michael Bridak: Merge pull request #778 from df7cb/spotlist
+  - Christoph Berg: Add unified multiplier window
+  - Christoph Berg: Add Spot List window
+  - Christoph Berg: Set contest band and mode category choices from contest
+  - Michael Bridak: Merge pull request #777 from df7cb/hide_worked
+- [2026-12-18] Christoph Berg: Relax tests to allow new UDC files
+- [2026-12-17] Michael Bridak: @mbridak Refine band information handling in contact_info. UDP contact...
+  - Michael Bridak: Merge pull request #776 from df7cb/housekeeping
+  - Michael Bridak: Merge pull request #775 from df7cb/clusterspots
+  - Christoph Berg: Make DX cluster spots clickable and theme their status
+  - Christoph Berg: Centralize theme handling and spot colors in theme.py
+- [2026-12-16] Christoph Berg: Show just one splash message (and faster startup)
+  - Michael Bridak: Merge pull request #773 from mbridak/dont-reset-passband
+  - Michael Bridak: @mbridak Fix set_mode command to use -1 Fixes #772
+- [2026-12-15] Michael Bridak: Update RPM spec version to 26.12.15 and synchronize with pyproject.toml
+  - Michael Bridak: @mbridak Add UDC file for 9A DX Contest with contest details and scoring rules
+- [2026-12-14] Michael Bridak: Merge pull request #770 from df7cb/housekeeping
+  - Christoph Berg: Align spots housekeeping with clock minutes
+  - Christoph Berg: Shut down cleanly on SIGINT and SIGTERM
+  - Christoph Berg: Add the TTC Tuesday's Telegraphy Contest plugin
+  - Christoph Berg: Show the third multiplier mark in the log display
+  - Christoph Berg: Fix the CQ WW RTTY multipliers and exchange boxes
+- [2026-12-13] Michael Bridak: @mbridak fix f-string formatting in MainWindow
+  - Michael Bridak: Merge pull request #769 from df7cb/multis
+  - Christoph Berg: Re-initialise the contest when the station changes
+  - Christoph Berg: Assign separate colors to double and triple mults
+  - Christoph Berg: New action ADD_SPOT: add spot to local bandmap
+  - Christoph Berg: Keep the dupe answer on ContactInfo
+  - Christoph Berg: Score from the logged contact, and store points on spots
+- [2026-12-12] Christoph Berg: Refresh bandmap dupe state when the period changes
+  - Christoph Berg: Give DupeType 5 the contact context
+  - Christoph Berg: Refresh stale spot flags on contest and log changes
+  - Christoph Berg: Simplify spot aging
+  - Michael Bridak: @mbridak add extract_base_callsign function
+- [2026-12-11] Christoph Berg: Normalize modes, derive spot modes, and simplify Cabrillo
+  - Michael Bridak: @mbridak Fix macro epanding incomment formatting in not1mm.spec
+  - Michael Bridak: @mbridak Add build scripts for rpm packaes.
+  - Michael Bridak: @mbridak Fix layout of Band checkbox items in configuration UI
+- [2026-12-10] Michael Bridak: Merge pull request #766 from df7cb/spotslib
+  - Christoph Berg: Restore the callsign SPACE refactor
+  - Christoph Berg: Track marked spots in an IsMarked column
+  - Christoph Berg: Merge origin/master into spotslib
+  - Christoph Berg: Move the spots store into its own library
+  - Michael Bridak: Merge pull request #736 from DJLax5/issue-721-grab-spot
+  - Christoph Berg: Refactor macro editing
+- [2026-12-09] Michael Bridak: Merge pull request #765 from df7cb/macros
+- [2026-12-08] Michael Bridak: Merge pull request #763 from df7cb/test-fixes
+  - Christoph Berg: Add the missing FD-SRR and VHF-TOUR logs and fix their rules
+  - Christoph Berg: Keep FM and NFM distinct when translating to TCI
+  - Christoph Berg: Expect CQ WW's zone in NR as well
+  - Christoph Berg: Update the 6cm and 3cm band tests to the canonical values
+- [2026-12-07] Michael Bridak: Merge branch 'master' into issue-721-grab-spot
+  - Michael Bridak: Merge pull request #761 from df7cb/multis
+  - Michael Bridak: @mbridak Fixes #762
+  - Christoph Berg: Mark new multipliers in the bandmap
+  - Christoph Berg: Apply the prefill data to the entry window and cover it with tests
+  - Christoph Berg: Move the contest prefill hooks onto prefill_contact
+- [2026-12-06] Christoph Berg: Spell IsMultiplier3 consistently with other fields
+- [2026-12-05] Christoph Berg: Allow selecting which spots to show in bandmap and cluster windows
+  - Christoph Berg: Gather the contact data into ContactInfo before the contest rules
+- [2026-12-03] Michael Bridak: Merge branch 'master' of http://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak Fix ESM not working as expected Fixes #759 Refactor mousePres...
+- [2026-12-02] Michael Bridak: Merge pull request #760 from df7cb/debug
+- [2026-12-01] Michael Bridak: Merge pull request #757 from mbridak/speed-up-checkwindow
+  - Michael Bridak: @mbridak speed up  CheckWindow performance. optimize super_check for i...
+  - Michael Bridak: Merge pull request #756 from mbridak/rv6fx-VHF-SHF-improvements
+  - Michael Bridak: @mbridak changes from rv6fx, VHF/SHF improvements: Bandmap freeze fix ...
+- [2026-11-28] Michael Bridak: Update version to 26.11.28 and modify changelog entries for clarity
+  - Michael Bridak: @mbridak Fixed bandmap not expiring old spots.
+- [2026-11-27] Michael Bridak: @mbridak Fix spot management in BandMapWindow for improved performance...
+- [2026-11-25] Michael Bridak: Merge pull request #750 from microphonon/CQWW
+  - Mike Hasselbeck: fix logging bug
+  - Michael Bridak: @mbridak Update send_score method to use dynamicresults instead of scoreinfo
+  - Michael Bridak: @mbridak Enable broadcast for radio_socket in N1MM class
+  - Michael Bridak: @mbridak Fix crash on close with cluster window.
+- [2026-11-23] Christoph Berg: Add Misc menu item for debug logging in selected modules
+  - Michael Bridak: Merge pull request #749 from df7cb/udc
+  - Christoph Berg: Label every entry box when FrameText leaves a label out
+  - Christoph Berg: Use the declared entry boxes in the report and exchange actions
+  - Michael Bridak: @mbridak Update UDC file support for MacOS in user manual
+  - Michael Bridak: Merge pull request #748 from df7cb/udc-multis
+  - Christoph Berg: Check for a loaded contest before reading macros
+  - Christoph Berg: Drop KHz suffix from Freq column header
+  - Christoph Berg: Move OK1WC Memorial from a plugin to a shipped UDC
+- [2026-11-22] Christoph Berg: Accept both UDC band spellings in one reader
+  - Christoph Berg: Identify a contest by its definition's basename
+  - Christoph Berg: Score the UDC multiplier rules
+  - Christoph Berg: Build the Cabrillo QSO line from a CabrilloString
+- [2026-11-21] Christoph Berg: Read .sec section lists by explicit file name
+  - Christoph Berg: Score contests from a PointsRules declaration
+- [2026-11-20] Christoph Berg: Load contests from UDC files, and ship the Silent Key Memorial
+  - Christoph Berg: Read and validate UDC files, and build a contest from one
+  - Christoph Berg: Document the class-based plugin and the named entry window
+- [2026-11-19] Christoph Berg: Fill the declared columns and validate the multiplier mapping
+  - Christoph Berg: Add optional per-box key-binding contexts
+  - Christoph Berg: Remove the legacy entry-window layer and make SPACE per-box
+  - Christoph Berg: Migrate the last entry-window shapes to named fields
+  - Christoph Berg: Migrate the two-box entry-window contests to named fields
+  - Christoph Berg: Migrate the three-box contests and derive the lookup/ESM fields
+  - Michael Bridak: @mbridak Fix: Prevents undocked windows from clearing their display fl...
+  - Michael Bridak: @mbridak Fix: Segfault on quit when TCI is enabled (VFO window's TCI c...
+  - Michael Bridak: @mbridak Fix: Ensure check window database is accessible before updati...
+  - Michael Bridak: @mbridak spider cluster command to show WWV information
+  - Michael Bridak: @mbridak improve parse DX data and update cluster type handling. Fix D...
+- [2026-11-18] Christoph Berg: Drive ESM from UDC's QsoErrorString
+  - Christoph Berg: Migrate the special all-four contests to named fields
+  - Christoph Berg: Migrate the standard entry-window contests to named fields
+  - Christoph Berg: Migrate the pilot contests to named entry fields
+  - Christoph Berg: Build the entry window from the contest's fields
+- [2026-11-17] Christoph Berg: Refactor space and tab handling
+  - Michael Bridak: @mbridak Fix: Include soapbox lines in Cabrillo. fixes Cabrillo and fi...
+- [2026-11-14] Michael Bridak: Merge pull request #745 from df7cb/contest-discovery
+  - Christoph Berg: Build the contest picker from discovered contests
+- [2026-11-13] Michael Bridak: Merge pull request #743 from df7cb/contest-refactor
+  - Christoph Berg: Run black on all files touched
+  - Christoph Berg: Drop the adapter for unconverted contest modules
+  - Christoph Berg: Convert the general-logging modes to the contest base class
+  - Christoph Berg: Convert the UKEI, WIA Remembrance and Winter Field Day contests to the...
+  - Christoph Berg: Convert the Trans-Tasman contest to the contest base class
+  - Christoph Berg: Convert the grid-exchange contests to the contest base class
+  - Christoph Berg: Convert the RSGB contests to the contest base class
+- [2026-11-12] Christoph Berg: Convert the weekly tests to the contest base class
+  - Christoph Berg: Convert the John Moyle Field Day contest to the contest base class
+  - Christoph Berg: Convert the VHF/UHF contests to the contest base class
+  - Christoph Berg: Convert the REF pair to the contest base class
+  - Christoph Berg: SSA MT: convert the Manadstest pair to classes
+  - Christoph Berg: SAC: convert the Scandinavian Activity Contest pair to classes
+  - Christoph Berg: JIDX: convert the CW and phone contests to classes
+  - Christoph Berg: IARU: convert the Region 1 Field Day pair and IARU HF to classes
+  - Christoph Berg: RDXC: convert the Russian DX Contest to a class
+  - Christoph Berg: RDA: convert the Russian District Award contest to a class
+  - Christoph Berg: RAEM: convert the Ernst Krenkel Memorial contest to a class
+  - Christoph Berg: PACC: convert the Dutch PACC contest to a class
+  - Christoph Berg: NA Sprint: convert the Sprint pair to classes
+  - Christoph Berg: NAQP: convert the three North American QSO Party contests to classes
+  - Christoph Berg: Oceania: convert the two Oceania DX contests to classes
+  - Christoph Berg: EU: convert six assorted European contests to classes
+  - Christoph Berg: ES: convert the four Estonian contests to classes
+  - Christoph Berg: EA: convert the three URE contests to classes
+  - Christoph Berg: DARC: convert the three plugins to classes
+  - Christoph Berg: CWops sprints: convert the five plugins to classes
+  - Christoph Berg: CQ WW VHF: convert the plugin to a class
+  - Christoph Berg: CQ WW: convert the CW, SSB and RTTY plugins to classes
+  - Christoph Berg: CQ 160: convert the two plugins to classes
+  - Christoph Berg: RAC Canada Day: convert the plugin to a class
+  - Christoph Berg: QSO parties: convert the three plugins to classes
+  - Christoph Berg: ARRL Field Day: convert the plugin to a class
+  - Christoph Berg: ARRL single-band: convert the three plugins to classes
+  - Christoph Berg: ARRL VHF: convert the three plugins to classes
+  - Christoph Berg: ARRL SS: convert the two plugins to classes
+  - Christoph Berg: ARRL DX: convert the two plugins to classes
+  - Christoph Berg: contest: write the Cabrillo name as the ADIF CONTEST_ID
+- [2026-11-11] Christoph Berg: contest: make the entry window's TAB order and space handling declarative
+  - Christoph Berg: ARI: convert the 40/80 and DX plugins to classes
+  - Christoph Berg: AGCW QRP: convert the plugin to a class
+  - Christoph Berg: AADX: convert the two All Asia DX plugins to classes
+  - Christoph Berg: 10-10: convert the four sprints to classes
+  - Christoph Berg: contest: declare the sent exchange and expand it through process_macro
+  - Christoph Berg: contest: answer questions about a call (contact_info)
+  - Christoph Berg: contest: declare the multipliers and answer the dupe/mult questions
+  - Christoph Berg: tests: pin versions after the plugin module is imported
+- [2026-11-10] Christoph Berg: contest: identify a contest by its Cabrillo name
+  - Christoph Berg: contest: use the Cabrillo names the sponsors actually expect
+- [2026-11-09] Christoph Berg: contest plugins: share a ContestBase class and convert CQ WPX
+  - Michael Bridak: Merge pull request #740 from microphonon/ss_bandmap
+  - Michael Bridak: Merge pull request #723 from DJLax5/issue-445-export-dialog
+  - Mike Hasselbeck: fix main
+  - Michael Bridak: Merge branch 'master' into issue-445-export-dialog
+  - Mike Hasselbeck: bandmap for SS
+  - Michael Bridak: Delete .github/workflows/python-package.yml
+  - Michael Bridak: @mbridak Fix: Add support for DARC VHF exchange format in ADIF generation
+  - Michael Bridak: @mbridak disable socket draining in rigctld_command Fixes #738
+- [2026-11-08] DM7HB: Fixed contests: Now accepts the filename in export
+  - DM7HB: Add: Ask for the log export file name with a save dialog (#445)
+- [2026-11-06] Michael Bridak: Merge pull request #735 from DJLax5/fix-voice-samplerate
+  - DM7HB: Bandmap: Show spots as hints in the callsign field space grabs them
+  - DM7HB: Add audio resampling and play-back at the native sampling rate of the desired o...
+  - DM7HB: Bandmap: skip dupes when on action NEXT_SPOT and PREV_SPOT
+  - DM7HB: Bandmap: move the worked check into is_dupe()
+- [2026-11-05] Michael Bridak: Merge pull request #732 from DJLax5/issue-717-band-memory
+  - Fabian: Removed Preference.save in the update band memory
+- [2026-11-04] Michael Bridak: Merge branch 'master' of http://github.com/mbridak/not1mm
+  - Michael Bridak: Merge pull request #725 from DJLax5/issue-719-cq-freq
+  - Michael Bridak: Merge pull request #728 from DJLax5/issue-717-band-memory
+  - Michael Bridak: Merge pull request #727 from DJLax5/issue-722-utc-clock
+  - DM7HB: Adds a UTC clock to the top right of the main window
+- [2026-11-03] Michael Bridak: Merge pull request #726 from DJLax5/issue-718-spot-dx
+  - Michael Bridak: Merge pull request #731 from df7cb/new-spots-clear-freq
+  - Christoph Berg: Make "new spots clear frequency" configurable
+  - Michael Bridak: Merge pull request #730 from df7cb/contest
+  - Christoph Berg: tci: the CW test expects the wrong command for sending text
+  - Christoph Berg: Cabrillo name of EUHFC is EUHFC
+  - Christoph Berg: tests: add the contest log corpus, its generator and its runner
+  - Christoph Berg: US contests: in-area scoring and the empty section
+  - Christoph Berg: VHF and distance contests: the band and mode multipliers
+  - Christoph Berg: Award, DX and activity contests: the DXCC models and the prefixes
+  - Christoph Berg: European HF contests: the stored exchange, the geographic points and the prefill
+  - Christoph Berg: SAC: match the entities cty.dat actually stores
+  - Christoph Berg: AADX contests: work out the duplicate before re-scoring, and guard the lookups
+  - Christoph Berg: 10-10 contests: read the logged exchange, not the entry field
+  - Christoph Berg: REF contests: the multiplier model and the stragglers
+  - Christoph Berg: ARI contests: scoring, prefixes and the 40-80 Cabrillo name
+  - Christoph Berg: JIDX contests: score only JA-DX contacts, and the Cabrillo category
+  - Christoph Berg: NAQP and the CW activity tests
+  - Christoph Berg: URE (Spain) contests: the exchange, EF0F and the multipliers
+  - Christoph Berg: SSA Manadstest: the multiplier key and a locator crash
+  - Christoph Berg: DARC contests: the DOK and prefix multipliers, and re-scoring duplicates
+  - Christoph Berg: ERAU (Estonia) contests: the ES-only rule and the dupe windows
+  - Christoph Berg: RSGB and UK contests: credit, modes and the multiplier model
+  - Christoph Berg: WIA and VK contests: the dupe windows, the prefixes and the Oceania points
+  - Christoph Berg: IARU contests: multipliers once per band, and the entrant's own zone
+  - Christoph Berg: ARRL contests: contest credit, multipliers and the mode/band tables
+  - Christoph Berg: CQ contests: fix the country, QTH and band multipliers
+  - Christoph Berg: plugin_common: round-trip the station callsign through ADIF
+  - Christoph Berg: ham_utility: add band_mhz_of() to normalise a stored band
+  - Christoph Berg: database: make the period duplicate window half-open
+  - Christoph Berg: plugin_common: read a contact's own time for a windowed dupe rule
+  - Christoph Berg: plugin_common: share the ADIF import and the Cabrillo/EDI export
+- [2026-11-01] DM7HB: Band buttons: remember last frequency per band, mode and VFO (#717)
+  - DM7HB: Store CQ frequency on F1 Key and Click, adds  switch to S&P on QSY option
+  - Michael Bridak: Merge pull request #724 from DJLax5/issue-715-cabrillo-crash
+  - DM7HB: Removed my call to a generic one
+  - Michael Bridak: Merge pull request #711 from rxcomm/na-sprint
+  - DM7HB: Fix Cabrillo export crash on QSO without exchange (#715)
+  - DM7HB: Make SPOT_DX key action use MainWindow.spot_dx (#718)
+- [2026-10-30] Michael Bridak: Merge pull request #709 from microphonon/statistics
+  - Mike Hasselbeck: add CTY ZN breakdown
+- [2026-10-29] Michael Bridak: Merge pull request #708 from microphonon/qso_party
+- [2026-10-28] Mike Hasselbeck: fix qso parties
+  - mbridak: @mbridak Fix: Enable socket draining and improve logging format in rigctld_co...
+- [2026-10-27] Michael Bridak: @mbridak Fix: Add additional indexes to improve database query performance
+  - Michael Bridak: @mbridak Fix: Add drain_socket method to toss stale data.
+- [2026-10-26] Michael Bridak: @mbridak Fix: Add support for {VOICE0} macro to trigger voice memory 0
+  - Michael Bridak: @mbridak Fix: Add is_floatable method to validate float conversion for...
+- [2026-10-23] Michael Bridak: Merge branch 'master' of http://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak Fix: Add online_score_xml to WAG plugin fixes #702
+- [2026-10-18] Michael Bridak: @mbridak Fix: update Cabrillo timestamp handling and improve location formatting
+- [2026-10-17] Michael Bridak: @mbridak Fix: Cabrillo output formatting for multiple county lines.
+- [2026-10-11] Michael Bridak: @mbridak Fix: frequency in Cabrillo QSO field.
+- [2026-10-05] Michael Bridak: @mbridak Fix: ADIF output for CQP. Fixes #695
+  - Michael Bridak: @mbridak Fix: ADIF contest name to preferred enumerated value.
+  - Michael Bridak: @mbridak Adjust CW place holder text to make it clear that it's not an...
+- [2026-10-02] Michael Bridak: @mbridak fix: EditContact dialog had no theme applied.
+  - Michael Bridak: @mbridak made contact edit and edit keys dialogs modal so they would a...
+- [2026-10-01] Michael Bridak: @mbridak fix: exclude DX from spc count. Fixes #694
+  - Michael Bridak: @mbridak Enhance exchange handling for county lines in CQP Cabrillo format
+  - Michael Bridak: @mbridak correct exchange for CQP.
+  - Michael Bridak: @mbridak Update main.py to supress 59/9 insertions for CQP.
+  - Michael Bridak: Implement feature X to enhance user experience and optimize performance
+- [2026-09-27] Michael Bridak: @mbridak Fix: ESM flow for outside NA. Other suppoprting code. CQ WW R...
+  - Michael Bridak: @mbridak Added link to SwiftKeyer.
+- [2026-09-25] David R Andersen: This commit adds support for a new contest, the NA Sprint. Rules for...
+- [2026-09-24] Michael Bridak: Merge pull request #690 from rxcomm/retransmit-corrected-call
+  - David R Andersen: ran black not1mm test . on this branch
+- [2026-09-20] Dave: Apply corrected-call-before-QRZ/TU to all remaining ESM plugins
+  - Dave: Apply corrected-call-before-QRZ/TU to CWT plugin
+  - Dave: Add option to resend corrected callsign before QRZ/TU in Run-mode ESM
+- [2026-09-19] Michael Bridak: @mbridak Fix: update score report fields for contest and operator information
+- [2026-09-18] Michael Bridak: Merge branch 'master' of http://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak Add send n1mm score packet.
+  - Michael Bridak: @mbridak Fix: quotation marks inside f-srtring.
+- [2026-09-11] Michael Bridak: Merge pull request #687 from chibondking/contactinfo-zone-key
+  - CJ Johnson: contactinfo: fix the key so CQ zone actually reaches the packet
+- [2026-09-10] Michael Bridak: Merge pull request #686 from chibondking/contactinfo-continent-prefix
+  - CJ Johnson: Remove stray editor swap file committed by mistake
+  - CJ Johnson: contactinfo: send the real Continent and CountryPrefix
+  - Michael Bridak: @mbridak Refactor dialog handling to use exec() instead of open() for modal behavior
+- [2026-09-07] Michael Bridak: Merge pull request #681 from Cryptems-Industries/fix-iaru-fieldday-r1-scoring
+  - Leif Preuß: fixed output of 0 to 000 to conform to iaru rg 1 fd cabrillo logging rules
+  - Leif Preuß: added option for automatic test discovery
+  - Leif Preuß: fixed wrong multiplier calculation for iaru fd r1
+- [2026-09-06] Michael Bridak: Merge pull request #680 from microphonon/cwo
+  - Mike Hasselbeck: fix Cabrillo formatting
+- [2026-09-05] Michael Bridak: remove flatpak file
+  - Michael Bridak: Merge pull request #678 from df7cb/adif-callsign
+  - Christoph Berg: Fix /P callsigns in adif export
+- [2026-09-03] Michael Bridak: @mbridak Add gen_edi function to plugin_common. removed the 3 differen...
+  - Michael Bridak: @mbridak fix: timestamp in EDI export in ta_vhf_uhf_contest
+  - Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak fix: reduce timeout for HamQTH API requests to 1s, willy test...
+- [2026-09-02] Michael Bridak: Merge pull request #677 from sblanchard/master
+  - sblanchard: fix: MST ft8_handler no longer logs a lone received serial as the name
+  - sblanchard: fix: CWO ft8_handler reads SRX_STRING and never leaks the previous exchange
+  - sblanchard: Merge upstream mbridak/master (PR #4): callbook timeout 2s, v26.9.2
+  - sblanchard: Merge pull request #3 from sblanchard/ft8-handler-cw-sprints
+  - mbridak: @mbridak Reduce callbook lookup timeout from 10 seconds to 2.
+  - sblanchard: Add ft8_handler to CWT, SST, MST and CW Open plugins
+- [2026-09-01] mbridak: Add script to automate flatpak update process
+- [2026-08-31] Michael Bridak: Fix handling of SentNr and NR in EDI output; enhance bandinMHz mapping tests
+  - Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak Add NAC VHF contest
+  - sblanchard: Merge pull request #2 from mbridak/master
+- [2026-08-30] Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak CWO plugin: improved contact variable handling
+- [2026-08-28] Michael Bridak: @mbridak correct cabrillo name in ukei-dx
+  - Michael Bridak: Merge pull request #673 from ra0sms/add-rda-contest
+  - ra0sms: Add RDA Contest plugin
+- [2026-08-26] Michael Bridak: Merge pull request #672 from mbridak/add-CQP
+  - Michael Bridak: @mbridak Add California QSO Party plugin and UI updates.
+  - Michael Bridak: @mbridak Update schwaben add ESM, adjust advance_on_space configuration
+- [2026-08-25] Michael Bridak: @mbridak Update Catppuccin color definitions and adjust CheckWindow ba...
+- [2026-08-24] Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: @mbridak More Portuguese updates.
+  - Michael Bridak: @mbridak Update dupe checking logic and improve band point validation in CQ WW VHF
+  - Michael Bridak: @mbridak Correct spelling of Majestad.
+  - Michael Bridak: @mbridak remove redundant language.
+  - Michael Bridak: @mbridak Some Portuguese corrections.
+- [2026-08-23] Michael Bridak: @mbridak Add CQ WW VHF
+  - Michael Bridak: @mbridak Add DARC Schwaben
+  - Michael Bridak: Merge pull request #670 from mbridak/add-rsgb-beru
+  - Michael Bridak: @mbridak fix: improve code readability and update exchange hint
+- [2026-08-22] Michael Bridak: @mbridak first try adding rsgb beru
+- [2026-08-21] Michael Bridak: Merge pull request #669 from mbridak/Fix-bandmap-marked-spots-disappearing
+  - mbridak: @mbridak Fix: marked spots retention.
+- [2026-08-20] mbridak: @mbridak Add Portuguese language support for Brazil and Portugal
+  - mbridak: @mbridak Fix: light mode band indicators. Refactor font weight.
+- [2026-08-19] Michael Bridak: Merge pull request #665 from mbridak/fix-adif-import
+  - mbridak: @mbridak Handle both OperationalError and IntegrityError in exec_sql_commit method
+  - Michael Bridak: Merge pull request #664 from mbridak/add-wpx-to-stats
+  - mbridak: @mbridak Add WPX statistics to the stats window
+  - Michael Bridak: Merge pull request #663 from mbridak/improve-voice-keying
+  - mbridak: @mbridak Refactor voice keying logic to improve handling.
+- [2026-08-18] mbridak: @mbridak Update UI elements in bandmap and cluster windows to use icons inste...
+  - mbridak: @mbridak Add Catppuccin Latte theme for light mode.
+  - mbridak: @mbridak Add Catppuccin Mocha theme to fix dark mode handling on Gnome.
+  - mbridak: @mbridak disable darkmode in gnome.
+- [2026-08-17] Michael Bridak: Merge pull request #661 from mbridak/660-font-cluster
+  - mbridak: @mbridak Add cluster window font resize buttons.
+  - mbridak: @mbridak Fix: main window title.
+- [2026-08-16] mbridak: @mbridak Fix:  The tray icon and other stuff sometimes persisted after quit.
+- [2026-08-15] mbridak: @mbridak Fix: clusterwindow always opened at program lanch.
+- [2026-08-14] Michael Bridak: Merge pull request #658 from mbridak/language-translations
+  - mbridak: @mbridak Refactor plugin interfaces to use Qt translation for labels
+  - mbridak: @mbridak Add initial translations.
+  - mbridak: @mbridak Add internationalization support and language preferences
+- [2026-08-13] Michael Bridak: Merge pull request #656 from mbridak/add-rdxc-contest
+  - mbridak: @mbridak Add RDXC contest.
+- [2026-08-12] mbridak: @mbridak Update installation instructions for Flatpak support
+  - Michael Bridak: Merge pull request #655 from mbridak/flatpak
+  - mbridak: @mbridak Generate flatpak.
+  - mbridak: @mbridak Test is running as flatpak and don't do the xdg menu stuff.
+  - mbridak: @mbridak Add DBus access.
+- [2026-08-11] mbridak: @mbridak Add portaudio module with build configuration and source URL
+  - mbridak: @mbridak Update Flatpak configuration: bump runtime and base versions, adjust...
+  - Michael Bridak: @mbridak Add build script and update Flatpak configuration for not1mm
+  - Michael Bridak: Merge pull request #654 from mbridak/add-trans-tasman
+  - Michael Bridak: @mbridak Add Trans Tasman contest support and update UI
+  - Michael Bridak: @mbridak Update EXCHANGE_HINT to use "#" for John Moyle Field Day and ...
+  - sblanchard: Merge pull request #1 from mbridak/master
+- [2026-08-10] Michael Bridak: Merge pull request #653 from mbridak/john-moyle-field-day
+  - Michael Bridak: @mbridak Add JOHN MOYLE FIELD DAY plugin
+- [2026-08-09] Michael Bridak: Merge pull request #650 from IonixV/master
+  - Michael Bridak: Merge pull request #652 from mbridak/add-oceania-dx
+  - Michael Bridak: @mbridak Add Oceania DX CW and SSB plugins.
+  - Lane Thompson: Merge branch 'master' into master
+- [2026-08-08] Michael Bridak: Merge pull request #651 from mbridak/649-not1mm-2687-crashes-after-sen...
+  - Michael Bridak: @mbridak Fix: Update datetime parsing to handle timezone information i...
+  - Lane Thompson: Fix formatting of the code of conduct header
+- [2026-08-07] Michael Bridak: @mbridak Add imp_adif import to multiple plugins.
+  - Michael Bridak: Merge pull request #647 from Koji-Kawano/all_asia
+  - JG3LLB: All Asia DX contest 1st commit
+- [2026-08-06] Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: Update version to 26.8.6 and refresh changelog with recent changes
+  - Michael Bridak: Merge pull request #645 from df7cb/band
+  - JG3LLB: Merge branch 'master' into all_asia
+- [2026-08-05] Christoph Berg: Consolidate band/frequency conversion into a single source-of-truth table
+  - Michael Bridak: Merge pull request #644 from df7cb/spotdx
+  - Christoph Berg: Move SPOTDX to clusterwindow.py
+  - JG3LLB: temporary commit for All Asia
+- [2026-08-04] Christoph Berg: Remove some dead variables
+  - Michael Bridak: @mbridak add 3hr band/mode dupe check to rd contest.
+- [2026-08-03] Michael Bridak: @mbridak RD-Contest Update cabrillo function: enhance mode handling an...
+  - Michael Bridak: Merge pull request #641 from mbridak/rd-contest
+  - Michael Bridak: @mbridak Update WIA Remembrance plugin: enhance scoring logic and clar...
+  - Michael Bridak: Merge pull request #640 from df7cb/clusterwindow
+- [2026-08-02] Michael Bridak: @mbridak Maybe Fix: update TCI sendcw method to use cw_macros command ...
+  - Michael Bridak: @mbridak Fix: maybe Add: send cw_macros_stop command in stopcw method
+  - Michael Bridak: @mbridak Fix: self assigned variable in rsgb-iota
+  - Michael Bridak: Merge pull request #639 from df7cb/euhfc
+  - Christoph Berg: Fix more Cabrillo names and enable online scores
+  - Christoph Berg: Online scoring for EUHFC
+- [2026-08-01] Michael Bridak: Merge pull request #638 from sblanchard/add-tci-support
+  - sblanchard: docs: record cw_msg signature confirmed working on live AetherSDR
+  - sblanchard: docs: note TCI rig control support in changelog
+  - sblanchard: Wire TCI into vfo.py, fix online staleness, add missing send_cat_string stub
+  - sblanchard: test: add fake TCI server for integration testing
+  - sblanchard: Correct stale RTTY mode expectation in plan Task 4 test
+  - sblanchard: feat: wire TCI backend into radio dispatch, settings, and UI
+  - sblanchard: feat: add TciCAT backend implementing the CAT contract over TCI
+  - sblanchard: fix: release socket/timer on their own thread after close(), fix backoff d...
+  - sblanchard: feat: add TCI websocket client with state cache
+  - sblanchard: feat: add TCI protocol parsing and mode translation
+  - sblanchard: docs: fix TCI handshake doc overclaim, wrong comment, and stat rounding
+  - sblanchard: Add TCI probe and record live AetherSDR handshake
+  - sblanchard: Ignore .superpowers scratch directory
+  - sblanchard: Correct TCI port to 50001 to match the AetherSDR under test
+  - sblanchard: Add implementation plan for TCI CAT backend (phase 1)
+  - sblanchard: Add design spec for TCI support (AetherSDR compatibility)
+- [2026-07-31] Michael Bridak: @mbridak Remove extra European HF Championship contest entry from contests.sql
+  - Michael Bridak: @mbridak Add WIA Remembrance contest support and update UI for new contest entry
+- [2026-07-30] Michael Bridak: Merge pull request #636 from mbridak/add-hadx
+  - Michael Bridak: @mbridak Add HADX contest support and update UI for new contest entry
+- [2026-07-28] Christoph Berg: Create a Cluster window
+  - Michael Bridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - Michael Bridak: Merge pull request #635 from mbridak/cqws
+  - Michael Bridak: @mbridak Add CQWS contest option to new contest UI
+  - Michael Bridak: @mbridak Add CQ World Scout plugin
+  - Michael Bridak: Merge pull request #634 from df7cb/cat-ri
+  - Christoph Berg: Refactor RI macro CAT functions
+  - Michael Bridak: Merge pull request #633 from ivica3730k/master
+  - Ivica Matic: feat: add European HF Championship contest
+- [2026-07-27] Michael Bridak: Merge pull request #632 from df7cb/rigctld-lock
+  - Christoph Berg: Protect rigctld_command with a lock
+  - Christoph Berg: Add rotator actions
+  - Christoph Berg: Rotator: Add rotate 30° left/right buttons
+- [2026-07-26] Michael Bridak: Merge pull request #631 from df7cb/actions
+  - Christoph Berg: Add actions to increment/decrement report and exchange
+  - Christoph Berg: Action names need to be UPPER CASE
+  - Michael Bridak: Merge pull request #630 from ivica3730k/master
+  - Ivica: fix: properly select VFO from rigctld
+  - Michael Bridak: @mbridak Fix: RSGB IOTA call history.
+  - Michael Bridak: Merge pull request #628 from df7cb/hotkey-help
+  - Michael Bridak: Merge branch 'master' into hotkey-help
+  - Michael Bridak: Merge pull request #626 from df7cb/operator
+  - Michael Bridak: Merge pull request #627 from df7cb/radio-race
+  - Michael Bridak: Merge pull request #625 from df7cb/nesteddocks
+  - Christoph Berg: Build Hotkeys help window from actual key bindings
+- [2026-07-25] Christoph Berg: Make OPON an action and connect it to Ctrl+O
+  - Christoph Berg: Move current operator to preferences
+  - Christoph Berg: Initialize rig_control.cat earlier
+  - Christoph Berg: Set MainWindow dock option AllowNestedDocks
+- [2026-07-24] Michael Bridak: @mbridak Update Python version requirement to 3.11, 3.10 EOL in October.
+  - Michael Bridak: @mbridak Refactor datetime handling to use UTC. Combined nested if sta...
+  - Christoph Berg: Fix corruption of current_contest after changing settings
+- [2026-07-23] Michael Bridak: Merge pull request #623 from df7cb/contestnr
+- [2026-07-21] Christoph Berg: Synchronize VFOs
+- [2026-07-20] Michael Bridak: Merge pull request #621 from df7cb/sync-vfos
+- [2026-07-19] Michael Bridak: @mbridak Fix: Replace slashes in current_op with dashes for file path consistency
+- [2026-07-18] Michael Bridak: Merge pull request #619 from df7cb/edit-keys
+- [2026-07-17] Michael Bridak: @mbridak Remove unused import of dumps from json in __main__.py
+  - Christoph Berg: Save bandmap zoom level in preferences
+- [2026-07-16] Michael Bridak: Merge pull request #618 from df7cb/preferences
+  - Christoph Berg: Refactor lookupservice setup
+  - Christoph Berg: Move preferences handling into a single place
+- [2026-07-14] Christoph Berg: Configure key bindings in a new Edit Keys dialog
+- [2026-07-13] Michael Bridak: Merge pull request #616 from df7cb/refactor-rigctld
+- [2026-07-12] Michael Bridak: Merge pull request #615 from df7cb/bandmap-zoom
+  - Christoph Berg: Fix bandmap zoom on 160m
+- [2026-07-11] Michael Bridak: @mbridak Add MacOS classifier to project metadata
+- [2026-07-10] Michael Bridak: Merge pull request #614 from df7cb/database-race
+  - Christoph Berg: Fix race condition opening the database
+- [2026-07-07] Christoph Berg: Refactor rigctld methods and align PTT state across CAT backends
+- [2026-07-06] Michael Bridak: Create AGENTS.md
+- [2026-07-05] Michael Bridak: Merge pull request #613 from df7cb/cat-classes
+  - JG3LLB: Fix: Handle float format frequency responses in certain rigctld emulators
+  - Michael Bridak: GitBook: Update content
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+- [2026-07-04] Michael Bridak: Merge pull request #610 from ivica3730k/master
+  - Ivica Matic: fix: remove unecessary cleanup for pr
+  - Ivica Matić: fix: check for audio interface availability on startup - guard the ui… (#1)
+  - mbridak: @mbridak Fix: lz-dx points, Oddly the dict was accessed as a list...
+- [2026-07-03] Christoph Berg: Split CAT class into three separate for flrig, rigctld and fake
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Add cabrillo stub to ta vhf uhf to prevent crash.
+  - Michael Bridak: GitBook: Update content
+  - mbridak: @mbridak Fix contest name casing and improve error handling in New Contest dialog
+- [2026-07-02] Michael Bridak: Merge pull request #606 from df7cb/commit
+  - Christoph Berg: Add "commit" parameter to exec_sql_commit
+- [2026-06-29] Michael Bridak: Merge pull request #603 from dawkagaming/dawkagaming-patch-1
+  - dawkagaming: Update the metainfo file
+- [2026-06-25] Michael Bridak: Merge pull request #602 from Egco2811/feature/ta-vhf-uhf-contest
+  - Egco: run black
+  - Egco: implemented edi export, reverted freq changes
+  - Egco: Merge branch 'mbridak:master' into master
+  - mbridak: @mbridak Fix: unresponsive interface after loading call history file.
+  - Egco: changed dummy frequencies to match the default turkish 70cm and 2m bands
+  - Egco: adjusted sent received fills to fit the FM format
+  - Egco: renamed the file to match the .ui file
+  - Egco: added ta_vhf_uhf contest
+- [2026-06-23] Michael Bridak: Merge pull request #600 from df7cb/database
+  - Christoph Berg: Fixup: Simplify database queries
+- [2026-06-22] Michael Bridak: Merge pull request #599 from df7cb/ok1wc
+  - Michael Bridak: Merge pull request #598 from df7cb/database
+  - Christoph Berg: Add OK1WC Memorial Contest
+- [2026-06-21] Michael Bridak: @mbridak Fix: Ignore errors when reading utf8 history files and exclud...
+- [2026-06-20] Michael Bridak: Refactor: Clean up code and improve readability in darc_vhf.py
+- [2026-06-17] Michael Bridak: @mbridak Add app icon for macos.
+  - Michael Bridak: Add JetBrains Mono font to various UI elements in main.ui
+  - Michael Bridak: Update version to 26.6.17 and fix changelog entries for recent changes
+  - Michael Bridak: Fix XML syntax by closing <family> tags in configuration.ui
+- [2026-06-16] Michael Bridak: Add script to automate version updates in pyproject.toml and version.py
+  - Michael Bridak: Remove outdated version update script
+  - Michael Bridak: Update version to 26.6.16.1 in version.py and pyproject.toml; add scri...
+  - Michael Bridak: @mbridak Add {PREVCALL} macro.
+  - Michael Bridak: @mbridak fix is_it_dark function to return a bool value instead of None.
+  - Michael Bridak: @mbridak Add font weight property to UI files for consistency
+  - Michael Bridak: @mbridak Get rid of the font warning.
+  - Michael Bridak: Update version to 26.6.16, fix SQL queries in StatsWindow, and add changelog entry
+  - Michael Bridak: @mbridak Fix SQL queries in StatsWindow to include more CW modes.
+- [2026-06-15] Christoph Berg: Simplify database queries
+- [2026-06-14] mbridak: Update version to 26.6.14.1, add changelog entry for PR #591, and reflect changes in README
+  - Michael Bridak: Merge pull request #591 from df7cb/trayicon
+  - Christoph Berg: Set tray icon earlier
+  - Michael Bridak: @mbridak Changes the app name on MacOS from Python to Not1MM.
+  - Michael Bridak: @mbridak Add a MacOS specific dependancy.
+  - mbridak: Update version to 26.6.14 and fix dependency name in changelog and README
+  - mbridak: Fix dependency name for adif-io in pyproject.toml
+- [2026-06-13] mbridak: @mbridak Update EXCHANGE_HINT for clarity in EUDX plugin
+- [2026-06-11] mbridak: Add EUDX contest entry to Not1MM user manual
+  - mbridak: Update version to 26.6.11 and add EUDX contest entry to changelog and README
+  - mbridak: Remove greeting from SOAPBOX_HINT in EUDX plugin
+  - mbridak: @mbridak Add EUDX
+  - mbridak: Add additional assertions for module imports in CQ WW CW plugin
+- [2026-06-09] mbridak: Update version to 26.6.9.1 and add changelog entry for sound device check
+  - mbridak: Handle multiple exceptions in voice keying stream
+  - mbridak: Update version to 26.6.9 and document recent changes in changelog and README
+  - mbridak: @mbridak prevent {} macros from cycling PTT in CW mode.
+  - mbridak: update scp and cty
+  - mbridak: Remove D-Bus notification helper implementation from notification.py
+  - Sunguk Lee: Bypass installing dbus-python on non linux platform
+- [2026-06-08] mbridak: Lets try that again
+  - mbridak: Bump version to 26.6.8.1 in version.py and pyproject.toml
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Remove dbus-python libglib2.0-dev and libdbus-1-dev from installatio...
+  - Michael Bridak: Merge pull request #589 from d3m3vilurr/bypass-dbus-on-windows
+  - mbridak: Update installation requirements in INSTALL.md and README.md to include libgl...
+  - mbridak: Bump version to 26.6.8 in version.py and pyproject.toml
+  - mbridak: Remove version constraint for dbus-python dependency
+- [2026-06-07] mbridak: @mbridak Bump version to 26.6.7.1 and update changelog and README for recent changes
+  - Michael Bridak: Merge pull request #585 from df7cb/cluster-rate
+  - Michael Bridak: Merge pull request #586 from df7cb/rig-timeout
+  - Christoph Berg: Allow more time for rig connection
+  - mbridak: @mbridak Bump version to 26.6.7 and update changelog and README for ADIF generation fix
+  - Christoph Berg: Process all pending spots every cycle
+  - Michael Bridak: Merge pull request #584 from mbridak/583-stroke-character-in-call-prev...
+  - mbridak: @mbridak Fix ADIF filename generation to replace '/' with '-' in callsign and...
+- [2026-06-05] Michael Bridak: Merge pull request #582 from microphonon/manual_edits
+  - Mike Hasselbeck: Attempt to fic not1mm.pdf merge conflict
+  - mbridak: Bump version to 26.6.5.1 in version.py and pyproject.toml
+  - Michael Bridak: Merge pull request #581 from mbridak/580-adif-import-bug
+  - mbridak: Update changelog and README to document fixes for ADIF import bugs
+  - mbridak: Fix ADIF import frequency handling and improve logging for missing frequencies
+  - mbridak: Add temp.txt to .gitignore to exclude temporary testing files
+  - mbridak: @mbridak Fix typo in method name for showing message box during ADIF import
+  - mbridak: Update version to 26.6.5 and document recent changes in changelog and README
+  - Michael Bridak: Merge pull request #579 from mbridak/new_notifications
+  - mbridak: Enhance error handling with message boxes and improve voice keying functionality
+- [2026-06-03] Mike Hasselbeck: edits to the user manual
+- [2026-06-02] mbridak: Add D-Bus notification support for Linux and clean up code
+- [2026-06-01] mbridak: Update changelog and README to document recent changes
+  - mbridak: Bump version to 26.6.1 in version.py and pyproject.toml
+  - mbridak: Remove debug print statement from process_esm function
+- [2026-05-31] mbridak: Update version to 26.5.31 and document recent changes in changelog and README
+  - Michael Bridak: Merge pull request #577 from mbridak/576-small-bug-command-buttons
+  - mbridak: Fix command button state handling in MainWindow class
+- [2026-05-30] mbridak: Update DX-Pedition plugin documentation: clarify ESM mode behavior and add us...
+  - mbridak: Update version to 26.5.30 and document recent changes in changelog and README
+  - mbridak: Enhance DX-Pedition plugin: manage previous call state and improve button log...
+- [2026-05-29] mbridak: Remove debug print statement from receive method in BandMapWindow class
+  - mbridak: Bump
+  - mbridak: Kinda broke logins. So fixed that.
+  - mbridak: Update version to 26.5.29, refactor bandmap.py for improved performance.
+- [2026-05-28] mbridak: Update version to 26.5.28 and enhance changelog and README with recent changes
+  - mbridak: Alter ESM behaviour for dxpedition.
+- [2026-05-27] mbridak: Add new cloud icon images: blue, grey, and update green and red icons
+  - mbridak: Add blue and grey server icons to MainWindow and update server icon logic
+- [2026-05-25] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Remove extensive comments and test calls from PACC plugin
+- [2026-05-23] Michael Bridak: Merge pull request #572 from heldis/master
+  - Heldis: Fix config and user data directories creation on Linux
+- [2026-05-22] mbridak: Update version to 26.5.22, add DXPedition plugin details to documentation, an...
+  - Michael Bridak: Merge pull request #571 from mbridak/570-dxpedition-log
+  - mbridak: Initialize contest plugin by setting it to running state
+  - mbridak: Add DXPEDITION option to new contest UI and implement DX-Pedition logging plugin
+- [2026-05-20] mbridak: Update version to 26.5.20 and document recent changes in changelog and README
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Changed  CAT status icons.
+  - Michael Bridak: Merge pull request #569 from heldis/master
+  - Heldis: Update ES Field Day to 120m total and ES LL KV dupe interval to 15m
+- [2026-05-13] mbridak: Update version to 26.5.13 and document recent changes in changelog and README
+- [2026-05-12] Michael Bridak: Merge pull request #567 from df7cb/preserve-marked
+  - Christoph Berg: Don't let telnet spots overwrite MARKED spots
+- [2026-05-11] mbridak: Update version to 26.5.11 and document recent changes in changelog and README
+  - Michael Bridak: Merge pull request #566 from mbridak/528-editing-text-in-the-qso-exchange-box
+  - Michael Bridak: Merge pull request #565 from microphonon/cwtab
+  - mbridak: Refactor text handling in MainWindow to restore cursor position after text modification
+  - mbridak: Clarify text change handling and clean up conditional formatting in MainWindow
+  - Mike Hasselbeck: fix more typos in manual
+  - Mike Hasselbeck: fix typos in manual
+  - Mike Hasselbeck: even more manual edits
+  - Mike Hasselbeck: more manual edits
+  - Mike Hasselbeck: edited user guide
+  - Mike Hasselbeck: edits to the cw configuration tab
+- [2026-05-09] mbridak: Add metainfo.xml for desktop application configuration
+- [2026-05-08] mbridak: Update version to 26.5.8 and enhance changelog and README with recent changes
+  - Michael Bridak: Merge pull request #563 from mbridak/525-rework-pacc
+  - Michael Bridak: Merge branch 'master' into 525-rework-pacc
+  - mbridak: Add ui.xml to .gitignore
+  - mbridak: Remove ui.xml and add pull_master_to_branch.md to .gitignore
+  - Michael Bridak: Merge pull request #562 from dawkagaming/patch-1
+  - Dawid Kulas: Added keywords for the .desktop file
+- [2026-05-07] mbridak: add instructions for pulling master into branch
+  - mbridak: Merge remote-tracking branch 'origin/master' into 525-rework-pacc
+  - mbridak: Add Dutch contest logic to points calculation
+  - Michael Bridak: Merge pull request #561 from microphonon/dual_mode_VFO_bump
+  - Mike Hasselbeck: fixed typo
+  - Mike Hasselbeck: VFO bump depends on mode
+  - Mike Hasselbeck: Merge branch 'dual_mode_VFO_bump' of https://github.com/microphonon/n...
+  - mbridak: Add call history support.
+  - Mike Hasselbeck: select VFO step depending on mode
+  - Michael Bridak: Merge pull request #560 from mbridak/530-wrong-checkpartial-hilighting...
+  - mbridak: Fixed telnet spots check in the checkwindow.
+- [2026-05-06] Michael Bridak: Merge pull request #559 from microphonon/bumpVFO
+  - Mike Hasselbeck: restore deleted text from manual
+  - mbridak: Update version to 26.5.6.1 and document configuration changes in changelog and README
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: used trim_ui.sh to remove what should be normal stuff.
+  - Michael Bridak: Merge pull request #557 from microphonon/notdark
+  - mbridak: prep
+  - Mike Hasselbeck: Keyboard control to bump VFO frequency
+  - mbridak: Merge branch 'master' into 525-rework-pacc
+  - Mike Hasselbeck: Edits for light background UI window
+  - mbridak: Update version to 26.5.6, add recent changes to changelog and README
+  - mbridak: Update not1mm.pdf with latest changes
+  - Michael Bridak: Merge pull request #556 from df7cb/bandmap-menu
+- [2026-05-05] mbridak: Update version to 26.5.5, fix crash in cabrillo generation in changelog and README
+  - Michael Bridak: Merge pull request #553 from mbridak/552-after-installing-latest-updat...
+  - mbridak: Fix mode comparison logic in cabrillo function across multiple plugins
+- [2026-05-04] mbridak: Update version to 26.5.4 and enhance changelog and README with recent changes
+  - Michael Bridak: Merge pull request #549 from df7cb/mark-cq
+  - Michael Bridak: Merge pull request #548 from df7cb/cut-numbers
+  - Michael Bridak: Merge pull request #547 from df7cb/khz
+  - Michael Bridak: Merge pull request #551 from mbridak/550-cabrillo-qso-line-cw-mode
+  - mbridak: Refactor CW mode handling in Cabrillo format for multiple plugins
+- [2026-05-03] Christoph Berg: Add context menu on bandmap spots
+  - Christoph Berg: Remember CQ frequencies
+  - Christoph Berg: Send serials with CW cut numbers
+- [2026-05-02] Christoph Berg: Remove padding around bandmap scroll area
+  - Christoph Berg: Convert bandmap to kHz
+  - Michael Bridak: Merge pull request #545 from df7cb/cwstepping
+  - Christoph Berg: Configurable CW stepping
+- [2026-05-01] Michael Bridak: Merge pull request #544 from mbridak/541-vfo-window-with-white-backgro...
+  - mbridak: Change LCD number color from white to green in VfoWindow
+- [2026-04-30] Michael Bridak: Merge pull request #543 from df7cb/degrees
+  - Michael Bridak: Merge pull request #542 from df7cb/icon
+  - Christoph Berg: Show rotator azimuth in dock window title
+- [2026-04-29] Christoph Berg: Set desktop file name so icon is shown in task bar
+- [2026-04-27] mbridak: Update not1mm.pdf with latest changes
+  - Michael Bridak: Merge pull request #540 from df7cb/bandmap-worked
+  - Christoph Berg: Add worked stations to bandmap and teach it about bands
+- [2026-04-26] mbridak: Updates for release.
+  - Michael Bridak: Merge pull request #536 from df7cb/stats-sort-bands
+  - Michael Bridak: Merge pull request #535 from df7cb/focus
+  - Michael Bridak: Merge pull request #534 from df7cb/stop-all
+  - Michael Bridak: Merge pull request #537 from df7cb/dupe-red
+  - Michael Bridak: Merge pull request #538 from df7cb/macro-spacing
+  - Michael Bridak: Merge pull request #532 from df7cb/cwstep
+  - Michael Bridak: Merge pull request #531 from df7cb/cwspeed
+  - Michael Bridak: Merge pull request #529 from TnxQSO-Admin/feature/ssa-mt
+- [2026-04-25] Christoph Berg: Color callsign red on dupes
+  - Christoph Berg: Fix space between adjacent macros
+  - Christoph Berg: Sort bands in Stats window
+  - Christoph Berg: Prevent rotator, dxcc and zone windows from stealing focus
+  - Christoph Berg: Make ESC (the key and the button) stop CW and the rotator
+  - Christoph Berg: Support rotating to long-path direction
+  - Christoph Berg: PgUp/PgDown change CW speed by 2 wpm
+  - Christoph Berg: Keep self.cw.speed and self.cw_speed.value() in sync
+- [2026-04-22] TnxQSO: Add SSA Månadstest (SSA MT) contest plugin for CW and SSB
+- [2026-04-14] mbridak: Remove RAC official stations and update ADIF generation to use PACC
+  - mbridak: @mbridak Update version to 26.4.14, fix changelog and README for stroke chara...
+  - Michael Bridak: Merge pull request #526 from mbridak/524-stroke-character-in-station-c...
+  - mbridak: @mbridak Fix filename generation in Cabrillo logs to replace '/' with '-' in ...
+- [2026-04-08] mbridak: Update version to 26.4.8, enhance documentation, and add AGCW QRP contest support
+  - Michael Bridak: Merge pull request #522 from mbridak/agcw-qrp
+  - mbridak: Refactor AGCW QRP plugin: remove unused member variable and streamline database queries
+  - mbridak: Update PyPI download badges in README.md for improved visibility
+- [2026-03-21] mbridak: Refactor NR formatting and clean up unused imports in AGCW QRP plugin
+  - mbridak: Update accessible name for member number and enhance SentNr formatting in AGCW QRP plugin
+  - mbridak: Refactor QSO Points and update hints in AGCW QRP plugin
+- [2026-03-18] mbridak: Add AGCW QRP contest support from Michael Hartje DK5HH and update UI for new contest entry
+- [2026-03-15] mbridak: @mbridak Add Dutch PACC contest to supported contests list in documentation
+- [2026-03-13] mbridak: Bump version to 26.3.13 in version.py and pyproject.toml
+  - Michael Bridak: Merge pull request #513 from mbridak/489-is-it-possible-to-add-pacc-contest
+  - mbridak: @mbridak Add Dutch PACC contest support and update documentation
+  - mbridak: Clarify RSGB IOTA exchange type description in contest exchanges documentation
+- [2026-03-11] mbridak: Add supported contests list to README
+  - mbridak: @mbridak Update version to 26.3.11 and document recent changes in changelog and README
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Add RSGB IOTA and update contest lists in documentation
+  - Michael Bridak: Merge pull request #512 from mbridak/rsgb-iota
+  - mbridak: @mbridak Update multiplier calculation in scoring logic
+  - mbridak: Refactor scoring logic and improve IOTA reference formatting in points calculation
+  - mbridak: @mbridak Generate correct cabrillo
+  - mbridak: Merge remote-tracking branch 'origin' into rsgb-iota
+  - mbridak: Format SentNr to uppercase in cabrillo output
+  - mbridak: Add response from Tom Wagner addressing previous email concerns
+- [2026-03-10] mbridak: Add closing remark to correspondence with Tom Wagner
+  - mbridak: Clarify interoperability limitations with N1MM in README and add corresponden...
+- [2026-03-09] mbridak: Update changelog. Bump version for ADIF fix.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Enhance documentation with index support and clarify contest logging details
+- [2026-03-06] Michael Bridak: Merge pull request #507 from trgosk/feature/fix-adif-import
+  - trgosk: Fix ADIF Import
+- [2026-03-03] mbridak: Update version to 26.3.3, refresh changelog and README with recent pull requests
+  - Michael Bridak: Merge pull request #506 from ki4mcw/rover-logic
+  - ki4mcw: added logic around roving
+- [2026-03-02] mbridak: Add Rove dialog for editing rover location and UI integration
+- [2026-02-25] mbridak: Update version to 26.2.25 and refresh changelog and README with recent pull requests
+  - Michael Bridak: Merge pull request #504 from ki4mcw/qso_party_rst+county
+  - ki4mcw: QSO Party draft 1.1
+- [2026-02-24] Michael Bridak: Merge pull request #502 from ki4mcw/qso_party_sn+county
+  - Michael Bridak: Merge pull request #503 from ki4mcw/fix-window-close-pref-update
+  - ki4mcw: fix window close pref update
+- [2026-02-23] ki4mcw: qso party 1st draft
+- [2026-02-22] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm into rsgb-iota
+- [2026-02-21] Michael Bridak: Merge pull request #500 from ki4mcw/fix_dupe_indicator
+  - ki4mcw: fix_dupe_indicator
+- [2026-02-20] mbridak: Add known issues section to user manual
+  - mbridak: Add known issues section to README.md
+- [2026-02-16] mbridak: Merge remote-tracking branch 'origin/master' into rsgb-iota
+  - mbridak: Update version to 26.2.16 and reflect recent changes in changelog and README
+  - Michael Bridak: Merge pull request #498 from csibbitt/fix_slash_crash
+- [2026-02-15] Chris Sibbitt: Fix crash when there is a / in an editted macro
+- [2026-02-13] mbridak: Update installation instructions in README and INSTALL.md for clarity
+- [2026-02-11] Michael Bridak: Merge pull request #497 from natersoz/natersoz/fix_darwin_vfo
+- [2026-02-10] Nat Ersoz: black not1mm/vfo.py
+  - Nat Ersoz: On Darwin, fix USB device rummaging stall
+- [2026-02-06] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm into rsgb-iota
+- [2026-02-04] mbridak: Update version to 26.2.4 and add entry for space weather command handling in changelog
+  - mbridak: Update publication date in user manual to February 2026
+  - Michael Bridak: Merge pull request #494 from microphonon/master
+  - mbridak: Remove debug print statements and commented-out code in BandMapWindow.
+  - Michael Bridak: Merge pull request #495 from mbridak/spaceweather
+  - mbridak: Add space weather command handling and update UI title
+  - MicroPhonon: Add files via upload
+- [2026-01-31] mbridak: Update version to 26.1.31 and enhance changelog with recent changes
+  - Michael Bridak: Merge pull request #491 from mbridak/account-for-password-prompt-case
+  - mbridak: Normalize case for login and password prompts in BandMapWindow
+  - mbridak: Fix syntax error in conditional check for date input in parse_gitlog.sh
+  - mbridak: Add RSGB IOTA contest details and update UI for new contest. Stil have to finish it.
+- [2026-01-28] mbridak: copy ukeidx as a starting point for rsgb iota.
+  - mbridak: Update version to 26.1.28.2 and enhance changelog with recent changes
+  - Michael Bridak: Merge pull request #488 from mbridak/482-cabrillo-exports-do-not-conta...
+  - mbridak: Enhance Cabrillo export mode identifiers for Winter Field Day plugin
+  - mbridak: Merge branch 'master' into 482-cabrillo-exports-do-not-contain-the-correct-mo...
+  - Michael Bridak: Merge pull request #487 from mbridak/486-crash-if-no-route-to-flrig-cat-host
+  - mbridak: Update version to 26.1.28.1, add OSError handling in changelog and README
+  - mbridak: Add OSError handling in CAT class methods
+  - mbridak: Update version to 26.1.28, revise changelog and README for recent changes
+  - Michael Bridak: Merge pull request #485 from mbridak/484-1mm-doesnt-launch-if-the-rout...
+  - mbridak: Add TimeoutError handling in CAT class methods
+  - mbridak: Enhance Winter Field Day plugin: update mode handling and add FT8 packet processing
+- [2026-01-24] mbridak: Update version to 26.1.24, revise changelog and README for recent changes
+  - Michael Bridak: Merge pull request #481 from mbridak/478-crashes-save-qso
+  - mbridak: Add error handling for data parsing in MainWindow class
+- [2026-01-23] mbridak: Update version to 26.1.23 and revise changelog and README for recent changes
+  - Michael Bridak: Merge pull request #477 from mbridak/highlight-599
+  - mbridak: Add edit_rst checkbox to settings and update highlight logic for QLineEdit
+  - mbridak: Fix date handling in git log script: use today's date if no argument is provided
+  - mbridak: Add scripts to log and process git commit messages
+- [2026-01-19] mbridak: Enhance tab navigation: add highlight for '599' input in QLineEdit fields
+  - mbridak: Refactor TODO list: remove completed items and enhance RST field input instructions
+  - mbridak: Bump version to 26.1.19 and update changelog with recent changes
+  - mbridak: Update installation command in version update prompt
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Update numpy and soundfile module sources to use wheel files and updated SHA256 checksums
+- [2026-01-18] Michael Bridak: Merge pull request #476 from perja12/perja/fix_crash_rigctl
+- [2026-01-17] Per Thomas Jahr: Fix a crash when calling rigctl before it is ready
+- [2026-01-13] mbridak: Update runtime and base versions to 6.9 in YAML configuration; enhance python...
+- [2026-01-07] mbridak: Add SOAPBOX_HINT to various contest plugins and update placeholder texts in N...
+  - mbridak: Refactor contest exchanges table formatting and add contest points and mults documentation
+- [2026-01-04] mbridak: Add type hints for method parameters in MainWindow and DataBase classes
+  - mbridak: Add D-Bus notification helper class for desktop notifications
+- [2025-12-27] mbridak: Bump version to 25.12.27.1, update changelog and README with recent changes
+  - mbridak: Enable and disable CW interface fields based on selected port hints
+  - mbridak: Bump version to 25.12.27, update changelog and README with recent changes
+  - mbridak: Fix file path handling for macro files and enhance logging output
+- [2025-12-24] mbridak: Fix typo in macro editing instructions in user manual
+- [2025-12-23] mbridak: Bump version to 25.12.23, update changelog and README with recent changes
+  - mbridak: Add macro editing functionality and dependency on 'sh' library
+  - mbridak: Add RSGB 80M CC to contest list in user manual
+- [2025-12-22] mbridak: Add UDC class for parsing UDC files with section handling
+- [2025-12-21] mbridak: Remove debug print statement for current_sn in MainWindow class
+  - mbridak: Bump version to 25.12.21 and update changelog and README with recent changes
+  - mbridak: Initialize server channel in MainWindow for multicast communication
+- [2025-12-17] mbridak: Update user manual with revised dates and section titles for clarity
+- [2025-12-16] mbridak: Bump version to 25.12.16, update changelog and README with new CW speed setting feature
+  - mbridak: @mbridak Update CW speed preference handling in MainWindow class
+- [2025-12-15] mbridak: Update user manual with detailed exchange macro instructions and add example image
+  - mbridak: Comment out unused code for processing login data in BandMapWindow class
+  - mbridak: Enable debug mode based on environment variable in __main__.py
+- [2025-12-11] mbridak: Bump version to 25.12.11 and update changelog and README
+  - mbridak: Refactor dump printing and improve report checks in CAT class
+- [2025-12-10] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Bump version to 25.12.10 and update related files; remove debug print stateme...
+- [2025-12-09] Michael Bridak: Merge pull request #470 from mbridak/display-cluster-text
+  - mbridak: Add debug print statements for SEND_CLUSTER environment variable
+  - mbridak: removed trailing space making linter happy.
+  - mbridak: Update version to 25.12.9 and add tooltips to DXCC tracker in changelog and README
+  - Michael Bridak: Merge pull request #469 from mbridak/dxcc-code-to-entity-name-as-tool-tip
+  - mbridak: Add tooltips for DXCC entities in the DXCC table and improve data loading
+  - mbridak: Unified the greeness.
+- [2025-12-07] mbridak: Update version to 25.12.7 and reflect changes in changelog and README
+  - Michael Bridak: Merge pull request #467 from mbridak/a-fix-for-#464
+  - mbridak: send a space after f-keys
+- [2025-12-06] mbridak: Update version to 25.12.6 and reflect changes in changelog and README
+  - Michael Bridak: Merge pull request #466 from mbridak/465-correct-cabrillo-operators-line
+  - Michael Bridak: Merge pull request #463 from aknrdureegaesr/correct_qrg_rounding
+  - mbridak: Corrected the Cabrillo OPERATORS line.
+  - Andreas Krüger: On output to Cabrillo logs, frequencies now properly rounded.
+- [2025-12-02] mbridak: Update changelog and README with recent fix for RateWindow not updating when ...
+  - Michael Bridak: Merge pull request #459 from mbridak/Fix_ratewindow_count
+  - mbridak: Refactor command handling in multiple windows to include "DELETE" and improve readability
+  - mbridak: Bump version to 25.12.2 and update changelog for recent PR merge
+  - Michael Bridak: Merge pull request #454 from aknrdureegaesr/logged_not_wiped_qso_to_cluster
+  - Andreas Krüger: Allow to send a QSO to the cluster (immediately) after logging.
+- [2025-12-01] mbridak: Add methods to retrieve contest profile and list from the database
+  - mbridak: Fix typos in function names and UI elements; update styles for clarity
+  - mbridak: Update changelog
+  - Michael Bridak: Merge pull request #444 from mbridak/fix_for_#440
+  - mbridak: updated
+  - mbridak: Enhance show_message_box functionality to support non-blocking dialogs
+  - Michael Bridak: Merge pull request #441 from mbridak/439-not1mm-crashed-with-xmlparser...
+  - mbridak: Fixed annoying lint error by disabling it.
+  - mbridak: Bump version to 25.12.1 and update changelog for XML parsing crash fix
+  - mbridak: Remove redundant XML parsing in HamQTH class lookup method
+- [2025-11-11] Michael Bridak: Merge pull request #434 from mbridak/place_holder
+  - mbridak: Add Estonian LL Cup to contest lists and introduce state abbreviations in ss.py
+- [2025-11-08] Michael Bridak: Merge pull request #433 from heldis/master
+  - Heldis: Add ES LL KV contest support: - Add ES LL KV to contest dropdown - Add dupe ch...
+- [2025-11-02] mbridak: @mbridak For issue #430
+- [2025-10-30] mbridak: Enhance user manual: update page styles and add Zone window description
+  - mbridak: Remove unnecessary blank line in README.md
+  - mbridak: Bump version to 25.10.30 and update changelog and README
+  - mbridak: @mbridak Added zone tracker window.
+  - mbridak: @mbridak Added scroll checkbox to tracker window.
+  - mbridak: @mbridak removed autoscroll widget.
+  - mbridak: @mbridak Added fetch_zone_by_band_count
+  - mbridak: @mbridak removed autoscroll stuff. changed bare except to ValueError
+  - mbridak: @mbridak Update donor list
+- [2025-10-29] mbridak: updated changelog
+  - mbridak: Bump version to 25.10.29 in version.py and pyproject.toml
+  - mbridak: Remove ORDER BY clause from DXLOG query in fetch_country_count method
+  - mbridak: Fix visibility check in get_log method to use active state
+  - mbridak: Add log retrieval in DXCC window activation and improve visibility check
+  - mbridak: Change item matching in dxcc_table to match exactly in scrollToDXCC method
+  - mbridak: Fix license format in pyproject.toml
+- [2025-10-28] mbridak: Bump version to 25.10.28 in version.py and pyproject.toml
+  - mbridak: Add dependencies for libxslt and libxml2 in user manual; fix typos in documentation
+  - mbridak: Update changelog and README with recent changes: Levenshtein library updated ...
+  - mbridak: Remove unused import of QtGui from checkwindow.py
+  - mbridak: Levenshtein library not building on Python 3.14
+  - mbridak: Refactor datetime usage in MainWindow for improved readability
+- [2025-10-27] mbridak: Add autoscroll functionality to DXCC window in main window
+  - mbridak: Add autoscroll option to DXCC window in settings dialog
+  - mbridak: Add scrollToDXCC method to DXCCWindow for table navigation
+  - mbridak: Updated manual adding TX, RX and TX/RX macros.
+  - Michael Bridak: Merge pull request #426 from csibbitt/rxtx_macros
+- [2025-10-26] Chris Sibbitt: Add TX/RX macros
+- [2025-10-18] mbridak: Bump version to 25.10.18 and update changelog and README with recent fix
+  - mbridak: Fix issue Crash when selecting contest WAG Fixes #424
+- [2025-10-14] mbridak: Bump and doc for release.
+  - mbridak: Fix: synchronize mycall attribute between MainWindow and ChatWindow
+- [2025-10-12] mbridak: not sure what or why this is here...
+- [2025-10-10] mbridak: Add: include numpy and adif_io to requirements
+  - mbridak: removed contests that were already added.
+  - mbridak: removed unneeded
+- [2025-10-09] mbridak: Fix: correct Markdown link syntax for Multi Multi Serial Number support
+  - mbridak: Fix: update Multi Multi references to link to the dedicated documentation
+  - mbridak: Fix: update user manual link to point to the correct PDF location
+  - mbridak: Fix: table of contents
+  - mbridak: Refactor README.md: Clean up formatting, remove outdated sections, and add do...
+  - mbridak: Fix typos and improve wording in Not1MM user manual
+- [2025-10-08] mbridak: Update Not1MM user manual with additional configuration options and features
+  - mbridak: Add Multi Multi contest operations section to user manual and include related images
+  - mbridak: Add Not1MM user manual in LaTeX format
+  - mbridak: Add documentation for Call History files, Contest specific notes, and ESM feature
+  - mbridak: Add Multi Multi contest operations documentation and working contests list
+- [2025-10-07] mbridak: add pic
+- [2025-10-06] mbridak: Just Because
+  - Michael Bridak: Merge pull request #423 from mbridak/fix_next_serial_no_value
+  - mbridak: Refactor serial number handling in MainWindow class
+  - Michael Bridak: Merge pull request #421 from mbridak/420-i-broke-non-multi-multi-dupes
+  - mbridak: Bump and doc for release.
+  - mbridak: Fix duplicate check logic in MainWindow class
+  - mbridak: Bump and Doc for release.
+  - Michael Bridak: Merge pull request #419 from mbridak/fix_70cm_in_bandmap
+  - mbridak: remove print statement used for debugging.
+  - mbridak: Remove duplicate import of QFont in bandmap.py
+  - mbridak: Add additional bands and improve band handling logic in Band class
+- [2025-10-05] Michael Bridak: Merge pull request #416 from mbridak/server-serial-number
+  - Michael Bridak: Merge branch 'master' into server-serial-number
+  - mbridak: update changelog
+  - mbridak: Bump version
+  - mbridak: Refactor duplicate checking logic in MainWindow to handle ISDUPE subject and ...
+  - mbridak: add design.md to ignore list.
+- [2025-09-30] mbridak: Update docs for renfield group server.
+- [2025-09-29] mbridak: Refactor serial number handling to use current_sn instead of database retriev...
+  - mbridak: Bump and doc.
+  - Michael Bridak: Merge pull request #415 from mbridak/414-cqww-rtty-cabrillo-file-is-mi...
+  - mbridak: @mbridak fix: add space after ZN in cabrillo output format
+  - mbridak: @mbridak Implement serial number handling in MainWindow and update helvetia p...
+- [2025-09-26] mbridak: update workflow.
+  - mbridak: add scratch
+- [2025-09-22] mbridak: add placeholder text.
+  - mbridak: @mbridak Once again I forget to supress Focus.
+  - mbridak: To close issue #370
+  - mbridak: Add PyPI downloads badge to README.md
+- [2025-09-21] mbridak: Add "Work All Germany" to the README.
+  - mbridak: @mbridak bump and doc
+  - mbridak: Refactor chat history text color and comment out unused code
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Add ChatWindow functionality to MainWindow. This includes setting up and mana...
+  - mbridak: Add chat functionality with a new QDockWidget for messaging.
+- [2025-09-19] Michael Bridak: Merge pull request #413 from xentux/update_installation_ubuntu
+  - Michael Bridak: Merge pull request #412 from xentux/contest_wag
+  - Xentux: added Ubuntu 25.04
+  - Xentux: Bugfix recalculate_mults non-DL stn
+  - Xentux: clean up
+  - Xentux: implemeted recalculate_mults()
+- [2025-09-18] Xentux: show_mults(), plugin version
+- [2025-09-14] Xentux: changed logging
+- [2025-09-13] Xentux: 1st version that works basically
+  - Xentux: added test for get_district()
+- [2025-09-12] Xentux: documented rules and station test DL or not DL
+  - Xentux: added WAG contest
+- [2025-09-11] Michael Bridak: Merge pull request #409 from xentux/fix_darc_xmas_rcvd
+  - Xentux: Fix #408 DARC XMAS rcvd exch
+- [2025-09-10] mbridak: Add 'im_the_master' preference and update UI layout for configuration
+- [2025-09-08] mbridak: Refactor contact change command emission to use db_record directly
+  - mbridak: Update version to 25.9.8 and reflect changes in changelog and README
+- [2025-09-07] Michael Bridak: Merge pull request #405 from Warpnugget/fix_cwo_plugin
+  - mbridak: Update version to 25.9.7 and reflect changes in changelog and README
+  - mbridak: Add server state command handling in MainWindow
+  - Warpnugget: update cabrillo generate
+  - Warpnugget: database issue
+  - Warpnugget: fix database issue
+- [2025-09-06] Warpnugget: update cabr
+  - Warpnugget: Parse name and nr
+- [2025-09-05] Warpnugget: change to call history
+- [2025-08-26] mbridak: Fix OOPS and Bump version to 25.8.26.1 and update related files
+  - mbridak: Update version to 25.8.26 and add recent changes to changelog and README
+- [2025-08-25] mbridak: Update rebuild script to use 'uv' for building and installing the package
+  - mbridak: Refactor command handling in MainWindow to improve server communication and c...
+- [2025-08-24] mbridak: @mbridak Comment out server command appending in MainWindow
+  - mbridak: Add handling for CONTEST_REQUEST command in server channel
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Clear terminal before displaying multicast listener information
+- [2025-08-21] Michael Bridak: Merge pull request #403 from ki4mcw/Issue-#380-Dupe-indicator
+- [2025-08-20] ki4mcw: @ki4mcw Issue #380 Dupe indicator
+- [2025-08-19] mbridak: Update multicast port and group for listener
+  - mbridak: Remove commented-out code
+- [2025-08-18] Michael Bridak: Merge pull request #400 from ki4mcw/ADIF-import-non-ASCII
+- [2025-08-17] ki4mcw: @ki4mcw ADIF import non-ASCII characters
+  - Michael Bridak: Merge pull request #399 from ki4mcw/ADIF-import-update-3
+- [2025-08-16] ki4mcw: @ki4mcw Fix modality of progress bars
+  - Michael Bridak: Merge pull request #398 from ki4mcw/ADIF-import-updates
+  - ki4mcw: @ki4mcw ADIF import updates 2
+  - Robert Marshall: @ki4mcw ADIF import updates 2
+- [2025-08-15] mbridak: Refactor code formatting and remove unnecessary whitespace in multiple files
+- [2025-08-14] mbridak: Bump version to 25.8.14 and update changelog
+  - Michael Bridak: Merge pull request #396 from ki4mcw/ADIF-import-updates
+  - mbridak: Refactor error message formatting
+  - Robert Marshall: @ki4mcw ADIF import updates
+- [2025-08-13] Robert Marshall: @ki4mcw ADIF import updates
+  - mbridak: Update version to 25.8.13 and reflect changes in changelog and README
+  - mbridak: @mbridak Supress popup message from vfo.py if knob not found.
+- [2025-08-12] Michael Bridak: Merge pull request #395 from ki4mcw/ADIF-import
+- [2025-08-11] Robert Marshall: @ki4mcw ADIF import
+  - Robert Marshall: Update iaru_hf.py
+- [2025-08-09] mbridak: @mbridak Bump and Doc for release.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: Refactor send_string method to define newline character earlier and replace "^M" in message
+  - Michael Bridak: Merge pull request #394 from ki4mcw/Log-sorting
+  - Robert Marshall: @ki4mcw Log sorting
+  - mbridak: @mbridak Fix rigctl socket receive loop.
+  - mbridak: @mbridak Update CW mode handling in gen_adif function to include additional variants
+  - mbridak: @mbridak Remove unused functions for fetching station ARRL section and state codes
+  - mbridak: @mbridak Ran thru black
+  - mbridak: @mbridak Update ADIF version to 3.1.5 in gen_adif function
+- [2025-08-07] mbridak: @mbridak Refactor stop CW control logic.
+  - mbridak: @mbridak Bump and Doc for release.
+  - Michael Bridak: Merge pull request #387 from ki4mcw/Make-all-window-titles-system-font
+  - Michael Bridak: Merge pull request #392 from ki4mcw/Binary-CAT-codes-in-macros
+  - Michael Bridak: Merge pull request #393 from ki4mcw/Fix-macro-selection-with-flrig
+  - Robert Marshall: Fix macro selection with flrig
+- [2025-08-06] Robert Marshall: RI<space> to RI<colon>
+  - Robert Marshall: CAT macros for rigctld
+  - Robert Marshall: Link fix
+  - Robert Marshall: Add instructions for "RI" macros
+  - Robert Marshall: Add code for "RI" macros
+  - Robert Marshall: Introduce "RI" macros
+- [2025-08-05] Michael Bridak: Merge pull request #391 from ki4mcw/Bandmap-font
+  - Michael Bridak: Merge pull request #390 from ki4mcw/Check-window-lists-wrong-contest
+- [2025-08-04] Robert Marshall: Bandmap font
+- [2025-08-03] Robert Marshall: Bandmap font
+  - Robert Marshall: Check window lists entries from wrong contest
+  - Robert Marshall: Merge branch 'mbridak:master' into Make-all-window-titles-system-font
+  - mbridak: @mbridak Bump and Doc for push to PyPi.
+  - Michael Bridak: Merge pull request #388 from ki4mcw/Issue-#374---add-digits-in-bandmap
+  - Michael Bridak: Merge pull request #389 from ki4mcw/Dont-force-uppercase-in-general-logging
+  - Robert Marshall: Whoops - bug fix
+  - Robert Marshall: Disable forced uppercase
+- [2025-08-02] Robert Marshall: Issue #374 add digits to bandmap
+  - Robert Marshall: Merge branch 'mbridak:master' into master
+  - Robert Marshall: Update main.ui
+  - Robert Marshall: Make all window titles system font
+  - mbridak: @mbridak still thinking
+  - Michael Bridak: Merge pull request #386 from ki4mcw/Uncheck-box-on-window-close
+  - Robert Marshall: Merge pull request #3 from ki4mcw/Uncheck-box-on-window-close
+  - Robert Marshall: Uncheck-box-on-window-close
+- [2025-08-01] Michael Bridak: Merge pull request #385 from ki4mcw/Fix-floating-Callsign-label
+  - Michael Bridak: Merge pull request #383 from ki4mcw/ki4mcw-add-op-to-fd-log
+- [2025-07-31] ki4mcw: Merge pull request #1 from ki4mcw/ki4mcw-patch-1
+  - ki4mcw: Add Op to FD log table
+  - ki4mcw: Fix floating Callsign label
+  - ki4mcw: Contrasting color for column headers
+  - mbridak: @mbridak Bump and Doc for release.
+  - mbridak: @mbridak Improve error handling in QRZ and HamQTH lookups; ensure robust XML ...
+- [2025-07-29] mbridak: @mbridak Enhance grid square validation in gen_adif method using regex
+  - mbridak: @mbridak Update version to 25.7.29.1 and enhance duplicate check for short calls.
+  - mbridak: @mbridak Bump and Doc for release.
+  - mbridak: Add 'Mark Contacts Dirty' action and connect to mark_all_dirty method
+  - mbridak: @mbridak Add make_all_dirty method and enhance duplicate check query in DataBase class
+- [2025-07-26] mbridak: Update version to 25.7.26 and enhance documentation for CW Ops CW Open Contest
+  - Michael Bridak: Merge pull request #362 from digitaltheology/cwo
+  - Paul Roberts: Added plugin for CW-OPS CW Open Contest
+- [2025-07-23] Michael Bridak: Merge pull request #361 from awandahl/master
+  - Anders Wändahl: Update cat_interface.py
+- [2025-07-22] mbridak: Bump and Doc
+  - Michael Bridak: Merge pull request #360 from digitaltheology/rsgb-contests
+  - Paul Roberts: A few minor edits.
+  - Paul Roberts: Forgot to run through black, so...
+  - Paul Roberts: Added plugin for RSGB 80m Club Championship Contests
+- [2025-07-20] mbridak: Refactor super_check method to streamline results filtering and enhance reada...
+  - mbridak: update
+- [2025-07-13] mbridak: @mbridak Fix cabrillo output to use 'NR' instead of 'ZN' for contact number
+  - mbridak: @mbridak Bump and Doc for release.
+  - mbridak: @mbridak Fix mode validation to ensure numeric values are not accepted
+- [2025-07-12] mbridak: @mbridak Bump and Doc for publishing.
+  - mbridak: @mbridak Add "Mode" column to IARU Field Day logs for CW and SSB plugins
+  - mbridak: @mbridak Move dark_watcher call to the bottom of MainWindow __init__.
+- [2025-07-11] Andreas Krüger: Cache the background colors so the mode determination happens less often.
+  - Andreas Krüger: Improve checkpartial contrast if not using dark mode.
+- [2025-07-10] Michael Bridak: Merge pull request #355 from aknrdureegaesr/cache_supercheck_background_colors
+  - Michael Bridak: Merge pull request #354 from aknrdureegaesr/fix_supercheck_undark_mode_contrast
+  - Michael Bridak: Merge pull request #353 from aknrdureegaesr/doc_black_and_pytest
+  - Andreas Krüger: Documenting black and pytest, and change the sources so black does nothing.
+- [2025-07-08] mbridak: Document {PREVNR}
+- [2025-07-03] mbridak: Update version to 25.7.3, fix CAT online indicator, and update changelog and README
+- [2025-06-21] mbridak: @mbridak Refactor VfoWindow class: change old_vfo type to int, update discove...
+- [2025-06-20] mbridak: @mbridak Update changelog and README for Rotator tab addition; refactor Rotat...
+- [2025-06-18] mbridak: @mbridak re-added delay after sending esm macros.
+  - mbridak: @mbridak Bump and Doc for release.
+  - mbridak: @mbridak Refactor specific_contest_check_dupe logic to include None checks fo...
+  - mbridak: @mbridak Refactor code by removing unused imports and commenting out unused f...
+  - mbridak: @mbridak Comment out unused station code retrieval functions
+  - mbridak: @mbridak Refactor datetime usage and remove unused get_station_license_class function.
+  - mbridak: @mbridak Remove unused get_station_license_class function.
+  - Michael Bridak: Merge pull request #344 from term73/develop
+  - Tarmo Tisler: Fix serialnumber prefill for ES MANUAL KEY contest
+  - mbridak: @mbridak bump for release
+  - mbridak: @mbridak Refactor HamDB and QRZ lookup error handling and logging
+  - term73: Merge branch 'mbridak:master' into develop
+  - mbridak: @mbridak made pylance happy.
+  - mbridak: @mbridak remove 0.3 second pause when sending esm keys
+- [2025-06-16] mbridak: bump
+  - mbridak: @mbridak try an experiment
+  - mbridak: trim
+  - mbridak: @mbridak Bump and Doc for release.
+  - Michael Bridak: Merge pull request #343 from awandahl/master
+  - awandahl: Update general_logging.py
+- [2025-06-15] mbridak: @mbridak Bump and Doc for release.
+  - mbridak: @mbridak Once again, I forgot to change new elements to nofocus... Heavy sigh.
+  - mbridak: @mbridak Add some types
+  - mbridak: @mbridak Add check for window visible before get_log
+  - mbridak: @mbridak Add a call to request worked list after setActive.
+- [2025-06-14] mbridak: @mbridak Refactor type annotations and improve variable declarations in StatsWindow class
+  - mbridak: @mbridak Refactor type annotations and improve variable declarations in VfoWindow class
+- [2025-06-13] mbridak: @mbridak Bump and Doc for release.
+  - mbridak: @mbridak Add mouse press event handling to RotatorWindow for position setting
+  - mbridak: @mbridak Bump and Doc for ralease.
+  - mbridak: @mbridak Update rotator window pics.
+  - mbridak: @mbridak Add stop and park buttons with functionality in RotatorWindow
+  - mbridak: @mbridak Refactor RotatorWindow class for improved type hinting and code clarity
+- [2025-06-12] mbridak: @mbridak Refactor RotatorInterface initialization and method signatures for type hinting
+  - mbridak: @mbridak Update version to 25.6.12 and enhance grid square handling in main window
+- [2025-06-11] mbridak: @mbridak bump
+  - mbridak: @mbridak Change the rotator map. Make the needles a little thicker.
+- [2025-06-10] mbridak: @mbridak Bump and Doc for pypi release.
+  - Michael Bridak: Merge pull request #337 from mbridak/rotator_window
+  - mbridak: @mbridak point pic at master branch.
+  - mbridak: @mbridak save generated rotator maps to reload later.
+  - mbridak: @mbridak removed extra space.
+  - mbridak: @mbridak Display users name as returned from QRZ at the bottom of the window.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Bump and doc for a push to pypi.
+  - mbridak: @mbridak Made it a little useful.
+  - mbridak: @mbridak Add default elevation to set_position
+  - Michael Bridak: Merge pull request #336 from dj1yfk/master
+  - Fabian Kurz: fix calculate_wpx_prefix
+  - mbridak: @mbridak Name the NSEW buttons.
+  - mbridak: @mbridak Add rotator interface.
+  - Tarmo Tisler: Add ES Manual Key Contest
+  - mbridak: @mbridak point to rotator branch for placeholder graphic.
+  - mbridak: @mbridak Add snippet for rotator window.
+  - mbridak: @mbridak Change contest heading needle color.
+  - mbridak: @mbridak simplify buttons for space.
+  - mbridak: @mbridak Add placeholder pic for rotator window.
+  - mbridak: @mbridak Cleanup and add types.
+- [2025-06-09] mbridak: @mbridak Add a rotator widget
+  - mbridak: @mbridak trim
+  - mbridak: @mbridak Add uvx package@latest
+- [2025-06-08] mbridak: @mbridak rewrote the dxcc tracker.
+  - mbridak: @mbridak removed WAL mode.
+- [2025-06-07] mbridak: @mbridak bump and doc.
+  - mbridak: @mbridak Fix Focus issue
+- [2025-06-06] mbridak: @mbridak Update Donors list
+- [2025-06-05] mbridak: @mbridak Updated docs with dxcc window.
+  - mbridak: @mbridak Add
+  - mbridak: @mbridak shorten title
+  - mbridak: @mbridak Remove name of db from window title.
+  - mbridak: @mbridak Bump
+  - mbridak: @mbridak Typo
+- [2025-06-04] mbridak: @mbridak Might be nice is the widget focused on the current contest.
+  - mbridak: @mbridak Remove the 'None' responces.
+  - mbridak: @mbridak Bump and Doc
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Add a dxcc/band widget.
+  - mbridak: @mbridak trim
+- [2025-06-03] Michael Bridak: Merge pull request #330 from microphonon/microphonon-README
+  - mbridak: @mbridak typo
+  - mbridak: @mbridak Fix creash caused by SSL cert expiration from supercheckpartial.com
+- [2025-06-02] mbridak: @mbridak Crash Fix. Change initial self.pref from None to a dict.
+  - MicroPhonon: Update README.md
+  - MicroPhonon: Merge branch 'mbridak:master' into master
+- [2025-06-01] mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #329 from term73/develop
+  - mbridak: @mbridak Add alternate striping for table lines.
+  - term73: Merge pull request #3 from mbridak/master
+  - Tarmo Tisler: ES Field Day get Estonian region code from the state field
+- [2025-05-31] Tarmo Tisler: ES Field Day get station region code from ARRL Section of the station setup
+  - mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak fix indent.
+  - mbridak: @mbridak Update
+  - mbridak: @mbridak Trim
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak send station info to server.
+  - Michael Bridak: Merge pull request #328 from term73/master
+- [2025-05-30] Tarmo Tisler: New MASTER.SCP file
+  - term73: Merge pull request #2 from mbridak/master
+- [2025-05-29] term73: Merge pull request #1 from term73/develop
+  - Tarmo Tisler: add ES Field Day mults calculation initial version
+  - mbridak: @mbridak Send NEWDB to server.
+- [2025-05-27] Tarmo Tisler: Changes to  points  calculation for ES Field Day
+  - mbridak: @mbridak Simplified the access of the dict returned by cty_lookup()
+  - mbridak: @mbridak moved install instructions into it's own file.
+- [2025-05-26] Tarmo Tisler: add changes related  to ES  Field Day Contest
+  - term73: Merge branch 'mbridak:master' into develop
+  - Tarmo Tisler: Modifications related to ES Field Day
+  - mbridak: @mbridak minor fixes bump
+  - mbridak: @mbridak Missing lib, quieted some useless warnings.
+  - mbridak: @mbridak Forgot to add the fldigi handler.
+  - mbridak: @mbridak Fix Cabrillo output.
+  - mbridak: @mbridak Update contest list
+  - mbridak: @mbridak Bump and Doc.
+  - mbridak: @mbridak Add ARI DX
+  - mbridak: @mbridak Fix mults.
+  - mbridak: @mbridak Updated VFO docs.
+  - mbridak: @mbridak Updated Bandmap section.
+  - mbridak: @mbridak Add
+- [2025-05-25] mbridak: @mbridak reorder
+  - mbridak: @mbridak Make sure rate and stats window update with db change.
+  - mbridak: @mbridak Added preferred dict access methods.
+  - mbridak: @mbridak Expanded on changes.
+  - Michael Bridak: Merge pull request #326 from mbridak/talk_to_the_server
+  - Michael Bridak: Merge branch 'master' into talk_to_the_server
+  - mbridak: @mbridak Add {PREVNR} Macro.
+  - mbridak: @mbridak Add get_last_serial()
+  - mbridak: @mbridak Trim
+- [2025-05-22] mbridak: Trap ValueError
+  - mbridak: typo
+  - mbridak: Bump and doc
+  - mbridak: @mbridak Trap possible ValueError from user input.
+- [2025-05-21] mbridak: Bump and Doc
+  - mbridak: @mbridak Fix crash from unsafe dict key access when processing F1-F12.
+  - mbridak: Merge branch 'talk_to_the_server' of https://github.com/mbridak/not1mm into t...
+- [2025-05-20] Michael Bridak: @mbridak remove debug print statements.
+  - Michael Bridak: @mbridak Don't iterate over None
+  - Michael Bridak: .
+  - Michael Bridak: @mbridak force fusion on macos
+  - Michael Bridak: @mbridak Add Mac support for vfo knob.
+  - mbridak: another dupe field...
+  - mbridak: @mbridak removed duplicate field.
+  - mbridak: @mbridak add missing checkbox
+  - Michael Bridak: Merge branch 'master' into talk_to_the_server
+  - Michael Bridak: Merge pull request #321 from mbridak/mcfont
+  - Michael Bridak: @mbridak unscrew the mac
+  - Michael Bridak: @mbridak bring back the light
+  - Michael Bridak: @mbridak return font family name.
+  - Michael Bridak: @mbridak swap fonts
+- [2025-05-19] Michael Bridak: @mbridak missing ;
+  - Michael Bridak: @mbridak font not working on macos
+  - Michael Bridak: @mbridak add ds_store to ignore.
+- [2025-05-16] mbridak: @mbridak Add some more status characters.
+  - mbridak: @mbridak trap keyboard interrupt.
+- [2025-05-14] mbridak: @mbridak Add build dir to gitignore.
+  - mbridak: @mbridak add build dir to gitignore
+  - mbridak: Merge remote-tracking branch 'origin/master' into talk_to_the_server
+  - mbridak: @mbridak Added documentation on using uv.
+  - mbridak: @mbridak Bump and Doc.
+- [2025-05-13] mbridak: @mbridak Add server status icon.
+  - mbridak: @mbridak Check for records at startup marked as dirty, and resend those to the server.
+- [2025-05-12] mbridak: @mbridak Add fetch_all_dirty_contacts function.
+  - mbridak: @mbridak Fix the VFO routine.
+- [2025-05-09] mbridak: @mbridak Pause VFO knob polling radio.
+  - mbridak: @mbridak Enable the group settings tab
+  - mbridak: @mbridak Fix crash caused by possible index error.
+- [2025-05-08] mbridak: @mbridak Add some mode indicators.
+- [2025-05-07] mbridak: @mbridak server record change
+  - mbridak: @mbridak more WIP
+- [2025-05-06] mbridak: Merge remote-tracking branch 'origin/master' into talk_to_the_server Pull cha...
+  - Michael Bridak: Merge pull request #319 from alduhoo/alduhoo/cw/padding
+  - mbridak: Merge remote-tracking branch 'origin/master' into talk_to_the_server @mbridak...
+  - mbridak: @mbridak Add some code to talk to the server.
+  - mbridak: @mbridak trim
+  - mbridak: @mbridak Add clear_dirty_flag()
+  - Michael Bridak: Merge pull request #320 from Koji-Kawano/stop_morse
+  - JG3LLB: <esc> key stop sending cw on rigctld.
+  - JG3LLB: <esc> key stop cw on rigctld.
+  - JG3LLB: Revert "stop_morse Update cat_interface.py"
+  - JG3LLB: Revert "stop_morse  Update __main__.py"
+- [2025-05-05] Aldo Mendoza: Add settings for CW padding when sending serial number
+- [2025-05-04] JG3LLB: stop_morse Update cat_interface.py
+  - JG3LLB: stop_morse  Update __main__.py
+- [2025-04-28] mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #317 from microphonon/vhf_contests
+  - MicroPhonon: Add files via upload
+  - MicroPhonon: Delete vhf_sprint.py
+- [2025-04-25] mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #316 from microphonon/cwt
+  - Michael Bridak: Merge pull request #315 from microphonon/markdowns
+  - Michael Bridak: Merge pull request #314 from microphonon/vhf_contests
+- [2025-04-24] MicroPhonon: Delete new_contest.ui
+  - MicroPhonon: Add files via upload
+  - MicroPhonon: Update Anatomy_Of_A_Plugin.md
+  - MicroPhonon: Delete vhf_sprint.py
+  - MicroPhonon: Delete arrl_vhf_sep.py
+  - MicroPhonon: Delete arrl_vhf_jun.py
+  - MicroPhonon: Delete arrl_vhf_jan.py
+- [2025-04-23] mbridak: @mbridak Check if returned mode has garbage in it.
+- [2025-04-22] mbridak: @mbridak Bump and doc
+  - mbridak: @mbridak Don't update the screen if the screen is closed.
+  - mbridak: @mbridak stop processing ratewindow database queries if window not visible.
+  - mbridak: @mbridak Removed some redundant code blocks.
+  - mbridak: @mbridak change debug logger scope.
+  - mbridak: @mbridak Store BW when polling mode with rigctld.
+  - mbridak: @mbridak Don't poll the vfo if vfo window not open.
+- [2025-04-21] mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add a debug line to __setmode_rigctld and __get_serial_string
+- [2025-04-19] mbridak: @mbridak Add a couple more
+  - mbridak: @mbridak Add FM and AM as input-able commands to the callsign field.
+  - Tarmo Tisler: fix parameters
+  - Tarmo Tisler: fix datetype error
+  - mbridak: @mbridak Changed S&P QSY wipe from 50hz to 500hz.
+  - Tarmo Tisler: minor changes related to ES Open Contest
+- [2025-04-18] Michael Bridak: Merge pull request #311 from mbridak/clear_inputs_when_qsy_sandp
+  - mbridak: @mbridak clear inputs when qsy sandp.
+- [2025-04-17] mbridak: @mbridak Documented the new voice macro usage.
+  - mbridak: @mbridak Testing sending radio voice memories
+- [2025-04-16] mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #310 from mbridak/callchange_not_triggering_serial_number_change
+  - mbridak: @mbridak Fix: callchange not updating serial number.
+- [2025-04-15] term73: Merge branch 'master' into develop
+  - mbridak: @mbridak Bump and Doc.
+  - Tarmo Tisler: ES Open Contest plugin
+  - mbridak: @mbridak Corrections to specific_contest_check_dupe
+  - mbridak: @mbridak Corrected dupe_type 5 check for existing function.
+  - mbridak: @mbridak Update donors
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Wrong name of plugin.
+- [2025-04-14] Michael Bridak: Merge pull request #308 from mbridak/307-khz---khz
+  - mbridak: @mbridak Fix Khz abbreviation in the log window.
+  - mbridak: @mbridak Fixed an oops.
+  - mbridak: @mbridak Bump and Doc.
+  - Michael Bridak: Merge pull request #306 from mbridak/es_ll_kv
+  - mbridak: @mbridak scoring
+  - mbridak: @mbridak We'll call it ES OPEN.
+  - mbridak: @mbridak Fix Crash if contest didn't have edi.
+- [2025-04-13] mbridak: @mbridak Fix: JIDX cabrillo crash.
+  - mbridak: @mbridak trim cruft.
+  - mbridak: @mbridak Add donor
+  - mbridak: @mbridak Starting ES LL KV.
+- [2025-04-12] mbridak: @mbridak Updated docs.
+  - mbridak: @mbridak Add Auto CQ progress indicator.
+  - mbridak: @mbridak fixed issue with winkeyer not sending multiple macro keys in ESM mode.
+- [2025-04-11] mbridak: @mbridakfixed a crash
+  - mbridak: @mbridak updated winkeyer interface to add a way to stop the keyer.
+  - Michael Bridak: Merge pull request #303 from mbridak/add-sac-cw-ssb
+  - mbridak: @mbridak Add Scandinavian Activity Contest.
+- [2025-04-10] mbridak: @mbridak update help dialog.
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add CTRL-R to toggle Run state.
+  - mbridak: @mbridak Add ARI 40/80 contest.
+  - mbridak: @mbridak Updated list of contest exchange types.
+  - mbridak: @mbridak trim cruft
+  - mbridak: @mbridak Add an Auto CQ visual indicator.
+- [2025-04-09] Michael Bridak: Merge pull request #297 from mbridak/add_ukeicc
+  - Michael Bridak: Merge branch 'master' into add_ukeicc
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add call history support to ukeidx.
+  - mbridak: @mbridak made load_call_history tolerant of leading blank lines.
+  - mbridak: @mbridak Add mults to ukeidx
+  - mbridak: @mbridak Add score calc to ukeidx
+- [2025-04-08] mbridak: @mbridak Cabrillo name is ukei-dx.
+  - Michael Bridak: Merge pull request #298 from mbridak/296-tab-between-entry-fields-ends...
+  - mbridak: @mbridak Remove focus from tablewidget in the statistics widget window.
+  - mbridak: @mbridak set up the fields and cab output.
+- [2025-04-07] mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Copy existing contest to modify.
+  - Michael Bridak: Merge pull request #295 from dj1yfk/master
+  - Fabian Kurz: Fix typos / copy&paste errors in SP DX contest definition
+- [2025-04-05] mbridak: @mbridak Add more info on plugins.
+  - mbridak: @mbridak made a table of it.
+  - mbridak: @mbridak Update plugin information.
+  - mbridak: @mbridak add spdx
+  - Michael Bridak: Merge pull request #294 from mbridak/add_spdx
+  - mbridak: @mbridak Add SPDX
+- [2025-04-02] mbridak: @mbridak Add note about auto-switching to run mode when Auto CQ is started.
+  - mbridak: @mbridak Update Python Pill
+  - mbridak: @mbridak Tweeked rate current hour display.
+  - mbridak: @mbridak bump and doc.
+  - mbridak: @mbridak Add tool tips.
+  - mbridak: @mbridak Updated.
+  - mbridak: @mbridak Change Zoom in and out button text. Add tooltips.
+  - mbridak: @mbridak Add FocusPolicy::
+  - mbridak: @mbridak Update image
+- [2025-04-01] mbridak: @mbridak Add a couple links.
+  - mbridak: @mbridak removed cruft. Changed some if thing: to if thing is True:
+  - mbridak: @mbridak Update minimum Python version from 3.9 to 3.10 since it's EOL in a few months.
+  - mbridak: @mbridak add uv.lock
+  - mbridak: update ignore file
+  - mbridak: @mbridak Bump and doc
+  - mbridak: @mbridak Trimmed code cruft.
+  - mbridak: @mbridak Remove unused fields from UI and code cruft.
+  - mbridak: @mbridak Fix: statistics window not populating when initially activated from ...
+- [2025-03-31] mbridak: @mbridak Bump and doc
+  - mbridak: @mbridak recolor rate lables
+  - Michael Bridak: Merge pull request #289 from mbridak/testing_dark
+  - mbridak: @mbridak bump and doc.
+  - mbridak: Oh I'm sure this will do it...
+  - mbridak: maybe this
+  - mbridak: maybe this.
+- [2025-03-30] mbridak: testing
+  - mbridak: Just testing
+- [2025-03-27] mbridak: @mbridak Detect systems dark mode and apply the same. Maybe...
+  - mbridak: @mbridak updated
+- [2025-03-26] mbridak: @mbridak Add more DI and PH modeto stats window.
+  - Michael Bridak: Merge pull request #287 from mbridak/enforce_dupes_equal_zero
+  - mbridak: @mbridak make sure if contact is a dupe to record zero points.
+- [2025-03-25] mbridak: @mbridak bump and doc
+  - mbridak: @mbridak improve process messaging.
+  - mbridak: @mbridak change to safer dict key access.
+- [2025-03-24] mbridak: @mbridak corrected project license.
+  - mbridak: @mbridak darkmode palatte
+  - mbridak: @mbridak resize columns to fit.
+  - mbridak: @mbridak Update font.
+  - Michael Bridak: Merge pull request #285 from mbridak/update_stats_window
+  - mbridak: @mbridak Add CW, PH, and DI fields to the statistics window.
+  - mbridak: @mbridak removed depricated license classifier, added project license string.
+- [2025-03-23] Michael Bridak: Merge pull request #283 from mbridak/add_statistics_window
+  - mbridak: @mbridak Add a statistics window.
+- [2025-03-19] mbridak: Bump and Doc
+  - mbridak: @mbridak Add EA Majistad SSB, Correct call history for EA Majistad CW.
+  - mbridak: @mbridak Process thru black formatter. Add newline="" to file open.
+  - mbridak: Add contest id to adif out.
+  - Michael Bridak: Merge pull request #280 from DD5MJ/darc_vhf
+  - Johannes Maus: Add darc_vhf contest
+- [2025-03-18] mbridak: @mbridak Update list of contests.
+  - Michael Bridak: Merge pull request #279 from mbridak/add_ea_majistad_cw
+  - mbridak: @mbridak Add His Maj King of Spain CW.
+- [2025-03-17] mbridak: @mbridak change watch string in fldigi qso packet to SRX_STRING
+  - Michael Bridak: Merge pull request #278 from mbridak/add_ea_rtty
+  - mbridak: @mbridak Add eadx100 mult.
+  - mbridak: @mbridak Add newline="" to open statement, windows users getting double CR's ...
+  - mbridak: @mbridak Add EA RTTY, Still needs work on mults.
+- [2025-03-16] mbridak: @mbridak Added contest specific notes for RandomGram.
+- [2025-03-14] mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Add call history support to ARRL Field Day.
+  - mbridak: @mbridak Add remarks on call history
+  - mbridak: @mbridak Moved
+  - mbridak: @mbridak Add keys used for each contest.
+- [2025-03-10] mbridak: @mbridak bump and doc
+  - mbridak: @mbridak small change of not much note.
+- [2025-03-05] mbridak: @mbridak Doc and bump
+  - mbridak: @mbridak skip updating certain things if the window is not active.
+  - mbridak: @mbridak Not spamming the bandmap with same poll_radio info. Add FM, AM to ph...
+- [2025-03-04] mbridak: @mbridak trim
+- [2025-03-02] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak removed logging data sent to cluster.
+  - Michael Bridak: Remove debug log info
+  - Michael Bridak: Merge pull request #277 from mbridak/better_late_than_never
+  - mbridak: @mbridak Add call history support to ARRL DX. Just in time for it to be over.
+- [2025-03-01] mbridak: @mbridak Add macros
+- [2025-02-26] Michael Bridak: Merge pull request #274 from mbridak/toggle_to_run_state_when_auto_cq
+  - mbridak: @mbridak Switch to a run state when engaging auto cq
+- [2025-02-22] Michael Bridak: Merge pull request #273 from mbridak/auto_cq
+  - mbridak: @mbridak Add Auto CQ
+- [2025-02-20] Michael Bridak: Update _config.yml
+  - Michael Bridak: Create _config.yml
+- [2025-02-16] mbridak: @mbridak Add some ALT keys to open/close widgets.
+  - mbridak: @mbridak make it exec-able.
+- [2025-02-12] mbridak: @mbridak bump and doc
+  - Michael Bridak: Merge pull request #272 from alduhoo/alduhoo/contest/rg
+  - Aldo Mendoza: Add RandomGram event
+- [2025-02-08] mbridak: @mbridak typo
+- [2025-02-06] mbridak: @mbridak removed duplicate error message.
+  - mbridak: @mbridak Corect logging scope.
+  - mbridak: @mbridak removed duplicate import.
+  - mbridak: @mbridak Add script to trim ui files.
+  - mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #270 from mbridak/trim_ui_files
+  - mbridak: @mbridak Trim new elements from UI files, cause people be running old stuff.
+- [2025-02-03] mbridak: @mbridak Add a donor, Yay donors!
+- [2025-01-29] Michael Bridak: Merge pull request #267 from mbridak/allow_cluster_passwords
+  - mbridak: @mbridak Add password field for cluster signin
+- [2025-01-27] mbridak: @mbridak adjust ft8 adif parse
+  - mbridak: @mbridak Adjusted ft8 adif parser for general log.
+  - mbridak: @mbridak add ft8 listener to general logger
+  - mbridak: @mbridak change cabrillo name. fix scoring.
+  - mbridak: change testing
+  - Michael Bridak: Merge pull request #263 from mbridak/add_labre_rs_digi
+  - mbridak: @update contest list
+  - mbridak: @mbridak Add Labre RS Digi
+  - Michael Bridak: Merge pull request #262 from mbridak/update_pop_up
+  - mbridak: @mbridak Update popup about updates.
+  - mbridak: @mbridak passing time.
+- [2025-01-26] mbridak: @mbridak Change bandmap marked color.
+  - Michael Bridak: Merge pull request #259 from mbridak/more_macros
+  - mbridak: @mbridak Add more macros
+  - mbridak: @mbridak Add more macros.
+- [2025-01-25] mbridak: @mbridak bump and doc
+  - Michael Bridak: Merge pull request #256 from mbridak/Add_call_history_to_REF
+  - Michael Bridak: @mbridak Add call history to REF
+  - mbridak: @mbridak Fix:ratewindow failed to change stats when contest changed.
+  - mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Correct logwindow update after recalc mults.
+  - Michael Bridak: Merge pull request #255 from mbridak/Remove_multicast_calls_on_mult_recalcs
+  - Michael Bridak: @mbridak remove calls to multicast on mult recalcs since there is no i...
+  - Michael Bridak: Merge pull request #254 from mbridak/Fix_radio_mode_changes
+  - Michael Bridak: @mbridak fix mode changes from radio.
+  - mbridak: @mbridak updated install instructions for ubuntu 24.04
+- [2025-01-24] mbridak: @mbridak update pic
+  - mbridak: @mbridak trim fat
+  - mbridak: @mbridak Fix: f-string quote mismatch in ratewindow.py
+- [2025-01-23] mbridak: @mbridak Add action to msg_from_main call.
+  - mbridak: @mbridak Add some msg_from_main calls to rate window.
+  - mbridak: bump
+  - mbridak: @mbridak Bump and Doc Rate Window.
+  - mbridak: @mbridak Add pic of rate window.
+  - Michael Bridak: Merge pull request #249 from mbridak/Add_Rate_Window
+  - mbridak: @mbridak Fixed some rate queries.
+  - mbridak: @mbridak renamed a label.
+  - mbridak: @mbridak Fix capitalizations.
+  - mbridak: @mbridak Removed bashing on general logging.
+- [2025-01-21] mbridak: @mbridak Change db mode to WAL
+- [2025-01-15] mbridak: @mbridak Fix bug in ADIF output where mode showed as CW-R and not CW.
+  - Michael Bridak: Merge pull request #248 from mbridak/cw-r_to_cw_in_adif
+  - mbridak: @mbridak FIX ADIF doesn't like CW-R
+- [2025-01-14] mbridak: @mbridak error checking, add 10/100 q's per hour.
+  - mbridak: @mbridak typo
+  - mbridak: @mbridak get rate window to auto update.
+- [2025-01-13] mbridak: @mbridak Add Rate Window menu item.
+  - mbridak: @mbridak Initial class RateWindow
+  - mbridak: @mbridak Label color
+  - mbridak: @mbridak Set point size
+  - mbridak: @mbridak Add ratewindow.ui
+  - mbridak: @mbridak rtty as dg
+- [2025-01-06] mbridak: @mbridak Altered RTTY RU UDP ADIF parse.
+- [2025-01-03] mbridak: @mbridak Forgot to add the fldigi udp qso parser.
+- [2025-01-01] Michael Bridak: Merge pull request #243 from mbridak/add_arrl_rtty_ru
+  - mbridak: @mbridak Add ARRL RTTY Roundup.
+- [2024-12-29] mbridak: Add {LOGIT} macro.
+- [2024-12-15] Michael Bridak: Merge pull request #241 from awandahl/no_name-general-logging
+  - Anders Wändahl: Update general_logging.py
+  - mbridak: @mbridak Fixed TAB focus when bandmap is active.
+- [2024-12-14] Michael Bridak: Merge pull request #239 from mbridak/change_fldigi_qso_detection
+  - mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Change how we get qso's from fldigi. Instead of watching the qsofile...
+  - mbridak: @mbridak remove unneeded class.
+  - mbridak: @mbridak Add fldigi udp adif settings screen.
+- [2024-12-12] mbridak: Add a try exception for a unicode decode error
+- [2024-12-11] mbridak: @mbridak Add RTC to RAC Canada Day, ARRL VHF, ARRL Field Day, ARRL SS, ARRL DX, 10 10
+  - mbridak: @mbridak Add RTC to IARU HF, IARU Field Day, DARC XMAS, CQ WW, CQ WPX
+- [2024-12-09] mbridak: @mbridak Add RTC to Winter Field Day, Stew Perry, REF, RAEM, NAQP, LZ-DX, JIDX
+- [2024-12-08] mbridak: Add RTC to ARRL 10M, Tweaked cabrillo file output.
+  - mbridak: Changed cabrillo names for Weekly RTTY, CW Ops CWT and K1USN SST.
+  - mbridak: @mbridak changed cabrillo name from K1USN-SST to K1USNSST
+  - mbridak: @mbridak changed cabrillo name from cwops-cwt to cw-ops
+  - mbridak: @mbridak Changed cabrillo name from weekly-rtty to wrt
+  - mbridak: @mbridak small update to the RTC mult id.
+  - mbridak: @mbridak Fix: Weekly RTTY mults. Add RTC to Weekly RTTY.
+  - mbridak: @mbridak trimmed done
+- [2024-12-06] mbridak: @mbridak add RTC to K1USN
+- [2024-12-05] mbridak: @mbridak forgot to add arrl 160 to list of contests.
+  - mbridak: @mbridak cleanup rtc responses
+  - mbridak: only "K", "KL", "KH0", "KH1", "KH2", "KH3", "KH4", "KH5", "KH6", "KH7", "KH8"...
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak black linter changes
+  - mbridak: @mbridak cleaner xml update
+  - mbridak: @mbridak rtc for arrl 160
+  - mbridak: update comment
+  - mbridak: @mbridak updated pic
+  - mbridak: @mbridak Update info on options tab.
+  - mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #236 from mbridak/Real_Time_Scoring
+  - mbridak: @mbridak Add rtc settings to dialog.
+  - mbridak: @mbridak Add RTCService thread and preferences.
+  - mbridak: @mbridak Add some functions needed for RTC services to text contests.
+  - mbridak: @mbridak Add RTCService class.
+  - mbridak: @mbridak Correct description.
+  - Michael Bridak: Merge pull request #235 from alduhoo/alduhoo/adif/stationCallsign
+- [2024-12-04] Aldo Mendoza: Add STATION_CALLSIGN field to ADIF output
+  - mbridak: @mbridak Some minor edits.
+  - mbridak: @mbridak No longer true.
+  - mbridak: @mbridak typo
+- [2024-12-03] mbridak: @mbridak Add ARRL 160
+  - mbridak: @mbridak Add fetch_exchange1_unique_count
+  - Michael Bridak: Merge pull request #234 from mbridak/delete_marked_spots
+  - mbridak: @mbridak Add button to delete marked spots.
+- [2024-11-30] mbridak: @mbridak Add online_score_xml generator
+  - mbridak: Messing around with real time scoring.
+- [2024-11-27] mbridak: @mbridak Added CAT poll interval.
+- [2024-11-26] mbridak: @mbridak Changed ESC and CRTL-W functions.
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Trying something new.
+  - mbridak: @mbridak Set window title after opon.
+- [2024-11-25] mbridak: @mbridak typo
+  - mbridak: @mbridak Bump and doc
+  - Michael Bridak: Merge pull request #228 from mbridak/Fix_RPRT_showing_as_a_mode
+  - mbridak: @mbridak fix rprt showing as a mode.
+  - Michael Bridak: Merge pull request #227 from mbridak/Fix_CQWW_Scoring
+  - mbridak: @mbridak Fix CQWW CW and SSB Scoring.
+- [2024-11-24] mbridak: @mbridak Bump and Doc.
+  - mbridak: @mbridak Add ESM to the 10 10 contests.
+  - mbridak: @mbridak Add ESM and call History to ARRL 10m
+  - mbridak: @mbridak Add ESM to ARRL VHF
+  - mbridak: @mbridak Add ESM and Call History.
+  - mbridak: @mbridak Bump and Doc
+- [2024-11-23] mbridak: @mbridak Add ESM
+  - mbridak: @mbridak
+  - mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Made macros per contest and mode.
+- [2024-11-21] mbridak: @mbridak Changed read_cw_macros() to read_macros() and edit_cw_macros() to edit_macros()
+  - mbridak: @mbridak Merged PR from alduhoo setting CW Speed via rigctld, Added ESM and c...
+  - mbridak: @mbridak linter
+  - Michael Bridak: Merge pull request #220 from alduhoo/alduhoo/cw/speed
+- [2024-11-20] Aldo Mendoza: Support setting CW speed via rigctl
+- [2024-11-19] mbridak: @mbridak Add a Donor.
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add super secret file.
+  - mbridak: @mbridak Add Call History
+  - mbridak: @mbridak Fix Medium speed test. Add ESM.
+  - mbridak: @mbridak fix advance on space for other_2
+  - mbridak: @mbridak Add ESM to JIDX.
+  - mbridak: @mbridak Add ESM to Phone Weekly Test.
+  - mbridak: @mbridak Add ESM to Stew Perry Topband.
+- [2024-11-18] mbridak: @mbridak removed un-needed findchild calls.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak bump and doc
+  - Michael Bridak: Merge pull request #219 from mbridak/218-darc-xmas-crash-when-changing-fields
+  - mbridak: @mbridak Fix next_field and tab order.
+- [2024-11-17] Michael Bridak: Merge pull request #217 from dg9vh/darc-xmas
+  - Kim - DG9VH: Bugfixing Labels
+  - Kim - DG9VH: Bugfixing
+  - Kim - DG9VH: Adding DARC XMAS - Contest
+  - mbridak: @mbridak removed commented out code.
+  - mbridak: @mbridak Moved lz-dx below k1usn
+  - mbridak: @mbridak bump and doc changes
+  - mbridak: @mbridak Run thru black.
+  - Michael Bridak: Merge pull request #216 from dg9vh/lz-dx-contest
+  - Kim - DG9VH: Adding LZ DX Contest
+- [2024-11-15] mbridak: @mbridak add data to usertext
+  - mbridak: @mbridak Made checkwindow font bigger and match a little more contrasted.
+- [2024-11-14] mbridak: @mbridak Documented Call History File usage.
+  - mbridak: @mbridak Add call history screenshot.
+- [2024-11-12] mbridak: @mbridak hide history info line when not needed.
+  - mbridak: @mbridak fix qt version check
+  - mbridak: @mbridak bump Shhh
+  - mbridak: @mbridak Had an Oops, better not mention it.
+  - mbridak: @mbridak bump and doc.
+  - mbridak: @mbridak Add trapping for bad ipv4 address
+- [2024-11-10] mbridak: @mbridak bump and Doc.
+  - Michael Bridak: Merge pull request #213 from mbridak/fixing_flrig_just_a_bit
+  - mbridak: @mbridak trying to fix flrig just a bit.
+- [2024-11-08] mbridak: @mbridak removed useless print statement
+  - mbridak: @mbridak still trying.
+- [2024-11-07] mbridak: @mbridak flatpak closer but ... No Go.
+  - mbridak: @mbridak ignore ./flatpak-builder folder
+  - mbridak: @mbridak trying flatpak again...
+- [2024-11-06] mbridak: @mbridak Added Call history to ARRL VHF, CQ160, CQWW, StewPerry, Weekly RTTY
+- [2024-11-05] mbridak: @mbridak bump and doc
+  - Michael Bridak: Merge pull request #211 from mbridak/session_what_session
+  - mbridak: @mbridak Provided initial condition for root.
+- [2024-11-03] mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Add Call History
+  - mbridak: @mbridak Add Call History to NAQP
+  - mbridak: @mbridak Fix Call History import
+  - mbridak: @mbridak Add Call History to WFD
+  - mbridak: @mbridak Add ESM and Call History to Helvetia.
+  - mbridak: @mbridak fixed CWT ESM, Add CWT Call History.
+  - mbridak: @mbridak Clear history_info with clearinputs()
+  - mbridak: @mbridak Doc options tab
+  - mbridak: @mbridak Add config options pic.
+  - mbridak: @mbridak Updated show_key_help
+  - mbridak: @mbridak Forgot to change the base encoding of the cabrillo.
+  - mbridak: @mbridak Document the CTRL-= combo.
+  - mbridak: @mbridak Added RAEM
+- [2024-11-02] mbridak: @mbridak Bump and Doc
+  - Michael Bridak: Merge pull request #209 from mbridak/121-call-history
+  - mbridak: @mbridak add check_call_history
+  - mbridak: @mbridak Add CTRL = to log without sending ESM text.
+  - mbridak: @mbridak Add fetch_call_history
+  - mbridak: @mbridak add functions to support the command buttons.
+  - mbridak: @mbridak Add menu item to show command buttons.
+- [2024-11-01] mbridak: @mbridak Save and load use call history flag in the settings.
+  - mbridak: @mbridak Add "Use Call History" check box.
+  - mbridak: @mbridak hide the group tab
+  - mbridak: @mbridak Add function to load a call history file.
+- [2024-10-30] mbridak: @mbridak removed primary key, adjusted column sizes.
+  - mbridak: @mbridak Add add_callhistory_items, remove some NOT NULL flags from callhistory table.
+  - mbridak: @mbridak add_callhistory_item
+  - mbridak: @mbridak Add an exclude folder.
+  - mbridak: @mbridak Add delete_callhistory
+  - mbridak: @mbridak Add create_callhistory_table
+- [2024-10-29] mbridak: @mbridak contests to add.
+- [2024-10-27] mbridak: @mbridak Changed when zone is populated in CQ WW.
+  - mbridak: @mbridak flew too close to the sun...
+  - Michael Bridak: Merge pull request #206 from mbridak/wayland_allow_undockable_widgets
+  - mbridak: @mbridak Allow undocking widgets while using Wayland if PyQt6 version is atleast 6.7.1
+  - Michael Bridak: Merge pull request #205 from mbridak/fix_ssb_when_crossing_10m
+  - mbridak: Fix ssb modes send to radio when crossing between the 10M boundary.
+- [2024-10-26] Michael Bridak: Merge pull request #204 from mbridak/contact_info_not_cleared_between_qsos
+  - mbridak: @mbridak dict received another dict object instead of a copy of the dict object.
+  - mbridak: @mbridak bump and doc.
+  - mbridak: @mbridak removed debug print.
+  - Michael Bridak: Merge pull request #202 from mbridak/drop_beacons_from_bandmap
+  - mbridak: @mbridak Drop Beacons from bandmap.
+  - Michael Bridak: Merge pull request #201 from mbridak/couple_personal_annoyances
+  - mbridak: @mbridak trap a unicode decode error caused by bad telnet data.
+  - mbridak: @mbridak Clear inputs when seeking to a call from the bandmap via the arrow up and down.
+- [2024-10-25] Michael Bridak: Merge pull request #196 from mbridak/your_choice_ascii_or_utf
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add choice of Cabrillos in ASCII or UTF8
+- [2024-10-24] Michael Bridak: Merge pull request #194 from mbridak/make_cabrillo_use_utf-8
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak create Cabrillo files with UTF-8 encoding.
+  - mbridak: @mbridak doc changes
+  - mbridak: @awandahl Score dupes as 0 points.
+  - Michael Bridak: @mbridak selfish commit so I don't have to rerecord.
+  - mbridak: @mbridak Corrected typo.
+  - Michael Bridak: Merge pull request #192 from mbridak/forgot_about_the_vfo_window
+  - mbridak: @mbridak bump and doc.
+- [2024-10-23] mbridak: @mbridak Forgot to convert the vfo window. Thats how useful that is.
+  - Michael Bridak: Merge pull request #191 from mbridak/multi-marked_to_single_marked
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Remove previous marked calls when marking the same call.
+- [2024-10-22] Michael Bridak: Merge pull request #190 from mbridak/too_many_peeps_in_the_club
+  - mbridak: @mbridak OOpsie
+  - mbridak: @mbridak remove REF from todo. Update readme.
+  - mbridak: @mbridak Added ESM to RAC Canada Day. Added French REF.
+- [2024-10-21] mbridak: @mbridak Bump and doc.
+  - mbridak: @mbridak Reduced max matches returned to improve performance.
+  - mbridak: @mbridak trim cruft
+- [2024-10-20] Michael Bridak: Merge pull request #188 from mbridak/187-widgets-fail-to-update-when-t...
+  - mbridak: @mbridak Got rid of the multicast UDP inter-widget messaging scheme. Using si...
+  - mbridak: @mbridak ReWrote how the widgets interact. I porbably broke a thing or two. Let me know.
+  - mbridak: @mbridak added ESM to ARRL DX.
+  - mbridak: @mbridak Resizing headers in the main log window will trigger resizing the fo...
+- [2024-10-19] mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Bump and doc
+  - Michael Bridak: Merge pull request #186 from mbridak/rewrite_cat_control_be_bold_be_brave
+  - mbridak: @mbridak Change the way signal emitted after change.
+  - mbridak: @mbridak Shutdown radio thread before closing.
+  - mbridak: @mbridak Rewrite cat control to have a fake radio. This should simplify the s...
+  - Michael Bridak: Merge pull request #185 from mbridak/recheck-esm-state-on-run-sandp-toggle
+  - mbridak: @mbridak Callout contests in list with ESM in bold.
+  - mbridak: @mbridak Add ESM to ARRL Field Day and Winter Field Day.
+  - mbridak: @mbridak Removed statement saying ESM only worked in CQ WW.
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Recheck ESM button states when the run/s&p state is toggled.
+- [2024-10-18] mbridak: removed unneeded print statement.
+  - mbridak: @mbridak bump and doc
+- [2024-10-17] Michael Bridak: Merge pull request #182 from mbridak/Fix_marked_spot_time_in_bandmap
+  - mbridak: @mbridak Fix the time of the marked spot in the bandmap.
+  - mbridak: @mbridak Add ESM to ARRL SS
+  - mbridak: @mbridak bump and doc
+  - Michael Bridak: @mbridak fixed Dupe check.
+  - Michael Bridak: @mbridak reorder change mode and interface update.
+  - Michael Bridak: @mbridak resend mode if no RPRT 0 from rigctld.
+  - Michael Bridak: Change to align with ESM.
+  - Michael Bridak: @mbridak updated.
+  - Michael Bridak: @mbridak revert delta time back to 1
+  - mbridak: @mbridak Doc and Bump.
+  - mbridak: @mbridak Trimmed.
+  - mbridak: @mbridak Have the checkwindow not process events while not active. It's a resource hog.
+  - mbridak: @mbridak Add profiler view.
+  - mbridak: @mbridak Poll time to delta 2.
+  - mbridak: speeding up button transitions.
+  - mbridak: @mbridak Trying a smaller timeout for the rigctlsocket.
+  - mbridak: @mbridak Nothing to look at.
+- [2024-10-15] mbridak: @mbridak Increase maximum CW speed to 99...
+  - mbridak: @mbridak bump and doc
+  - Michael Bridak: Merge pull request #178 from mbridak/allow_slashes_in_call_check
+  - mbridak: @mbridak Allow slashes in callsign during ESM check.
+  - mbridak: @mbridak Add ESM to NAQP, Add RTTY to NAQP.
+- [2024-10-14] mbridak: @mbridak Add ESM to CQ WPX.
+- [2024-10-13] mbridak: @mbridak Bump and Doc.
+  - mbridak: @mbridak Add ESM to CWT.
+  - mbridak: @mbridak Add ESM to K1USN.
+  - mbridak: @mbridak Added ESM to the Weekly RTTY.
+- [2024-10-11] mbridak: @mbridak Moved creation of a dict with keys of input objects in to the MainWi...
+  - mbridak: @mbridak Made some if's, elif's.
+  - mbridak: @mbridak Updated 'Keyboard commands' table.
+  - mbridak: @mbridak Bump and Doc.
+  - Michael Bridak: Merge pull request #170 from mbridak/Add_ESM_to_CQWWSSB_RTTY
+  - mbridak: @mbridak Add ESM to CQWW ssb and rtty.
+- [2024-10-10] mbridak: @mbridak correct ESM images.
+  - mbridak: @mbridak Add ESM PICS.
+  - mbridak: @mbridak Changed indent levels for the ESM docs.
+  - mbridak: @mbridak Document ESM.
+  - mbridak: @mbridak Bump version and doc ESM.
+  - Michael Bridak: Merge pull request #169 from mbridak/ESM_or_Redacted_due_to_swear_words
+  - mbridak: @mbridak Remove unused print statement.
+  - mbridak: @mbridak Working ESM.
+  - mbridak: @mbridak Highlight ESM function keys based on state of input widgets.
+- [2024-10-09] mbridak: @mbridak send self to self.contest.process_esm().
+  - mbridak: @mbridak Check for ESM, Check if contest has ESM function defined.
+  - mbridak: @mbridak Add ESM F-key for QSOB4
+  - mbridak: @mbridak Load and save ESM settings.
+  - mbridak: @mbridak Add option TAB to configuration menu for ESM opt in and F-Key definition.
+  - mbridak: @mbridak Add functions to manage color highlighting of a QPushButton.
+- [2024-10-08] mbridak: @mbridak Update to ARRL SS reccomended exchange macro.
+  - mbridak: @mbridak Add a couple tool tips.
+  - Michael Bridak: Merge pull request #167 from mbridak/Change_CW_placeholder_text
+  - mbridak: @mbridak Fix crash on Tune to spot. Change placeholder text for the CW port f...
+- [2024-10-07] mbridak: @mbridak add ui.xml to ignore file.
+- [2024-10-06] mbridak: @mbridak Add Station information.
+  - mbridak: @mbridak Removed duplicate ARRL VHF SEP. Add test for file exists before deleting.
+  - Michael Bridak: Merge pull request #165 from driechers/pytest
+  - mbridak: @mbridak Add missing port number to pywinkeyer.
+  - Daniel Riechers: CQ contests syntax errors
+  - mbridak: @mbridak Removed 60, 30, 17 and 12M from the default list of bands.
+- [2024-10-05] Daniel Riechers: Bugfix: Fixed depricated log function call
+  - Daniel Riechers: main: Made __main__.py importable for testing
+  - Daniel Riechers: Test: Created inital pytestqt test
+  - Michael Bridak: Merge pull request #164 from mbridak/Save_bandmap_aged_timer_in_preferences
+  - mbridak: @mbridak Store the bandmap spots age timer in the preferences.
+  - mbridak: @mbridak Doc and Bump
+  - Michael Bridak: Merge pull request #163 from mbridak/Reselect_contest_after_db_chosen
+  - mbridak: Force reselction of contest after different DB opened.
+- [2024-10-04] mbridak: @mbridak removed redundant text.
+- [2024-10-02] mbridak: @mbridak Bump and doc
+  - Michael Bridak: Merge pull request #161 from mbridak/Add_wpx_rtty
+  - mbridak: @mbridak Add CQ WPX RTTY.
+- [2024-10-01] mbridak: @mbridak Start work on WPX RTTY.
+  - mbridak: @mbridak Doc update.
+  - Michael Bridak: Merge pull request #160 from mbridak/Update_splash_screen
+  - mbridak: @mbridak Extend splash screen use.
+  - Michael Bridak: Merge pull request #159 from mbridak:Update_key_help
+  - mbridak: @mbridak Update key help dialog.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: @mbridak Bump and Doc.
+- [2024-09-30] Michael Bridak: Merge pull request #158 from mbridak/work_on_data_modes
+  - mbridak: @mbridak Add couple more modes.
+  - Michael Bridak: Merge pull request #157 from driechers/bugfix_cwt_dupe
+  - Michael Bridak: Merge pull request #156 from driechers/mst_serial
+  - Daniel Riechers: cwt fixed error on duplicate entry in cwt
+  - Daniel Riechers: MST Removed leading zeros on serial numbers
+- [2024-09-29] mbridak: @mbridak Corrected Cabrillo generation for CQWWRTTY.
+  - mbridak: @mbridak Condensed contest list.
+- [2024-09-28] mbridak: @mbridak Fix Cabrillo and ADIF export for cqwwrtty.
+  - mbridak: @mbridak bump
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak Add RTTY-R, LSB-D, USB-D, AM-D, FM-D, DIGI-U, DIGI-L, RTTYR, PKTLSB,...
+  - mbridak: @mbridak Added mode field to log display on general logging.
+  - mbridak: @mbridak Cleaned up some conditionals, Added more modes to trigger RTTY band/mode field.
+  - mbridak: @mbridak Added minimum size for 599 fields.
+- [2024-09-25] Michael Bridak: Merge pull request #154 from mbridak/fix_crash_when_CAT_toggled_to_None
+  - mbridak: @mbridak Fix odd crash when CAT was set, then changed to None
+  - mbridak: @mbridak bump and doc.
+  - Michael Bridak: Merge pull request #152 from mbridak/fix_formatting_on_band_tab
+  - mbridak: @mbridak Fixed formatting of the configuration band tab.
+  - Michael Bridak: Merge pull request #143 from awandahl/master
+  - Michael Bridak: Merge pull request #151 from mbridak/fix_qrz_lookup_crash
+  - mbridak: @mbridak Fix crash when looking up non existant call with qrz.
+  - awandahl: Fixed band inconsistencies
+- [2024-09-24] mbridak: @mbridak Bump and doc
+  - Michael Bridak: Merge pull request #148 from mbridak/fix_cwt
+  - mbridak: @mbridak correct sql query.
+  - mbridak: Track last data mode.
+- [2024-09-23] mbridak: @mbridak Bump and Doc
+  - mbridak: @mbridak Send RTTY macro stuff to fldigi when the radio mode is RTTY, USB-D, ...
+  - mbridak: @mbridak Add get_mode_list method to poll for supported radio modes. Fixed ge...
+  - mbridak: @mbridak tweek to the rtty macros.
+  - mbridak: @mbridak Add list of modes the radio supports when interface is init'd.
+- [2024-09-22] mbridak: doc and bump
+  - Michael Bridak: Merge pull request #146 from mbridak/cq_ww_rtty
+  - Michael Bridak: Merge branch 'master' into cq_ww_rtty
+  - mbridak: default to prepend newline.
+  - mbridak: add macros to rtty
+  - mbridak: Add class to send tx strings to fldigi.
+  - mbridak: add macro file for rtty
+- [2024-09-21] mbridak: fix tab and space movement.
+  - Michael Bridak: Merge pull request #145 from mbridak/144-crash-when-fldigi-is-running
+  - mbridak: @mbridak Check for 'NONE' returned from fldigi.
+  - awandahl: More line breaks
+  - awandahl: Fixed line breaks
+- [2024-09-20] mbridak: Add fldigi stuff
+  - mbridak: fixed adif
+  - mbridak: fix cabrillo output
+  - mbridak: 599 for rtty
+  - mbridak: mults
+  - mbridak: points calc.
+  - mbridak: removed unused var
+  - mbridak: trap exception connection error
+  - awandahl: Validated XML
+  - awandahl: Updated WARC bands + 4M
+- [2024-09-19] mbridak: updated
+  - mbridak: Start work on cq ww rtty
+- [2024-09-17] mbridak: Add SAC to todo
+  - mbridak: Don't send empty CW strings, so other software doesn't crash...
+- [2024-09-15] mbridak: @mbridak bugfix: Fixing an ARRL VHF Cabrillo format error.
+- [2024-09-14] mbridak: @mbridak BugFix. Starting lookups fail init if no settings.
+- [2024-09-12] mbridak: @mbridak doc: change message about logging digital modes.
+  - mbridak: @mbridak bugfix: Fixed WSJT-X MFSK submodes FT4 Q65 & JT9.
+  - mbridak: @mbridak thin the font.
+- [2024-09-11] mbridak: @mbridak doc changes.
+  - mbridak: @mbridak bump
+  - mbridak: @mbridak Refactor: Removed all the sketchy threaded call lookups. They're now...
+  - mbridak: @mbridak fix: HamQTH nick and adr_name tags.
+  - mbridak: @mbridak Add: LookupService class.
+  - mbridak: @mbridak refactor: cleaned up QRZlookup class. Removed unused parse_lookup
+  - Michael Bridak: Merge pull request #133 from mbridak/132-something-is-consuming-too-much-cpu-time
+  - mbridak: @mbridak doc changes
+  - mbridak: @mbridak bugfix: Fixed high clock cycle usage from the FlDigiWatcher class.
+  - mbridak: bump
+  - Michael Bridak: Merge pull request #131 from mbridak/130-hamqth-lookups-seem-broken
+  - mbridak: @mbridak bugfix: Fixed the HamQTH lookup(), Much cleaner now. Removed parse_lookup()
+- [2024-09-10] mbridak: @mbridak Removed mapping of FM to PH in the ARRL VHF Cabrillo logs.
+  - mbridak: @mbridak Bump and doc changes.
+  - mbridak: @mbridak bump and doc
+  - mbridak: @mbridak ft8_watcher now used default WSJT-X Multicast address and port.
+  - mbridak: @mbridak add helper script to update changes.
+  - mbridak: @mbridak Sync changelog.
+  - mbridak: @mbridak drop extra debug print statements.
+  - mbridak: Add FT8 and fldigi stuff to ARRL VHF
+- [2024-09-09] mbridak: bump and doc
+  - mbridak: trimmed
+  - mbridak: Add IARU Fieldday R1 CW and SSB
+  - mbridak: Add 2 methods to get dxcc in contest.
+  - mbridak: add iaru r1 fieldday
+- [2024-09-08] mbridak: bump and doc
+  - mbridak: Correct n1mm radio info
+- [2024-09-07] mbridak: fix exchange.
+  - mbridak: Added info on FT8 and RTTY
+  - mbridak: Updated note about Data and RTTY.
+- [2024-09-06] mbridak: bump and doc
+  - mbridak: add utility script
+  - mbridak: Add Weekly RTTY
+  - mbridak: add typing
+- [2024-09-05] mbridak: bump
+  - mbridak: dump and doc
+  - mbridak: trim
+  - mbridak: Add debug msg
+- [2024-09-04] mbridak: repurpose the ft8 qso handler to also handle fldigi.
+  - mbridak: Add class to watch for fldigi qso's in a separate thread.
+- [2024-09-03] mbridak: Add FT4
+  - mbridak: Document changes adding FT8 to Field Day.
+  - mbridak: bump
+  - mbridak: Add FT8 to ARRL Field Day
+- [2024-09-02] mbridak: Trapped possible errors with file access.
+  - mbridak: trapped possible json.dumps errors.
+  - mbridak: removed redundant check for self.pref.get("contest")
+  - mbridak: Added json decoding error trapping.
+- [2024-08-31] mbridak: still trying and failing to build a flatpak.
+  - mbridak: removed calls to self.database.fetch_mult1_count() and self.database.fetch_mu...
+  - mbridak: removed fetch_mult1_count and fetch_mult2_count and replaced with a generic f...
+- [2024-08-30] mbridak: add numpy
+- [2024-08-29] mbridak: start
+- [2024-08-27] mbridak: updated contests todo list
+  - mbridak: Doc changes and bump version.
+  - mbridak: Added Helvetia contest.
+  - mbridak: Add fetch_mult2_count and fetch_country_count to database class.
+- [2024-08-24] mbridak: Add parse_udc to ham_utility
+- [2024-08-22] mbridak: Add splash screen
+  - mbridak: add loading screen
+- [2024-08-20] mbridak: Updated prerequisits. Add Mint 22 install recipe. Note about licxcb-cursor0.
+  - mbridak: Bump and doc changes.
+  - mbridak: Add K1USN SST
+- [2024-08-17] mbridak: bump and doc
+  - mbridak: Fix a stupid bug.
+  - mbridak: document  changes disallowing floatable dock widgets since Wayland breaks this.
+  - mbridak: Make dockable widgets not floatable if using Wayland.
+  - Michael Bridak: Delete not1mm/.vscode directory
+  - Michael Bridak: Delete not1mm/.DS_Store
+  - mbridak: update ignore
+  - mbridak: doc and bump
+  - mbridak: cruft removal.
+  - mbridak: removed import of psutil and re, removed unused check_process function.
+  - mbridak: removed dependency of psutil and re
+- [2024-07-31] mbridak: doc change
+  - mbridak: bump
+  - mbridak: Serial number leading Zeros sent as T in CW.
+- [2024-07-30] mbridak: .
+- [2024-07-29] mbridak: doc changes
+  - Michael Bridak: Merge pull request #123 from mbridak/114-cw-operation-via-flrig
+  - Michael Bridak: Merge branch 'master' into 114-cw-operation-via-flrig
+  - mbridak: bump
+  - mbridak: Set flrig's cw send speed.
+- [2024-07-28] mbridak: doc changes
+  - mbridak: bump
+  - Michael Bridak: Merge pull request #122 from mbridak/114-cw-operation-via-flrig
+  - mbridak: try number 2 for flrig cw.
+  - mbridak: testing some ft8 stuff.
+- [2024-07-25] Michael Bridak: Merge pull request #119 from mbridak/master
+  - mbridak: Have VFO dock widget handle disconnect/reconnect events of the USB VFO knob m...
+  - Michael Bridak: Merge pull request #118 from mbridak/114-cw-operation-via-flrig
+  - mbridak: dump and doc
+- [2024-07-22] mbridak: test
+- [2024-07-21] mbridak: add categories
+- [2024-07-19] Michael Bridak: Merge pull request #116 from mbridak/111-window-position-location-is-n...
+  - mbridak: Add QSettings to re/store window and dock widget states.
+  - mbridak: width and height a wee bit smaller
+  - mbridak: Trap value error
+  - mbridak: doc changes
+  - mbridak: update version number
+- [2024-07-13] Michael Bridak: Merge pull request #106 from mbridak/105-app-crashing-sporadically-whe...
+  - mbridak: bump and doc
+  - mbridak: trap exception
+- [2024-07-12] mbridak: bump
+  - mbridak: notyet
+  - mbridak: Updated Docs
+  - mbridak: Update base CTY and SCP files
+  - mbridak: removed utcnow deprication.
+- [2024-06-27] mbridak: Corrected ADIF contest_id for the Phone Weekly Test.
+  - mbridak: alt logo
+  - mbridak: score report update
+- [2024-06-08] mbridak: slight lateral unimportant update.
+- [2024-06-01] mbridak: bump and doc
+  - mbridak: Pad S/N with leading zeros.
+- [2024-05-31] mbridak: move initial read of macros to after contest is loaded.
+  - mbridak: correct dropdown menu font.
+- [2024-05-25] mbridak: point calc change
+  - mbridak: bump and doc changes
+  - mbridak: a whoopsie in point calc.
+- [2024-05-22] mbridak: update
+- [2024-05-16] mbridak: left out header
+- [2024-05-11] mbridak: Add Manjaro install recipe.
+- [2024-05-10] Michael Bridak: Merge pull request #102 from mbridak/101-nonsense-from-rigctrld-causes...
+  - mbridak: doc
+  - mbridak: bump
+  - mbridak: Add sanity check for vfo data
+- [2024-05-09] mbridak: bump
+  - mbridak: Add ICWC Medium Speed Test
+  - mbridak: reset the snt field label back to default.
+  - mbridak: doc changes
+  - mbridak: Add ICWC MST
+  - mbridak: not important
+  - mbridak: Added catch post mainloop close crash.
+  - mbridak: updated ignore file
+  - mbridak: Not important
+  - mbridak: Allowed using 599 field for MST contest.
+- [2024-05-02] mbridak: update
+  - mbridak: Updated install instructions for Ubuntu 22.04
+- [2024-05-01] mbridak: bump and doc
+  - mbridak: Add voice keying thread class.
+- [2024-04-30] mbridak: typo
+  - mbridak: bump and doc changes
+  - Michael Bridak: sent to wrong cat interface
+  - mbridak: left out radio button setting in settings.py
+  - mbridak: Allow CW to be sent thru rigctld CAT
+- [2024-04-27] mbridak: update
+  - mbridak: doc changes
+  - mbridak: removed unused import.
+  - mbridak: Cleaned up dark mode settings.
+- [2024-04-26] mbridak: restructured.
+  - mbridak: bump
+  - mbridak: defaulted the extra windows as false and pref darkmode.
+  - mbridak: add ubuntu 24.04 install instructions.
+- [2024-04-25] mbridak: Add install instructions for Fedora 40
+  - mbridak: bump and doc.
+  - mbridak: remove unused CAT lib from main.
+  - mbridak: reorder poll_radio callback
+  - mbridak: reduce delta time to poll.
+  - mbridak: doc and bump
+  - mbridak: Make the log window default to the top of the logger. Cause I want it that way.
+  - mbridak: Stop the process from consuming 100% of free CPU time.
+- [2024-04-24] Michael Bridak: Merge pull request #100 from mbridak/99-if-cat-configured-and-no-radio...
+  - mbridak: trimmed.
+  - mbridak: Added 1 second timeout for thread teardown.
+  - mbridak: move port setup to run function.
+  - mbridak: thread control
+  - mbridak: bump and doc
+  - mbridak: Move CAT into a thread.
+- [2024-04-23] mbridak: more debug stuff for ft8
+- [2024-04-17] mbridak: moved ctyfile into the mainwindow object and out of the global variable space.
+  - mbridak: Add highlight for exact match.
+  - mbridak: bump and doc.
+  - mbridak: Cleanup
+  - mbridak: Stop fsutils/appdata from creating useless .not1mm and .username folder struc...
+- [2024-04-16] Michael Bridak: Merge pull request #98 from ckuhtz/patch-1
+  - mbridak: looking why we're creating .not1mm folder in the main directory...
+  - mbridak: typo
+  - Christian Kuhtz: Update README.md
+- [2024-04-15] mbridak: trap OSError if no sound device.
+  - mbridak: bump and doc
+  - mbridak: Tighter call matching results.
+- [2024-04-09] mbridak: doc and bump
+  - mbridak: window icon
+  - mbridak: removed unused import
+  - mbridak: check for portaudio instead of crash boom.
+  - mbridak: fixed segfault.
+  - mbridak: Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/not1mm...
+  - mbridak: it was Waylands fault.
+  - mbridak: bump and doc.
+  - mbridak: removed DockWidgetFloatable from the dock widgets since my wee brain can't fi...
+  - mbridak: Added a minimun size for the lcd digits.
+  - mbridak: added subwindow defaults to default preference dict.
+  - mbridak: defaulting bandmap to left
+  - mbridak: trimmed unused property
+  - mbridak: updated
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: Check window interface_ip somehow changed. Changed it back.
+  - mbridak: replaced a qt5 straggler
+- [2024-04-08] mbridak: bump
+  - mbridak: Uh Yeah.
+- [2024-04-07] mbridak: bump and doc.
+  - mbridak: Add FT8Watcher class.
+  - mbridak: Add a class to watch for FT8 packets.
+  - mbridak: add program to inject an ft8 test packet.
+- [2024-04-04] mbridak: bomp and doc
+  - mbridak: moved widget init to main init.
+  - mbridak: Made widgets open state persist.
+  - mbridak: fixed bare except
+  - mbridak: remove extra print statements
+  - mbridak: doc
+  - mbridak: bump
+  - mbridak: Add Exchange hints
+  - mbridak: Add mechanism to display an exchange hint when adding a contest.
+  - mbridak: check palette exists
+- [2024-04-02] mbridak: bump and doc
+  - mbridak: Added lru_cache to callsign lookups.
+  - mbridak: trim
+  - mbridak: Add dockwidget featurs
+  - mbridak: changed another pyqt5 ref to pyqt6
+  - mbridak: updated made with pill
+  - mbridak: Qt6
+  - mbridak: removed frame.
+  - mbridak: changed label
+  - mbridak: Migrated to Qt6
+- [2024-04-01] mbridak: bump and doc
+  - mbridak: Fixed left docking corner. Fix re-focus callsign field when clicking on check partial call.
+  - mbridak: doc changes
+  - mbridak: Corrected logwindow docking.
+  - mbridak: Fixed vfo and checkwindow dock.
+  - Michael Bridak: Merge pull request #95 from mbridak/Something-interesting
+  - mbridak: Add color indicators, poached from kyleboyle
+  - mbridak: remove for loop. replace with lambda and filter.
+  - mbridak: linter
+  - mbridak: Removed un-needed loops and widgets.
+- [2024-03-31] mbridak: Failed at building a flatpak.
+  - mbridak: Tried making a flatpak. failed. it wont build numpy...
+- [2024-03-28] mbridak: a little document rework.
+- [2024-03-27] mbridak: Removed connection check in bandmap preventing marked calls from appearing.
+  - mbridak: doc feature.
+  - mbridak: bump and doc
+  - mbridak: made checkwindow items clickable.
+  - mbridak: general edit.
+- [2024-03-26] mbridak: updated prerequisites
+- [2024-03-25] mbridak: Added back install recipes.
+  - mbridak: bump
+  - mbridak: Applied theme to edit contact dialog.
+  - mbridak: updated
+  - mbridak: doc
+  - mbridak: Add more files to ignore.
+  - mbridak: Dark mode sorted out. Probably.
+  - mbridak: excluded junk from being included in the package.
+  - mbridak: bump and doc
+  - mbridak: remove Tab focus from sub window elements.
+- [2024-03-24] mbridak: forgot the background size
+  - mbridak: It was a wee bit too big.
+  - mbridak: removed temp debugging print statement.
+  - Michael Bridak: Merge pull request #93 from mbridak/92-arrow-down-no-longer-gets-you-t...
+  - mbridak: bump and doc
+  - mbridak: removed set of curley braces in sql call. removed a self.callsignField.selectAll() call.
+  - mbridak: linter fodder
+  - mbridak: reworked paths restoring function to linux clients.
+  - mbridak: updated
+  - mbridak: import reorder for linter.
+  - mbridak: ignore wip
+- [2024-03-23] mbridak: doc changes
+- [2024-03-22] mbridak: Linter
+- [2024-03-21] mbridak: doc changes
+  - mbridak: trying to fix vfo gui wierdness
+  - mbridak: linter stuff
+  - mbridak: fix Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/no...
+  - mbridak: fix Traceback (most recent call last):   File "/home/mbridak/Nextcloud/dev/no...
+  - mbridak: fix broke help dialog
+  - mbridak: bump
+  - mbridak: fix TypeError: fromLocalFile(localfile: Optional[str]): argument 1 has unexpe...
+  - Michael Bridak: Merge pull request #91 from kyleboyle/master
+- [2024-03-20] Kyle Boyle: add appdata dep to module meta
+  - Kyle Boyle: correct bandmap dx cluster connectivity based on window state
+  - Kyle Boyle: Merge remote-tracking branch 'upstream/master'
+  - Kyle Boyle: refactoring, updates for cross platform, single process dockable windows
+- [2024-03-19] mbridak: more darkmode stuff
+  - mbridak: dark mode stuff.
+  - Michael Bridak: Merge branch 'play-with-darkmode' into master
+  - Michael Bridak: Merge pull request #89 from mbridak/88-im-facing-some-lag-while-typing-the-callsign
+  - mbridak: bump and doc
+  - mbridak: removed bloat
+  - mbridak: ignore virt environment folder
+  - mbridak: more dark stuff
+- [2024-03-18] mbridak: logging
+  - mbridak: removed darkdetect lib
+  - mbridak: cleanup
+  - mbridak: corrected scene text and line colors.
+  - mbridak: rm unneeded print
+  - mbridak: try freq color
+  - mbridak: drop lib
+  - mbridak: little better
+  - mbridak: Add darkdetect lib
+- [2024-03-17] mbridak: more
+  - mbridak: Add some libs
+  - mbridak: it's a start
+  - mbridak: ignore venv
+  - mbridak: it's a start.
+- [2024-03-15] mbridak: bump and doc changes.
+  - mbridak: Add Save/Fail confirmation dialog when saving ADIF can Cabrillo files.
+  - Kyle: first cut at windows runtime
+  - mbridak: Change CWR to CW in the ADIF output.
+- [2024-03-13] mbridak: bump and doc changes.
+  - mbridak: Add cq 160 ssb to contest list
+  - mbridak: Add CQ 160 SSB plugin
+  - mbridak: Add CQ 160 CW plugin.
+  - mbridak: Add CQ 160 CW to contest dropdown.
+  - mbridak: Updated gen_adif() adding pfx tag and cq160 code.
+  - mbridak: removed useless comment.
+  - mbridak: Add fetch_mult1_count to database class
+  - mbridak: Add a couple contests to the todo list.
+- [2024-03-09] mbridak: updated the help window. still sucks..
+  - mbridak: Add CTRL-M to Help->Hotkeys
+  - mbridak: bump and doc
+  - mbridak: Marked calls not first appear in blue, until worked then red.
+  - mbridak: removed addmark() changed addspot() to accomodate.
+- [2024-03-07] mbridak: bump and doc
+  - mbridak: Add function doc string.
+- [2024-03-06] Michael Bridak: Merge pull request #85 from arodland/scp-fuzzy-match-v2
+- [2024-03-05] Andrew Rodland: Improved fuzzy matching
+- [2024-03-02] Michael Bridak: Merge pull request #83 from mbridak/82-bandmap-and-spots-should-work-without-telnet
+  - mbridak: doc changes.
+  - mbridak: bump
+  - mbridak: Added spots marked by main window.
+  - mbridak: Add CTRL-M for MARKDX multicast message.
+  - mbridak: only exec icon install code on linux.
+  - mbridak: update
+  - mbridak: typo
+  - mbridak: trim page size
+  - mbridak: trim imports.
+  - mbridak: doc changes
+  - mbridak: trimmed unused imports.
+  - mbridak: check if comment line returned from scp.
+  - mbridak: ran thru black.
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: update icon.
+  - mbridak: add files to ignore.
+  - Michael Bridak: Merge pull request #81 from arodland/scp-fuzzy-match
+  - Andrew Rodland: Use thefuzz fuzzy matcher for SCP results
+- [2024-02-21] mbridak: bump and doc.
+  - mbridak: Monitor for TUNE packets and set external vfo.
+  - mbridak: rm commented code snippet.
+- [2024-02-20] mbridak: bump and doc
+  - mbridak: add decimals to number.
+  - mbridak: increase visible digits
+- [2024-02-19] mbridak: bump and doc
+  - mbridak: replaced depricated UTC code. Tested against Python 3.9
+- [2024-02-16] mbridak: bump and doc
+  - mbridak: replaced depricated code
+- [2024-02-15] mbridak: doc changes
+  - mbridak: bump
+  - mbridak: Fixed the mults.
+  - mbridak: changed string to int
+  - mbridak: stopped log window from inadvertently changing the mult flags.
+  - mbridak: changed a string to int
+- [2024-02-14] mbridak: fixed recalc mults.
+  - mbridak: removed deprication.
+  - mbridak: bump and doc changes.
+  - mbridak: corrected show_mults if you're not in W/VE.
+  - mbridak: add fetch_arrldx_state_prov_count
+- [2024-02-13] mbridak: bump and doc change.
+  - Michael Bridak: Merge pull request #80 from mbridak/79-arrl-dx-cw-not-assigning-points-to-contacts
+  - mbridak: Corrected point assignment.
+  - mbridak: Stole a simulant. needs modification.
+- [2024-02-04] mbridak: Add missing CLUB tag.
+  - mbridak: Fix cabrillo name, add club tag.
+  - mbridak: bump
+  - mbridak: doc changes
+  - mbridak: updated
+- [2024-02-03] mbridak: bump and doc.
+  - mbridak: clean up
+  - mbridak: add getpacket
+- [2024-02-02] Michael Bridak: Merge pull request #73 from wvolz/use-multicast-lib
+- [2024-02-01] mbridak: bump and doc
+  - Michael Bridak: Merge pull request #77 from mbridak/74-timeout-too-low-for-cat-interface-netrig
+  - mbridak: timeout back to .5
+  - Michael Bridak: Merge pull request #76 from mbridak/75-cannot-open-bandmap-window
+  - mbridak: Quote mismatch in an f-string.
+- [2024-01-30] Warren Volz: use multicast lib for other tools/windows, load settings from prefs
+- [2024-01-29] mbridak: bump and doc pr
+  - Michael Bridak: Merge pull request #70 from wvolz/logwindow-no-item-fix
+  - Warren Volz: logwindow: only call edit if item selected
+- [2024-01-28] Michael Bridak: bump and doc changes to cabrillo output.
+  - Michael Bridak: List out station and all ops in the cabrillo Operators field.
+  - Michael Bridak: Added get_ops()
+- [2024-01-27] Michael Bridak: bump and doc update.
+  - Michael Bridak: update
+  - Michael Bridak: trivial
+  - Michael Bridak: fix crash if vfo null.
+  - Michael Bridak: get_unique_band_and_mode returning wrong value.
+- [2024-01-22] mbridak: Document change and bump version.
+  - Michael Bridak: Merge pull request #67 from mbridak/66-bandmappy-now-crashes-on-ctrl-g-from-main
+  - mbridak: crash fix, bandmap.py, string was presented as tuple.
+- [2024-01-21] Michael Bridak: Merge pull request #65 from mbridak/development
+  - mbridak: bump
+  - mbridak: doc fix to get_logged_band
+  - mbridak: fixed crash in get_logged_band if frequency out of band.
+- [2024-01-18] mbridak: Added more code documentation.
+- [2024-01-16] mbridak: Fix possible crash when cabrillo generated without a station call.
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: bump version
+  - mbridak: add Stew Perry Topband
+- [2024-01-15] mbridak: bump version
+  - mbridak: Updated docs
+  - mbridak: Added check for plugin.
+  - mbridak: Added the phone weekly test.
+- [2024-01-11] mbridak: updated with black link and link to HYNEK SCHLAWACK artical.
+- [2023-12-24] mbridak: Fix bug where no bands showed on firstrun.
+  - mbridak: doc changes
+  - mbridak: update version
+- [2023-12-22] mbridak: black formatter
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: refactored some code.
+- [2023-12-21] mbridak: rm text file
+- [2023-12-20] mbridak: removed vhf contests
+  - mbridak: doc changes
+  - mbridak: Add arrl vhf jun sep to dropdown.
+  - mbridak: bump
+  - mbridak: Add ARRL VHF Jun and Sep
+- [2023-12-19] mbridak: Doc VHF contest and Band config screen.
+  - mbridak: add bands configure screenshot
+  - mbridak: fixed dupe
+  - mbridak: fix mults
+  - mbridak: add 902 1296 2300+ bands
+  - mbridak: cleanup
+  - mbridak: bump
+  - mbridak: doc
+  - mbridak: show only active bands from settings.
+  - mbridak: fix 1.25 band ssb indicator.
+- [2023-12-18] mbridak: add bands to pref, add vhf.
+  - mbridak: add arrl vhf jan
+  - mbridak: add vhf frequencies
+  - mbridak: Save and restore band checkboxes
+  - mbridak: Add Band tab with band checkboxes
+- [2023-12-17] mbridak: rm arrl 10m
+  - mbridak: bump
+  - mbridak: doc changes
+  - mbridak: add MM and DX mults
+  - mbridak: fixed show_mults()
+- [2023-12-16] mbridak: cleanup
+  - mbridak: add alt text
+  - mbridak: add arrl 10m
+  - mbridak: add
+  - mbridak: update.
+- [2023-12-12] mbridak: wiki
+- [2023-12-07] mbridak: needed
+- [2023-12-05] mbridak: Made the linter happy.
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: remove deprecated code.
+- [2023-12-04] mbridak: bump
+  - mbridak: doc changes
+  - mbridak: fixed get_points()
+  - mbridak: Add get_points()
+- [2023-12-03] mbridak: Update list of supported contest
+  - mbridak: QRP Mult
+  - mbridak: Updated contest names
+  - mbridak: bump
+  - mbridak: doc changes
+  - mbridak: stx_string and srx_string tags for FD and WFD.
+  - mbridak: Work on WFD plugin
+- [2023-11-30] mbridak: doc changes
+  - mbridak: bump
+  - mbridak: Add seconds to ADIF timeon tag.
+  - mbridak: Add ADIF CONTEST_ID tags.
+  - mbridak: fixed 40m band tag
+  - mbridak: Added contest_id, fixed SSB mode and submode tags.
+  - mbridak: remove ADIF code, import common adif function.
+  - mbridak: Add lib for common contest plugin functions.
+- [2023-11-29] mbridak: doc changes
+  - mbridak: bump version
+  - mbridak: Add BAND to adif export.
+  - mbridak: add function to calc bandstring for adif.
+- [2023-11-18] mbridak: typos
+- [2023-11-16] mbridak: doc
+  - mbridak: bump
+  - mbridak: rm pkgutil
+  - mbridak: fixed missing tag in xml tree.
+- [2023-11-15] mbridak: walk back deprecation change
+  - mbridak: bump
+  - mbridak: updated doc
+  - mbridak: Made the linter happy.
+- [2023-11-14] mbridak: DeprecationWarning: 'pkgutil.get_loader'
+- [2023-11-13] Michael Bridak: Merge pull request #56 from wvolz/bugfix-macos-psutilcrash
+  - Warren Volz: fix crash on MacOS related to psutil accessdenied
+  - mbridak: doc changes.
+  - mbridak: bump
+  - mbridak: check_process() True only if python opened file.
+  - Michael Bridak: Merge pull request #53 from DE8MSH/patch-2
+  - DO7OO from 07/2021: configuration.ui
+- [2023-11-12] Michael Bridak: Merge pull request #52 from mbridak/48-lookup-not-working
+  - mbridak: docs
+  - mbridak: bump
+  - mbridak: corrected hamqth lookup to return a dict not tuple
+  - mbridak: trim unused import
+  - mbridak: add -y option
+  - mbridak: dev with pipx not fun
+  - mbridak: doc changes
+  - mbridak: bump version
+  - mbridak: Trap TypeError when grid is of None type.
+  - mbridak: fix indent
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: trap TypeError when value is None.
+  - Michael Bridak: Merge pull request #45 from DE8MSH/patch-1
+  - DO7OO: main.ui
+- [2023-11-09] mbridak: add
+- [2023-11-02] mbridak: doc changes
+  - mbridak: update verision
+  - mbridak: missing dependency pyserial
+- [2023-10-31] mbridak: fixed regex string
+  - mbridak: switch rebuild script to pipx
+  - mbridak: bump version
+  - mbridak: update docs
+  - mbridak: trap crashes for no xmlrpc interface.
+  - mbridak: Add method to set radio icon.
+  - mbridak: Add radio Icon
+- [2023-10-29] mbridak: combined exceptions
+  - mbridak: updated data files
+  - mbridak: updated attribution
+- [2023-10-28] mbridak: Document PR change. Update version.
+  - Michael Bridak: Merge pull request #39 from bseidenberg/master
+- [2023-10-27] Benjamin E. Seidenberg: Fix crash opening windows on systems with zombie processes
+- [2023-10-22] mbridak: typo.. go figure..
+  - mbridak: Merge branch 'master' of https://github.com/mbridak/not1mm
+  - mbridak: update
+- [2023-09-10] Michael Bridak: Merge pull request #37 from linustolke/allow_connecting_to_rbn
+  - Linus Tolke: Allow connecting to rbn.telegraphy.de
+- [2023-09-04] mbridak: update log filename format.
+- [2023-09-03] Michael Bridak: Merge pull request #35 from mbridak/33-log-window-crashes-when-enterin...
+  - mbridak: add safe float function
+  - mbridak: doc
+  - mbridak: bump
+  - mbridak: fixed crash with invalid frequency.
+  - mbridak: disambiguate frequency column.
+  - mbridak: document
+  - mbridak: add accessibility stuff. hopefully.
+  - mbridak: updated hotkeys dialog.
+  - mbridak: Added some hopefully screen reader friendly stuff.
+- [2023-09-02] mbridak: updated
+  - mbridak: Add freeform CW send field.
+  - mbridak: Update changelog and readme
+  - mbridak: Update version
+  - mbridak: Add freeform CW entry.
+- [2023-09-01] mbridak: Just some function documentation.
+- [2023-08-28] mbridak: add some type hints
+  - mbridak: update
+- [2023-08-25] mbridak: better method type annotation.
+  - mbridak: Document code.
+- [2023-08-24] mbridak: update doc
+  - mbridak: Add knob pics
+  - mbridak: Doc and bump
+  - mbridak: Add date-time stamp to adi and log filenames.
+  - mbridak: add vfo box
+  - mbridak: more to do
+  - mbridak: add update_version script
+  - mbridak: add update_version.sh
+- [2023-08-21] mbridak: doc and bump
+  - mbridak: add RTTY to fakefreq
+  - mbridak: made bband/mode indicators clickable.
+- [2023-08-19] mbridak: Add plate
+  - mbridak: Typo
+- [2023-08-15] mbridak: incorperated changes from @trapeznikovk
+- [2023-08-14] mbridak: Update dxlog adding dirty column.
+- [2023-08-11] mbridak: updated help file.
+- [2023-08-09] mbridak: bump and doc changes.
+  - mbridak: update pics
+  - mbridak: clear telnet column when no match.
+  - mbridak: order telnet data
+  - mbridak: Added matching cals from the telnet cluster.
+- [2023-08-07] mbridak: back to gif
+  - mbridak: try again
+  - mbridak: try webm
+  - mbridak: add
+  - mbridak: Add VFO
+  - Michael Bridak: Merge pull request #22 from mbridak/16-change-frequency-in-bandmap
+  - mbridak: bump and doc
+  - mbridak: remove
+  - mbridak: device autodetection and message dialog.
+  - mbridak: trim
+  - mbridak: autodetect pico vfoknob
+  - mbridak: add challenge response.
+  - mbridak: Add sanity check.
+  - mbridak: add blinky light.
+- [2023-08-06] mbridak: animated gif
+  - mbridak: knob for encoder
+  - mbridak: Add pico firmware.
+  - mbridak: better display update.
+  - mbridak: Mo Betta
+  - mbridak: Trapped valueerror
+  - mbridak: trap value error
+  - mbridak: Add action for VFO
+  - mbridak: Add vfo to window menu.
+  - mbridak: typo
+  - mbridak: add vfo docs
+  - mbridak: add pic of encoder
+  - mbridak: add proof of concept. needs massaging.
+  - mbridak: add vfo ui
+  - mbridak: bump
+  - mbridak: updated docs for check window.
+  - mbridak: Add screenshot of check window.
+  - mbridak: Add parsing of local log.
+  - mbridak: Add column names.
+  - mbridak: add method get_like_calls_and_bands
+- [2023-08-05] Michael Bridak: Merge pull request #21 from mbridak/20-add-a-check-window
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: removed unused libs
+  - mbridak: Quit sub window when main app sends HALT.
+  - mbridak: emit HALT packet when File->Quit
+  - mbridak: broadcast HALT message when closing.
+  - mbridak: reduce window size.
+  - mbridak: Add launch check window function.
+  - mbridak: Add check window to menu
+  - mbridak: hide unused columns
+  - mbridak: removed 2 unused imports
+  - mbridak: removed ref to unused method.
+- [2023-08-04] mbridak: add check window app
+  - mbridak: add window
+- [2023-08-03] mbridak: scp class
+  - mbridak: Moved SCP stuff to it's own class
+- [2023-07-29] mbridak: minor
+  - mbridak: bump and doc
+  - mbridak: Add advance to next field on space.
+  - mbridak: Add YOUTH overlay
+- [2023-07-28] mbridak: Doc changes
+  - mbridak: Add NAQP contest plugins.
+  - mbridak: add NAQP SSSB and CW
+  - mbridak: added functions to support NAQP
+  - mbridak: moved name column to middle.
+  - mbridak: bump
+  - mbridak: redisplay mults/score after recalculating mults.
+  - mbridak: advance fields on space.
+- [2023-07-27] mbridak: check if bandwidth returned is digits.
+  - mbridak: bump and doc
+  - mbridak: minor
+- [2023-07-13] mbridak: update base scp and cty
+  - mbridak: Bump, doc add of iaru hf
+  - mbridak: add IARU HF
+  - mbridak: tweek freq
+  - mbridak: add fetch_zn_band_mode_count
+- [2023-07-11] mbridak: Add FM and AM to FD plugin.
+  - mbridak: bump
+  - mbridak: Doc changes.
+  - mbridak: Add mode
+  - mbridak: Tint already worked.
+  - mbridak: Add Mode to logwindow
+  - mbridak: Send worked list to bandmap.
+  - mbridak: Use Black
+- [2023-07-05] mbridak: doc the fix
+  - mbridak: bump
+  - mbridak: fixed core dump after CTRL-G
+  - mbridak: trimmed columns
+- [2023-07-02] mbridak: Add comment.
+  - mbridak: bump and doc
+  - mbridak: Reduced columns in the Log Window.
+  - mbridak: update docs
+  - mbridak: bunp
+  - mbridak: Add watch for GETWORKEDLIST.
+  - mbridak: add request_workedlist method
+  - mbridak: updated docs
+  - mbridak: Change work before color.
+  - mbridak: Add
+- [2023-06-30] mbridak: bump
+  - mbridak: corrected score calc.
+  - mbridak: updated docs
+  - mbridak: calculate mults.
+  - mbridak: Add contact band if no CAT
+  - mbridak: Canada Day points, serial nr / province /territory
+  - mbridak: starting work on Canada Day
+  - mbridak: updated add call
+- [2023-06-29] mbridak: update docs
+- [2023-06-28] mbridak: doc changes
+  - mbridak: highlight call in read if already worked on band.
+  - mbridak: send calls and worked on band list to udp stream.
+  - mbridak: add method to get call and bands worked.
+  - mbridak: add testing
+- [2023-06-22] mbridak: correct version
+- [2023-06-21] mbridak: bump
+  - mbridak: More cty work.
+  - mbridak: cty work
+- [2023-06-20] mbridak: update donors
+- [2023-06-18] Michael Bridak: Update issue templates
+  - mbridak: Fix unchangable RST.
+  - mbridak: doc changes
+  - mbridak: bump
+  - mbridak: Add
+  - mbridak: Pinned lib notctyparser to >= 26.6.18
+- [2023-06-17] mbridak: pin
+  - mbridak: doc changes
+  - mbridak: Trap ValueError
+  - mbridak: bump
+  - mbridak: docstring work
+  - mbridak: remove
+- [2023-06-16] mbridak: trim
+  - mbridak: Add help dialog and menu to update MASTER.SCP
+  - mbridak: Add menu items.
+  - mbridak: update
+  - mbridak: add
+  - mbridak: Doc changes
+  - mbridak: bump
+  - mbridak: send F1-12 button text, not tooltip.
+- [2023-06-15] Michael Bridak: Update python-package.yml
+  - Michael Bridak: bump and doc changes
+  - Michael Bridak: Add help menu for hotkeys
+  - Michael Bridak: Updated docs
+- [2023-06-14] Michael Bridak: bump
+  - Michael Bridak: Doc changes.
+  - Michael Bridak: Added basic checks to see if contest was defined
+- [2023-06-12] Michael Bridak: Added quit
+- [2023-06-07] Michael Bridak: typo
+- [2023-06-03] mbridak: trivial
+  - mbridak: more todo
+- [2023-06-02] Michael Bridak: Add warc bands in bandmap. Add auto cty update.
+- [2023-05-31] Michael Bridak: add ctyparser
+  - Michael Bridak: doc changes
+  - Michael Bridak: bump
+  - Michael Bridak: updated
+  - Michael Bridak: trivial
+- [2023-05-30] Michael Bridak: Change default multicast group.
+  - Michael Bridak: doc changes.
+  - Michael Bridak: bump
+- [2023-05-29] mbridak: update
+  - mbridak: contributors
+  - mbridak: doc change.
+  - mbridak: bump
+  - mbridak: Hide CATEGORY-OVERLAY if set to N/A.
+- [2023-05-28] mbridak: Dupe check on TAB
+  - mbridak: Doc and bump
+- [2023-05-27] mbridak: doc changes
+  - mbridak: corrected scoring.
+  - mbridak: doc and bump
+  - mbridak: Fixed whacky frequency lengths.
+- [2023-05-26] mbridak: trying app.setStyle
+  - mbridak: OOps bug fix.
+  - mbridak: bump
+  - mbridak: Removed crappy darkmode code. Got new crappy code.
+  - mbridak: doc changes
+  - mbridak: remove
+- [2023-05-25] Michael Bridak: More docs is good docs.
+- [2023-05-24] mbridak: document more stuff.
+  - Michael Bridak: doc changes
+  - Michael Bridak: updated log level on error.
+  - Michael Bridak: Corrected cellchange triggering another cellchange
+  - Michael Bridak: bump and change update
+  - Michael Bridak: General cleanup
+  - Michael Bridak: Added n1mm contactdelete packet sending.
+  - Michael Bridak: removed prettyPrint xml.
+- [2023-05-23] Michael Bridak: Update docs and bump
+  - Michael Bridak: Specify multiple n1mm IP:Port Pairs.
+  - Michael Bridak: convert dialog to new n1mm format.
+  - Michael Bridak: remove n1mm_ip
+  - Michael Bridak: add betatest flag
+  - Michael Bridak: Add
+- [2023-05-22] Michael Bridak: doc changes
+  - Michael Bridak: stripped contest name of '-' in xml output.
+  - Michael Bridak: Added xml fields, reduced network chatter
+  - Michael Bridak: removed a couple logging lines to make it quieter.
+  - Michael Bridak: changed output xml format.
+  - Michael Bridak: More work on contactinfo packets.
+- [2023-05-21] mbridak: fix crash: failed to check if n1mm object existed.
+- [2023-05-20] mbridak: Doc changes
+  - mbridak: got n1mm radio info packets broadcasting.
+  - mbridak: traped a permission error.
+- [2023-05-19] mbridak: changed jump to next/prev spot to Up/Down arrow.
+  - mbridak: updated changes
+  - mbridak: corrected bandwidth return from flrig.
+  - Michael Bridak: load up the n1mm class and test small emit packet.
+  - Michael Bridak: Add logic to save/load new checkboxes.
+  - Michael Bridak: update docs
+  - Michael Bridak: Add flags to turn on/off types of packets to emit.
+  - Michael Bridak: Turn on n1mm tab in config dialog.
+  - Michael Bridak: Add version checker.
+  - Michael Bridak: Add n1mm packet sniffer
+  - Michael Bridak: updated flrig testing doohickies.
+  - Michael Bridak: got rid of unused var
+  - Michael Bridak: Added exception for xmlrpc.client.Fault.
+  - Michael Bridak: Fake flrig connection for testing.
+- [2023-05-18] mbridak: doc
+  - mbridak: Merge branches 'master' and 'master' of https://github.com/mbridak/not1mm
+  - mbridak: reinit CAT if offline.
+  - mbridak: thank you to KB3ORR for the donation!
+  - Michael Bridak: Merge pull request #2 from vk6flab/patch-docker
+  - Onno VK6FLAB: Added Docker support
+- [2023-05-17] Michael Bridak: Set mode on startup.
+  - Michael Bridak: Bandmap centers on the VFO after frequency change.
+  - Michael Bridak: CTRL-G tunes to matching spot.
+- [2023-05-15] Michael Bridak: CTRL-S to spot current callsign to cluster.
+- [2023-05-13] mbridak: remove
+  - mbridak: add
+- [2023-05-12] Michael Bridak: bump
+  - Michael Bridak: catch sqlite error when spot has no freq.
+  - Michael Bridak: made linter happy
+  - Michael Bridak: doc more changes
+  - Michael Bridak: PageUp/Down now +/- the cw speed for k1el.
+  - Michael Bridak: doc changes
+  - Michael Bridak: removed cruft
+  - Michael Bridak: add markdownlint.json
+  - Michael Bridak: updated
+  - Michael Bridak: Reload system preferences when reconnecting.
+- [2023-05-11] Michael Bridak: updated required python version.
+  - Michael Bridak: Updated doc
+  - Michael Bridak: Was hard to see on dark background.
+  - Michael Bridak: doc changes
+  - Michael Bridak: Added calls to change winkeyer speed via xmlrpc.
+  - Michael Bridak: Add set_winkeyer_speed()
+  - Michael Bridak: Changing minimum python version to 3.10
+  - Michael Bridak: band/mode indicator not appearing.
+  - Michael Bridak: add mainscreen w/ callouts.
+  - Michael Bridak: Update python-package.yml
+  - Michael Bridak: Create python-package.yml
+  - Michael Bridak: Add Main screen with callouts
+  - Michael Bridak: typo
+  - Michael Bridak: Fix: missing numpy dep. No CAT freq to bandmap.
+- [2023-05-10] Michael Bridak: Fix: crash in bandmap. Update docs.
+  - Michael Bridak: documented Ubuntu installs. You should use Fedora.
+  - Michael Bridak: fix: crash
+- [2023-05-09] mbridak: fix: calling pttoff when no CAT
+  - mbridak: Swapped NextSpot/PrevSpot
+  - Michael Bridak: reordered a couple elements
+  - Michael Bridak: add
+  - Michael Bridak: fix: voice not keying on LSB.
+  - Michael Bridak: fixed bug voice not keying on LSB.
+  - Michael Bridak: bump
+  - Michael Bridak: Add jump to next/prev spots
+  - Michael Bridak: changed 1 sec timers to udp readyRead().
+- [2023-05-08] Michael Bridak: bump
+  - Michael Bridak: update
+  - Michael Bridak: dark style
+  - Michael Bridak: fixed font
+  - Michael Bridak: simplified interface()
+- [2023-05-07] mbridak: typo
+  - mbridak: Added bandwidth marker to bandmap.
+  - mbridak: settings change
+  - mbridak: doc
+- [2023-05-06] mbridak: Added a station ID to the multicast packets.
+  - mbridak: bump and doc
+  - mbridak: update and add configurations pic
+  - mbridak: Added cluster filter options to bandmap.
+- [2023-05-05] Michael Bridak: typo
+  - Michael Bridak: Bump and Doc
+  - Michael Bridak: Filled out the stubs.
+  - Michael Bridak: ADIF and cabrillo
+  - Michael Bridak: scoring and mults
+  - Michael Bridak: Add fetch_sect_exists fetch_sect_exists_before_me
+  - Michael Bridak: Add pic showing sweepstakes parser.
+  - Michael Bridak: Add reset_label()
+  - Michael Bridak: Rewrote much of the log window.
+  - Michael Bridak: Add ARRL SS (not readty yet)
+  - Michael Bridak: Add other_2_changed()
+  - Michael Bridak: update
+- [2023-05-04] Michael Bridak: Changed dupe_type
+  - Michael Bridak: add reset label
+  - Michael Bridak: Working on sweepstakes
+  - Michael Bridak: renamed label
+  - Michael Bridak: Doc and bump.
+  - Michael Bridak: Operators line in cabrillo was not pulling info.
+  - Michael Bridak: fix window title not changing.
+- [2023-05-03] Michael Bridak: Doc # macro
+  - Michael Bridak: Add # macro
+- [2023-05-01] mbridak: added comment to tool tip. added filter command.
+  - Michael Bridak: Added other 10 10 CW and Phone contests.
+  - Michael Bridak: Add AR Cluster setting.
+  - Michael Bridak: bump
+  - Michael Bridak: Updated changes
+  - Michael Bridak: Add
+  - Michael Bridak: forced uppercase in exchange and operator fields.
+  - Michael Bridak: force uppercase in callsign field
+  - Michael Bridak: Added show_message_box()
+- [2023-04-29] mbridak: update bandmap
+  - mbridak: bump
+  - mbridak: Added connection button.
+  - mbridak: fixed rxmarker not updating or removing.
+  - mbridak: fixed spacing and margins
+  - mbridak: fixed font in windoiw menu
+  - mbridak: updated
+  - mbridak: update
+  - mbridak: Fix: unnecessary screen updates on UDP packets.
+  - mbridak: Add environment variable
+  - mbridak: Add no-name-in-module
+- [2023-04-28] mbridak: doc bandmap
+  - mbridak: Clicking on spot in bandmap now tunes radio.
+  - Michael Bridak: Note bandmap window.
+  - Michael Bridak: Added multicast broadcast of radio state.
+  - Michael Bridak: Added UDP multicast, Added RX Indicator.
+  - Michael Bridak: Add pic of bandmap window.
+  - Michael Bridak: bump
+  - Michael Bridak: Add menu item for bandmap.
+  - Michael Bridak: renamed
+  - Michael Bridak: Add bandmap code
+  - Michael Bridak: Zoom works.
+- [2023-04-27] mbridak: more testing
+  - Michael Bridak: More work on bandmap
+- [2023-04-26] Michael Bridak: broke
+- [2023-04-25] Michael Bridak: just some testing stuff
+  - Michael Bridak: bump
+  - Michael Bridak: uppercase inputs
+- [2023-04-24] Michael Bridak: Updated changes of note
+  - Michael Bridak: removed old background color from UI
+  - Michael Bridak: handle edit existing contest if not existing.
+  - Michael Bridak: add message about ubuntu lts.
+  - Michael Bridak: Filled out more info defining a plugin.
+  - Michael Bridak: more things
+  - Michael Bridak: bump
+  - Michael Bridak: updated chages of note
+  - Michael Bridak: Call contest.predupe before the dupe check.
+  - Michael Bridak: Added predupe() called after callsign changed.
+- [2023-04-23] mbridak: updated changes of not
+  - mbridak: bump and doc
+  - mbridak: started plugin docs. not done.
+  - mbridak: update
+  - mbridak: Add EXCH macro
+  - mbridak: Had columns messed up.
+  - mbridak: Add fetch_call_exists and fetch_call_count
+- [2023-04-21] mbridak: removed cloudlog reference.
+  - mbridak: updated voice
+  - Michael Bridak: replaced recorded phonetics.
+  - Michael Bridak: typo
+  - Michael Bridak: Added section for installing via pip.
+  - Michael Bridak: Updated macro section.
+  - Michael Bridak: update
+  - Michael Bridak: bump
+  - Michael Bridak: updated
+  - Michael Bridak: reworked config menu
+  - Michael Bridak: doc
+  - Michael Bridak: Add PTT on/off to flrig
+  - Michael Bridak: trivial
+  - Michael Bridak: docs
+  - Michael Bridak: Phrases were mp3 not wav... Converted and resaved.
+  - Michael Bridak: messing with sample rates
+- [2023-04-20] Michael Bridak: updated docs
+  - Michael Bridak: Added sound device selector to config dialog.
+  - Michael Bridak: cleanup
+  - Michael Bridak: bump
+  - Michael Bridak: Added code to edit existing contest parameters.
+  - Michael Bridak: renamed a label
+  - Michael Bridak: Added update_contest()
+  - Michael Bridak: Corrected logwindow column
+  - Michael Bridak: Add ARRL DX
+- [2023-04-19] Michael Bridak: adding work on arrl dx
+  - Michael Bridak: Add column to log window
+  - Michael Bridak: remove
+  - Michael Bridak: add ptt info
+  - Michael Bridak: trim
+- [2023-04-18] mbridak: update docs
+  - mbridak: Added phonetics dir. I checked this time.
+  - mbridak: another ptt bug.
+  - mbridak: Oops left out ptt off
+  - mbridak: Add PTT on/off
+  - mbridak: left out the wav files...
+  - mbridak: more things to do
+  - Michael Bridak: updated
+  - Michael Bridak: typo
+  - Michael Bridak: documented voice keying.
+  - Michael Bridak: changed Edit CW Macros to edit macros
+  - Michael Bridak: Changed Edit CW Macros to Edit Macros.
+  - Michael Bridak: some crash fixes
+  - Michael Bridak: more voicekeying files
+  - Michael Bridak: Add voice phrases.
+  - Michael Bridak: Voice keying baby steps.
+  - Michael Bridak: Add NATO phonetic wav files for voice keying.
+- [2023-04-17] Michael Bridak: playing with sound
+  - Michael Bridak: cleanup
+  - Michael Bridak: Update
+- [2023-04-15] Michael Bridak: Delete python-package.yml
+  - Michael Bridak: Create python-package.yml
+  - mbridak: Reworded the Configuration Settings section.
+  - mbridak: More documentation.
+  - mbridak: Bump, changed project state from planning to beta
+  - mbridak: Title change.
+  - mbridak: corrected tabstops
+  - mbridak: Title change. Disabled some future tabs.
+- [2023-04-13] mbridak: Beta
+  - mbridak: load settings after they are changed.
+  - mbridak: fixed displayed log columns.
+  - mbridak: bump and docs
+- [2023-04-12] Michael Bridak: bump
+  - Michael Bridak: debug log message
+  - Michael Bridak: Added dynamic columns.
+  - Michael Bridak: Added udp task queue
+  - Michael Bridak: Added link
+  - Michael Bridak: Updated docs.
+  - Michael Bridak: Updated docs
+- [2023-04-11] Michael Bridak: Added list of working contests.
+  - Michael Bridak: removed wpx rtty since I can't figure out scoring.
+  - Michael Bridak: Mo Betta.
+  - Michael Bridak: Doc changes.
+  - Michael Bridak: oopsie bump
+  - Michael Bridak: fixed the prefill.
+  - Michael Bridak: moved NR to field 4 and so sentnr is back at 3.
+  - Michael Bridak: updated changes.
+  - Michael Bridak: more linter nonsense
+  - Michael Bridak: made linter happy
+  - Michael Bridak: took out print statement.
+  - Michael Bridak: filled out stubs mirroring whats in cq ww ssb.
+  - Michael Bridak: correct nr and sentnr
+  - Michael Bridak: autofill country, cq and itu zones from call.
+  - Michael Bridak: bump
+  - Michael Bridak: worked on cw ww
+  - Michael Bridak: Add fetch_zn_band_count() and others
+  - Michael Bridak: add cw ww cw and ssb
+  - Michael Bridak: fix crash when prev contest db has been deleted.
+- [2023-04-10] Michael Bridak: trim
+  - Michael Bridak: The always useful about dialog.
+  - Michael Bridak: update docs
+  - Michael Bridak: Updated docs
+  - Michael Bridak: bump
+  - Michael Bridak: Add
+  - Michael Bridak: Moved CW keyer and CAT to configure settings.
+  - Michael Bridak: removed json import.
+  - Michael Bridak: remove qrz dialog, coved to config dialog
+  - Michael Bridak: remove loading of config file since it's passed in
+  - Michael Bridak: Add actionConfiguration_Settings
+  - Michael Bridak: Add configuration dialog window.
+- [2023-04-06] Michael Bridak: Added menu item to edit cw macros.
+  - Michael Bridak: Updated docs.
+  - Michael Bridak: Add several methods dealing with NR field.
+  - Michael Bridak: Add JIDX CW and JIDX PH contests.
+  - Michael Bridak: Display more columns.
+  - Michael Bridak: Add SNT and SENTNR cw macros.
+  - Michael Bridak: Updated docs and bump version.
+- [2023-04-05] Michael Bridak: Add Sect and Exchange1 fields to log window.
+  - Michael Bridak: fixed fields tab focus order.
+  - Michael Bridak: fixed bug in get_logged_band()
+  - Michael Bridak: updated pics
+  - Michael Bridak: Add cabrillo()
+  - Michael Bridak: typo
+  - Michael Bridak: Updated docs
+  - Michael Bridak: bump
+  - Michael Bridak: Filled some stubs.
+  - Michael Bridak: Add get_unique_band_and_mode()
+  - Michael Bridak: Fixed bug where list wasnt a list and not iterable Send NEWDB message ...
+  - Michael Bridak: only show Q's from current contest.
+- [2023-04-04] Michael Bridak: Update Docs.
+  - Michael Bridak: add hide_band_mode() to hide unused mode frames.
+  - Michael Bridak: cleaned up debug
+  - Michael Bridak: Add cabrillo name, and next field set to other_1.
+  - Michael Bridak: Tells DB what current contest Nr. is
+  - Michael Bridak: database now minds current contest.
+  - Michael Bridak: bump
+  - Michael Bridak: Defaulting opon to station call if opon blank. Hiding command buttons by default.
+  - Michael Bridak: Fixed up the ADIF output on General Logging.
+  - Michael Bridak: Text formatting of station settings.
+- [2023-04-03] Michael Bridak: update
+  - Michael Bridak: Force station settings then new contest w/ new db.
+  - Michael Bridak: Add general logging type.
+  - Michael Bridak: Add cabrillo categories.
+  - Michael Bridak: add adif output.
+  - Michael Bridak: Fixed timedate cell alignment.
+  - Michael Bridak: updated
+  - Michael Bridak: Add
+  - Michael Bridak: Load an existing contest.
+  - Michael Bridak: Add more cabrillo categories.
+  - Michael Bridak: change width of window.
+- [2023-03-31] Michael Bridak: select contest.
+  - Michael Bridak: Create FUNDING.yml
+  - Michael Bridak: Saving station information in contest DB.
+  - Michael Bridak: typo
+  - Michael Bridak: Add missing psutil to dependencies.
+- [2023-03-30] Michael Bridak: reset score/mults when db changed.
+  - Michael Bridak: set window title with current db.
+  - Michael Bridak: Updated doc w/ add database
+  - Michael Bridak: bump
+  - Michael Bridak: Added create New or open Existing databases.
+  - Michael Bridak: Added a bunch or error checking.
+  - Michael Bridak: Add menu items for db and contest.
+  - Michael Bridak: Add filepicker
+  - Michael Bridak: sanity check for set_band_indicator
+- [2023-03-29] Michael Bridak: updated
+  - Michael Bridak: more bandmode frames.
+  - Michael Bridak: Added 2 more band/mode frames.
+  - Michael Bridak: add testing folder
+  - Michael Bridak: updated doc.
+  - Michael Bridak: updated docs
+  - Michael Bridak: bump
+  - Michael Bridak: add new_contest_dialog
+  - Michael Bridak: add add_contest
+  - Michael Bridak: add
+- [2023-03-28] Michael Bridak: Add new contest dialog.
+  - Michael Bridak: Add WPX RTTY
+  - Michael Bridak: Added stubs
+  - Michael Bridak: updated
+  - Michael Bridak: bump
+  - Michael Bridak: Updated doc
+  - Michael Bridak: Add recalculate_mults
+  - Michael Bridak: Add fetch_wpx_exists_before_me
+  - Michael Bridak: Added menu to recalculate multipliers.
+- [2023-03-27] Michael Bridak: bump
+  - Michael Bridak: update docs
+  - Michael Bridak: Fixed callsign textfield editing.
+  - Michael Bridak: add
+- [2023-03-25] mbridak: update docs
+  - mbridak: add version import
+  - mbridak: add variable dupe checking
+  - mbridak: added dupe and dupe on band.
+  - mbridak: Moved cabrillo function to plugin.
+  - mbridak: Add CQ WPX CW plugin.
+  - mbridak: update doc and bump.
+  - mbridak: fixed min call length before save. fix cabrillo tag for state-province.
+  - mbridak: Add adif output.
+  - mbridak: Add generate adif menu item
+- [2023-03-24] mbridak: update doc and bump
+  - mbridak: add debug lines
+  - mbridak: Added online flag to flrig
+  - Michael Bridak: Updated docs and bump.
+  - Michael Bridak: Add autocheck for flrig or rigctld
+  - Michael Bridak: Changed couple placeholder texts.
+  - Michael Bridak: fixed name collision.
+  - Michael Bridak: basic Dupe checking, vfo and mode processing.
+  - Michael Bridak: Add Dupe indicator
+  - Michael Bridak: add check_dupe_on_band_mode
+- [2023-03-23] Michael Bridak: added launch_log_window function.
+  - Michael Bridak: resized columns.
+  - Michael Bridak: Add menu item to relaunch log window.
+  - Michael Bridak: Adjusted logwindow cells for wpx.
+  - Michael Bridak: Adjusted size
+  - Michael Bridak: update
+  - Michael Bridak: Add cabrillo section.
+  - Michael Bridak: Updated doc
+  - Michael Bridak: bump
+  - Michael Bridak: Checks for None type
+  - Michael Bridak: typo
+  - Michael Bridak: Added beginning of cabrillo log
+  - Michael Bridak: Updated Cabrillo name
+  - Michael Bridak: Add Generate Cabrillo under File menu
+- [2023-03-22] Michael Bridak: changed cabrillo name
+  - Michael Bridak: updated docs
+  - Michael Bridak: bump
+  - Michael Bridak: updated
+  - Michael Bridak: set IsRunQSO and IsOriginal swapped qso and mult in status line.
+  - Michael Bridak: corrected doc string
+  - Michael Bridak: Set IsMultiplier1 if wpx is unique.
+  - Michael Bridak: store band in db. set OP to station call on startup. show op and conte...
+  - Michael Bridak: truncate band float if decimal is a 0
+  - Michael Bridak: add get_logged_band()
+  - Michael Bridak: Set OP to station call on startup.
+  - Michael Bridak: trim
+  - Michael Bridak: Nothing of note.
+  - Michael Bridak: updated prefil to get serial number.
+  - Michael Bridak: add def get_serial
+- [2023-03-21] mbridak: bump
+  - mbridak: show mults/qsos and score at bottom.
+  - mbridak: add def fetch_qso_count
+  - mbridak: Corrected input fields. Add def show_qso
+  - Michael Bridak: Add fetch_points
+  - Michael Bridak: Add mults/points/score
+  - Michael Bridak: Add check for points.
+  - Michael Bridak: Add points function.
+  - Michael Bridak: call contest prefill
+  - Michael Bridak: add stub
+  - Michael Bridak: add interface, prefill etc.
+  - Michael Bridak: add interface and prefill etc.
+  - Michael Bridak: add prefill dummy
+  - Michael Bridak: smaller
+  - Michael Bridak: tweek
+  - Michael Bridak: Add wpx count and wpx exists functions to DB.
+  - Michael Bridak: add debug
+  - Michael Bridak: add research folder
+- [2023-03-20] Michael Bridak: Don't log if call < 4, has no digits or no letters
+  - Michael Bridak: trim.
+  - Michael Bridak: right click edit added to focused contact window.
+  - Michael Bridak: add ignores.
+  - Michael Bridak: set vars
+  - Michael Bridak: Updated changes section.
+  - Michael Bridak: updated documentation for editing a contact.
+  - Michael Bridak: bump
+  - Michael Bridak: Add edit cell and edit dialog pic.
+  - Michael Bridak: Added right click for edit dialog.
+  - Michael Bridak: Added EditContact class and populated the GUI.
+  - Michael Bridak: Added an editContact class.
+  - Michael Bridak: Added a fetch by uuid.
+  - Michael Bridak: Gave names to all the QLineEdit objects.
+  - Michael Bridak: Set a contrasting placeholder text color.
+  - Michael Bridak: Add edit contact UI
+- [2023-03-17] Michael Bridak: add speed var
+  - Michael Bridak: add right click context menu req.
+  - Michael Bridak: hooked up the cw speed change widget.
+  - Michael Bridak: check to see if logwindow running before spawning.
+  - Michael Bridak: Add check_process method.
+  - Michael Bridak: Show filtered contacts.
+  - Michael Bridak: send CALLCHANGED message.
+  - Michael Bridak: add fetch_like_calls method.
+  - Michael Bridak: updated
+  - Michael Bridak: removed
+  - Michael Bridak: Update README.md
+  - Michael Bridak: add
+  - Michael Bridak: Multicast class
+  - Michael Bridak: Add multicast class import.
+  - Michael Bridak: typo
+  - Michael Bridak: moved common multicast code into a class module.
+  - Michael Bridak: updated docs.
+  - Michael Bridak: Added some debug logging.
+  - Michael Bridak: bump
+  - Michael Bridak: remove watchdog.
+  - Michael Bridak: Removed file watcher. Add multicast udp messaging.
+  - Michael Bridak: size adjust
+  - Michael Bridak: Add multicast UDP server message to update log.
+  - Michael Bridak: update
+- [2023-03-16] Michael Bridak: removed vertical header
+- [2023-03-15] Michael Bridak: Add doubleclick and cell edit events.
+  - Michael Bridak: update
+  - Michael Bridak: slight refractor
+  - Michael Bridak: resize columns and window.
+  - Michael Bridak: Add checkmark icon.
+  - Michael Bridak: minor
+  - Michael Bridak: trim
+  - Michael Bridak: Add checkmark icon
+  - Michael Bridak: add
+  - Michael Bridak: fix typo
+  - Michael Bridak: Add watchdog dependency
+  - Michael Bridak: bump
+  - Michael Bridak: moved startup code.
+  - Michael Bridak: Launch log window.
+  - Michael Bridak: took out hard coded path to db
+  - Michael Bridak: widened the window
+  - Michael Bridak: Watched for db changes and updates the log display
+- [2023-03-14] mbridak: add a window
+  - mbridak: .
+  - Michael Bridak: add start of log window.
+  - Michael Bridak: reshuffle imports
+  - Michael Bridak: Add gnome interface files.
+  - Michael Bridak: update
+  - Michael Bridak: Convert string to float before divide.
+- [2023-03-10] Michael Bridak: start work on saving contact to DB.
+  - Michael Bridak: Add some default contact values.
+  - Michael Bridak: Add function calculate_wpx_prefix
+- [2023-03-09] mbridak: bump
+  - mbridak: Hooked up the CW macros.
+  - Michael Bridak: Changed Min Max Default cw speeds for spinner.
+  - Michael Bridak: update
+  - Michael Bridak: Show freq/mode for non CAT radios.
+  - Michael Bridak: Moved network callsign lookup into a thread.
+- [2023-03-08] Michael Bridak: Fix RTTY mode discovery on startup.
+  - Michael Bridak: set minimum size for bandmode indicator.
+  - Michael Bridak: bump
+  - Michael Bridak: Other uses for call field.
+  - Michael Bridak: Add RTTY
+  - Michael Bridak: Updated.
+  - Michael Bridak: Band indicators
+  - Michael Bridak: Frequency and mode changes viq the callsign field.
+  - Michael Bridak: reduced input text font size.
+  - Michael Bridak: reduced debug noise.
+- [2023-03-07] mbridak: forgot to include sql filetype in the toml file.
+  - Michael Bridak: bump
+  - Michael Bridak: updated dxlog column names.
+  - Michael Bridak: updated db tester
+  - Michael Bridak: fixed debug messages.
+  - Michael Bridak: commands to populate Contests table.
+  - Michael Bridak: Added tables
+  - Michael Bridak: Add Database class
+- [2023-03-06] Michael Bridak: Add docstring... PEP8 Grrrr.
+  - Michael Bridak: More pylint pep8 stuff. Moved some classes out into their own lib file...
+  - Michael Bridak: Moved some classes into their own lib file.
+  - Michael Bridak: pylint... Need I say more.
+- [2023-03-02] Michael Bridak: yup
+- [2023-03-01] Michael Bridak: updated doc
+  - Michael Bridak: Update heading pics
+  - Michael Bridak: bump
+  - Michael Bridak: Added init_contest and set_tab_prev
+  - Michael Bridak: implimented Shift-Tab of fields
+  - Michael Bridak: fixed crash due to no sane default.
+- [2023-02-26] mbridak: tab key
+- [2023-02-25] mbridak: reread pref
+  - mbridak: Add qrz class and settings logic
+  - mbridak: add qrz settings menu item
+  - mbridak: add qrz use dialog
+- [2023-02-24] mbridak: Add keyPressEvent override to process tab and fkey
+  - mbridak: Added general logging plugin stump
+  - mbridak: Added cw speed spinbox.
+  - mbridak: Added reciprocol bearing
+- [2023-02-23] mbridak: updated showing settings dialog
+  - mbridak: Added a bunch of settings fields (not used yet)
+  - mbridak: bump and update.
+  - mbridak: Add settings dialog. remember window size and pos.
+  - mbridak: Add settings UI
+- [2023-02-22] Michael Bridak: add cty_lookup and check_callsign
+  - Michael Bridak: add bearing/distance with latlon.
+  - Michael Bridak: add mode and dupe type
+  - Michael Bridak: add
+  - Michael Bridak: updated doc cty.dat
+  - Michael Bridak: bump
+  - Michael Bridak: add pic for heading and distance.
+- [2023-02-21] Michael Bridak: updated
+  - Michael Bridak: Add view menu snapshot
+  - Michael Bridak: Add edit macro snapshot
+  - Michael Bridak: bump
+  - Michael Bridak: Add edit macro dialog.
+  - Michael Bridak: Added Preference menu item.
+- [2023-02-20] mbridak: add interface
+  - Michael Bridak: updated
+  - Michael Bridak: Started plugins stubs
+  - Michael Bridak: add
+  - Michael Bridak: Initial stubbs for contest plugins.
+  - Michael Bridak: updated doc
+  - Michael Bridak: bump
+  - Michael Bridak: fixed debug messages.
+  - Michael Bridak: Save view states
+- [2023-02-17] Michael Bridak: Added a dxcc entity database.
+  - Michael Bridak: Changed project status to planning.
+- [2023-02-16] Michael Bridak: Added another field.
+- [2023-02-15] Michael Bridak: Figured out right click on a button.
+  - Michael Bridak: Updated pic
+  - Michael Bridak: Updated docs
+  - Michael Bridak: Connected run/sp radio buttons.
+  - Michael Bridak: bump
+  - Michael Bridak: updated docs
+  - Michael Bridak: Added darkmode qss
+  - Michael Bridak: added timeout exception on regctld init.
+- [2023-02-14] Michael Bridak: Add for later
+  - Michael Bridak: Added XDG paths
+- [2023-02-13] Michael Bridak: Updated docs
+- [2023-02-12] mbridak: updated pic
+  - mbridak: qrz session
+  - mbridak: updated docs
+  - mbridak: bump
+  - mbridak: QRZ, still needs work.
+  - mbridak: Add preference file
+  - mbridak: Add a dark mode
+  - mbridak: Added an OPON dialog.
+  - mbridak: Updated docs
+  - mbridak: Added view menu to show and hide onscreen elements
+  - mbridak: Converted some H and V Box layouts to frames.
+- [2023-02-10] Michael Bridak: bump
+  - Michael Bridak: updated
+  - Michael Bridak: import CAT control lib abnd some stuff.
+  - Michael Bridak: Add some ham utilities.
+  - Michael Bridak: Add some dots.
+  - Michael Bridak: Renamed dotindicators. center alignment for bands.
+  - Michael Bridak: Add default window size. and others.
