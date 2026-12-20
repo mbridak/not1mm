@@ -43,10 +43,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from not1mm.lib import cabrillostring, points_rules, sections
 from not1mm.lib.contest import MULT_KEYS, ContestBase, parse_qso_error_string
-from not1mm.lib import cabrillostring
-from not1mm.lib import points_rules
-from not1mm.lib import sections
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW, FIELD_SPECS
 from not1mm.lib.ham_utility import parse_band
 
@@ -421,7 +419,7 @@ def parse_udc_text(text: str, basename: str, path: Path | None = None) -> Udc:
             # and never let an empty repeat erase it.  Warn either way.
             if not value:
                 udc.warnings.append(
-                    f"line {number}: {name} repeats empty; " f"keeping {bucket[name]!r}"
+                    f"line {number}: {name} repeats empty; keeping {bucket[name]!r}"
                 )
             elif not bucket[name]:
                 bucket[name] = value
@@ -1008,6 +1006,7 @@ def contest_from_udc(udc: Udc) -> type[ContestBase]:
         "LogInfo": columns,
         "DefaultContestExchange": udc.get("DefaultContestExchange"),
         "EXCHANGE_HINT": udc.get("ExchangeHint").strip(),
+        "SOAPBOX_HINT": udc.section("File").get("Note"),
         "QsoErrorString": qso_error,
         "UdcName": udc.name,
         "UdcPath": str(udc.path) if udc.path else "",
