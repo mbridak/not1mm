@@ -67,7 +67,11 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
-- [2026-12-19] Merge pull request #777 from df7cb/hide_worked
+- [2026-12-19] Merge pull request #778 from df7cb/spotlist
+  - Add unified multiplier window
+  - Add Spot List window
+  - Set contest band and mode category choices from contest
+  - Merge pull request #777 from df7cb/hide_worked
 - [2026-12-05] Allow selecting which spots to show in bandmap and cluster windows
 - [2026-12-17] @mbridak Refine band information handling in contact_info. UDP contactinfo: <band> sen...
   - Merge pull request #776 from df7cb/housekeeping
