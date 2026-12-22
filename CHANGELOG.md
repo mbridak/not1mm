@@ -1,5 +1,8 @@
 # Changelog
 
+- [2026-12-22] Michael Bridak: Merge pull request #781 from df7cb/save_contact
+  - Christoph Berg: Wait for complete exchange codes in live multipliers
+  - Christoph Berg: Unify live and saved contact scoring through ContactInfo
 - [2026-12-20] Michael Bridak: Merge pull request #780 from df7cb/spotlist
   - Christoph Berg: Show message when spotted in the cluster
   - Christoph Berg: Add a message area to show notifications
@@ -3178,3 +3181,9 @@
   - Michael Bridak: Add some dots.
   - Michael Bridak: Renamed dotindicators. center alignment for bands.
   - Michael Bridak: Add default window size. and others.
+- [2023-02-09] Michael Bridak: trim
+  - Michael Bridak: remove
+  - Michael Bridak: hide crap
+  - Michael Bridak: Relative reference to images.
+  - Michael Bridak: Add pyc files.
+  - Michael Bridak: first commit
