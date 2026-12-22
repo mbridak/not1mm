@@ -25,7 +25,7 @@ Or find it in your launcher.
 
 Not1MM requires:
 
-- Python 3.10+
+- Python 3.11+
 - Python3-dbus
 - PyQt6
 - libportaudio2
