@@ -123,15 +123,6 @@ class Contest(ContestBase):
             return str(prefix).upper()
         return super().mult_value(slot, contact)
 
-    def set_contact_vars(self):
-        """The exchange; the received half is a department, a prefix or a serial."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        self.mark_multipliers()
-
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""
         if self.parent.log_window:

@@ -48,12 +48,6 @@ class Contest(ContestBase):
         """Forget the remembered call when the callsign field is cleared."""
         self.prev_call = ""
 
-    def set_contact_vars(self):
-        """Copy the two reports into the contact."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""
 

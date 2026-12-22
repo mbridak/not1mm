@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 import not1mm
+from not1mm.lib.contact_info import ContactInfo
 from not1mm.lib.contest import load_contest
 from not1mm.lib.database import DataBase
 from not1mm.plugins import na_sprint_cw
@@ -112,9 +113,15 @@ class Harness:
                 "ID": uuid.uuid4().hex,
             }
         )
-        self.plugin.set_contact_vars()
+        self.plugin.set_contact_vars(self.contact, self.fields)
+        info = ContactInfo(
+            call=self.contact.get("Call", ""),
+            mults=self.plugin.contact_mults(self.contact),
+        )
+        self.plugin.mark_multipliers(self.contact, info)
         self.contact["Points"] = 0 if self.is_dupe else self.plugin.points(self.contact)
         self.database.log_contact(self.contact)
+        self.plugin.after_log_contact(self.contact)
         return dict(self.contact)
 
 
@@ -297,7 +304,12 @@ def test_rtty_udp_adif(tmp_path):
     saved = {}
 
     def save_contact():
-        h.plugin.set_contact_vars()
+        h.plugin.set_contact_vars(h.contact, h.fields)
+        info = ContactInfo(
+            call=h.contact.get("Call", ""),
+            mults=h.plugin.contact_mults(h.contact),
+        )
+        h.plugin.mark_multipliers(h.contact, info)
         saved.update(h.contact)
 
     h.save_contact = save_contact

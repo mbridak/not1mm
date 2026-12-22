@@ -17,9 +17,18 @@ import pytest
 from contest_harness import cty_facts, cty_lookup, points_of
 
 from not1mm.lib.contest import load_contest
+from not1mm.lib.contact_info import ContactInfo
 
 PLUGINS = ["naqp_cw", "naqp_ssb", "naqp_rtty"]
 
+
+
+def _mark(contest, contact):
+    info = ContactInfo(
+        call=contact.get("Call", ""),
+        mults=contest.contact_mults(contact),
+    )
+    contest.mark_multipliers(contact, info)
 
 def _ctx(my_call, his_call, is_dupe=0):
     """Minimal fake main window for points()."""
@@ -115,26 +124,32 @@ def _entry_ctx(his_call, sect, band="7.0", seen=()):
 )
 def test_naqp_multiplier_key(plugin, his_call, sect, expected):
     parent = _entry_ctx(his_call, sect)
-    load_contest(plugin, parent).set_contact_vars()
+    load_contest(plugin, parent).set_contact_vars(parent.contact, parent.fields)
     assert parent.contact["Exchange1"] == expected
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
 def test_naqp_new_multiplier_is_marked(plugin):
     parent = _entry_ctx("W1AW", "TX")
-    load_contest(plugin, parent).set_contact_vars()
+    contest = load_contest(plugin, parent)
+    contest.set_contact_vars(parent.contact, parent.fields)
+    _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 1
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
 def test_naqp_repeated_multiplier_is_not_marked(plugin):
     parent = _entry_ctx("W1AW", "TX", seen=[("TX", "7.0")])
-    load_contest(plugin, parent).set_contact_vars()
+    contest = load_contest(plugin, parent)
+    contest.set_contact_vars(parent.contact, parent.fields)
+    _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 0
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
 def test_naqp_non_multiplier_is_not_marked(plugin):
     parent = _entry_ctx("DL1AA", "DX")
-    load_contest(plugin, parent).set_contact_vars()
+    contest = load_contest(plugin, parent)
+    contest.set_contact_vars(parent.contact, parent.fields)
+    _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 0

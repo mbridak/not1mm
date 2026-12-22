@@ -177,14 +177,6 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplierN``."""
 
-    def set_contact_vars(self):
-        """The exchange; the received serial and district are upper-cased."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
     def cabrillo_qso_line(self, contact):
         """The UKEI line: the serial and district, both zero-padded."""
         the_date_and_time = contact.get("TS", "")

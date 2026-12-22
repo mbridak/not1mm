@@ -166,20 +166,18 @@ class Contest(ContestBase):
             return None
         return f"{prefix}:{group}:{self._period_of(contact)}"
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, the block the contact belongs to, and its multiplier."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
         # Record the three-hour block on the contact; the log editor shows it.
-        parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""),
+        contact["MiscText"] = period_key(
+            contact.get("TS", ""),
             self.PeriodMinutes,
             self.PeriodAnchor,
         )
-        self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial, per band for multi-op."""

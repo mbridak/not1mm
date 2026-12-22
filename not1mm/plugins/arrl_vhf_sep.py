@@ -119,16 +119,15 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §27)."""
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The sent and received grids; the RSTs are not used."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["NR"] = fields.RcvNrText.text()
         # The Grid multiplier reads GridSquare; use the received grid rather
         # than whatever the call lookup guessed.
-        parent.contact["GridSquare"] = parent.contact["NR"]
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
+        contact["GridSquare"] = contact["NR"]
+        contact["SentNr"] = fields.SntNrText.text()
 
     def cabrillo_qso_line(self, contact):
         """The VHF line: frequency to the MHz, and no RST.

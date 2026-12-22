@@ -84,13 +84,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange; the class and section are the received ones."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
-        parent.contact["Sect"] = parent.fields.SectText.text().upper()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["Exchange1"] = fields.Exchange1Text.text()
+        contact["Sect"] = fields.SectText.text()
 
     def cabrillo_mode(self, mode: str) -> str:
         """Every digital mode is ``DG`` here; the rest is the base mapping."""

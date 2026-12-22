@@ -14,6 +14,7 @@ from contest_harness import ContestHarness, DummyProgress, discover_cases, point
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
+from not1mm.lib.contact_info import ContactInfo
 
 PLUGINS = ["iaru_fieldday_r1_cw", "iaru_fieldday_r1_ssb"]
 
@@ -28,6 +29,14 @@ class Field:
 
 REPO = Path(__file__).resolve().parents[1]
 
+
+
+def _mark(contest, contact):
+    info = ContactInfo(
+        call=contact.get("Call", ""),
+        mults=contest.contact_mults(contact),
+    )
+    contest.mark_multipliers(contact, info)
 
 def _database():
     from not1mm.lib.database import DataBase
@@ -152,6 +161,26 @@ def test_cabrillo_formats_received_serials(plugin, received_serial, expected):
     assert line.split()[7] == "0"
 
 
+class _IterableFields:
+    def __init__(self, values):
+        self._values = values
+
+    def __getattr__(self, name):
+        return self._values[name]
+
+    def __iter__(self):
+        for name, column in (
+            ("SNTText", "SNT"),
+            ("RCVText", "RCV"),
+            ("SntNrText", "SentNr"),
+            ("RcvNrText", "NR"),
+        ):
+            yield SimpleNamespace(
+                spec=SimpleNamespace(column=column),
+                edit=self._values[name],
+            )
+
+
 def _insert(database, row_id, timestamp, call, prefix, band):
     database.exec_sql_commit(
         "INSERT INTO dxlog (ID, TS, Call, CountryPrefix, Band, ContestNR, Run1Run2, Continent) "
@@ -166,33 +195,40 @@ def test_new_multiplier_is_scoped_to_band(plugin):
     try:
         app = SimpleNamespace(
             contact={"CountryPrefix": "DL", "Band": 14.0},
-            fields=SimpleNamespace(
-                SNTText=Field("59"),
-                RCVText=Field("59"),
-                SntNrText=Field("001"),
-                RcvNrText=Field("001"),
+            fields=_IterableFields(
+                {
+                    "SNTText": Field("59"),
+                    "RCVText": Field("59"),
+                    "SntNrText": Field("001"),
+                    "RcvNrText": Field("001"),
+                }
             ),
             database=database,
         )
         contest = load_contest(plugin, app)
 
-        contest.set_contact_vars()
+        contest.set_contact_vars(app.contact, app.fields)
+        _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID0", "2026-09-01 16:00:00", "DL1AAA", "DL", 7.0)
-        contest.set_contact_vars()
+        contest.set_contact_vars(app.contact, app.fields)
+        _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID1", "2026-09-02 16:00:00", "ON1AAB", "ON", 7.0)
-        contest.set_contact_vars()
+        contest.set_contact_vars(app.contact, app.fields)
+        _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID2", "2026-09-03 16:00:00", "ON1AAC", "ON", 14.0)
-        contest.set_contact_vars()
+        contest.set_contact_vars(app.contact, app.fields)
+        _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID3", "2026-09-04 16:00:00", "DL1AAD", "DL", 14.0)
-        contest.set_contact_vars()
+        contest.set_contact_vars(app.contact, app.fields)
+        _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 0
     finally:
         database.conn.close()

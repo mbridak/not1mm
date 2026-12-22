@@ -95,14 +95,11 @@ class Contest(ContestBase):
             return {"country": count, "state": 0}
         return {"country": 0, "state": count}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, and the multiplier the contact is worth."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.Exchange1Text.text().upper()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        self.mark_multipliers()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["NR"] = fields.Exchange1Text.text()
 
     def populate_history_info_line(self):
         """Show history info if available."""

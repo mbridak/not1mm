@@ -70,13 +70,14 @@ def standard_plugins():
 
 
 class FakeLineEdit:
-    def __init__(self, text=""):
+    def __init__(self, text="", upper=False):
         self._text = text
         self.reads = 0
+        self.upper = upper
 
     def text(self):
         self.reads += 1
-        return self._text
+        return self._text.upper() if self.upper else self._text
 
     def setText(self, text):  # noqa: N802
         self._text = text
@@ -90,7 +91,12 @@ class FakeFields:
 
     def __init__(self, boxes):
         object.__setattr__(
-            self, "_edits", {box.spec.name: FakeLineEdit() for box in boxes}
+            self,
+            "_edits",
+            {
+                box.spec.name: FakeLineEdit(upper=box.spec.upper)
+                for box in boxes
+            },
         )
         object.__setattr__(self, "_specs", {box.spec.name: box.spec for box in boxes})
 
@@ -153,7 +159,8 @@ def _run_fields(plugin, values, mode="CW", station=None):
         log_window=None,
     )
     contest.parent = parent
-    contest.set_contact_vars()
+    contest.set_contact_vars(parent.contact, parent.fields)
+    contest.fill_fixed_sent_exchange(parent.contact, parent.fields)
     return parent.contact, fields
 
 
@@ -439,10 +446,10 @@ def test_the_three_box_family_has_one_received_exchange(plugin):
     [
         ("10_10_fall_cw", "Dave 1234 NC", "NR", "DAVE 1234 NC"),
         ("ari_40_80", "ab123", "NR", "AB123"),
-        ("arrl_160m", "org", "Exchange1", "org"),
+        ("arrl_160m", "org", "Exchange1", "ORG"),
         ("arrl_dx_cw", "100", "NR", "100"),
-        ("cq_160_cw", "org", "NR", "org"),
-        ("cqws", "single-op", "NR", "single-op"),
+        ("cq_160_cw", "org", "NR", "ORG"),
+        ("cqws", "single-op", "NR", "SINGLE-OP"),
         ("euhfc", "82", "NR", "82"),
         ("iaru_hf", "28", "ZN", "28"),
     ],

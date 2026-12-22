@@ -148,21 +148,22 @@ class Contest(ContestBase):
         """Offer our half of the exchange: a district code or the next serial."""
         return {"SentNr": self.my_sent_exchange()}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports, our exchange, and the received district or serial."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
         # The operator may have edited the sent box after prefill; fall back
         # to the computed exchange when it is empty.
-        parent.contact["SentNr"] = (
-            parent.fields.SntNrText.text() or self.my_sent_exchange()
+        contact["SentNr"] = (
+            fields.SntNrText.text() or self.my_sent_exchange()
         )
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["IsMultiplier1"] = 0
-        parent.contact["IsMultiplier2"] = 0
-        if not parent.is_dupe:
-            self.mark_multipliers()
+        contact["NR"] = fields.RcvNrText.text()
+
+    def is_new_mult(self, slot: int, contact) -> int:
+        """A duplicate scores nothing, so it is never a new multiplier."""
+        if getattr(self.parent, "is_dupe", False):
+            return 0
+        return super().is_new_mult(slot, contact)
 
     def mult_value(self, slot, contact):
         """The district from a Russian station, the country from a Russian entrant."""

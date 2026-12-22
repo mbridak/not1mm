@@ -46,6 +46,7 @@ class FieldSpec:
     # Which translation context the label lives in.  The exchange labels have
     # always used ContestPlugin; the callsign came from main.ui.
     context: str = "ContestPlugin"
+    upper: bool = True  # normalize typed text to upper case
 
 
 # The exchange boxes, exactly N1MM's table.  `column` is not1mm's contact
@@ -59,7 +60,7 @@ _EXCHANGE_SPECS = (
     FieldSpec("MiscText", "MiscText", "Misc", "Misc", 15, 600),
     FieldSpec("SectText", "Sect", "Sect", "Section", 15, 600),
     FieldSpec("GridSquareText", "GridSquare", "Grid", "Grid Square", 6, 600),
-    FieldSpec("NameText", "Name", "Name", "Name", 20, 855),
+    FieldSpec("NameText", "Name", "Name", "Name", 20, 855, upper=False),
     FieldSpec(
         "CommentText",
         "Comment",
@@ -68,6 +69,7 @@ _EXCHANGE_SPECS = (
         60,
         1695,
         space_advances=False,
+        upper=False,
     ),
 )
 FIELD_SPECS = {spec.name: spec for spec in _EXCHANGE_SPECS}
@@ -178,6 +180,18 @@ def binding_contexts(fields, callsign, cw_entry, obj) -> tuple:
     return tuple(dict.fromkeys(contexts))
 
 
+class _EntryLineEdit(QtWidgets.QLineEdit):
+    """A line edit whose text() follows the field's forced-case rule."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.upper = True
+
+    def text(self) -> str:
+        value = super().text()
+        return value.upper() if self.upper else value
+
+
 class EntryField:
     """One box: a frame holding a label and a line edit."""
 
@@ -188,8 +202,10 @@ class EntryField:
         self.user_filled = False
         self._prefilled = False
         self._mismatch = False
-        self._upper = True
-        self._base_style = "text-transform: uppercase;"
+        self._upper = self.spec.upper
+        self._base_style = (
+            "text-transform: uppercase;" if self._upper else "text-transform: none;"
+        )
         self.frame = QtWidgets.QFrame(parent)
         self.frame.setObjectName(f"{self.name}Frame")
         layout = QtWidgets.QVBoxLayout(self.frame)
@@ -202,7 +218,8 @@ class EntryField:
             | Qt.AlignmentFlag.AlignLeading
             | Qt.AlignmentFlag.AlignLeft
         )
-        self.edit = QtWidgets.QLineEdit(self.frame)
+        self.edit = _EntryLineEdit(self.frame)
+        self.edit.upper = self._upper
         self.edit.setObjectName(self.name)
         self.edit.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         # N1MM's max lengths stay metadata, not policy: not1mm's boxes carry
@@ -292,6 +309,7 @@ class EntryField:
 
     def set_upper(self, upper: bool = True) -> None:
         self._upper = upper
+        self.edit.upper = upper
         self._apply_style()
 
     def clear(self) -> None:
@@ -519,9 +537,10 @@ class Fields:
             field.apply_palette(palette)
 
     def apply_upper(self) -> None:
-        """Put the forced upper case back, e.g. after General Logging."""
+        """Restore each field's declared forced-case default."""
+        self._callsign.set_upper(CALLSIGN_SPEC.upper)
         for field in self._boxes.values():
-            field.set_upper(True)
+            field.set_upper(field.spec.upper)
 
     def clear_exchange(self) -> None:
         """Clear every exchange box except the two reports."""

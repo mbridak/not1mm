@@ -63,15 +63,12 @@ class Contest(ContestBase):
             return None
         return sect
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, and the section multiplier."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Name"] = parent.fields.NameText.text().upper()
-        parent.contact["Sect"] = parent.fields.SectText.text().upper()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        self.mark_multipliers()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["Name"] = fields.NameText.text().upper()
+        contact["Sect"] = fields.SectText.text()
 
     def points(self, contact):
         """One point, but only when one end of the contact is in North America."""

@@ -61,20 +61,19 @@ class Contest(ContestBase):
             return None
         return convert_iota_number(exchange[1])
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Store the exchange with the IOTA number in its Cabrillo form."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        their_exchange = parent.fields.RcvNrText.text().upper()
-        parent.contact["NR"] = convert_iota_number(their_exchange)
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        their_exchange = fields.RcvNrText.text()
+        contact["NR"] = convert_iota_number(their_exchange)
         their_exchange = their_exchange.split()
         if len(their_exchange) == 2:
-            parent.contact["NR"] = (
+            contact["NR"] = (
                 f"{their_exchange[0]} "
                 f"{convert_iota_number(their_exchange[1]).replace('-', '')}"
             )
-        parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
+        contact["SentNr"] = fields.SntNrText.text()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the setup's value, with `#` replaced by the serial."""

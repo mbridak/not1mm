@@ -90,7 +90,8 @@ def test_set_contact_vars_captures_exchange():
         Exchange1Text=SimpleNamespace(text=lambda: "82"),
     )
     parent.contest_settings = {"SentExchange": "17"}
-    contest.set_contact_vars()
+    contest.set_contact_vars(parent.contact, parent.fields)
+    contest.fill_fixed_sent_exchange(parent.contact, parent.fields)
     assert parent.contact["SNT"] == "599"
     assert parent.contact["RCV"] == "599"
     assert parent.contact["NR"] == "82"

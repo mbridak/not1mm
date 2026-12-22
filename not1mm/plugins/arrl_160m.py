@@ -113,13 +113,11 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §28)."""
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange; the received section is stored in ``Exchange1``."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["Exchange1"] = fields.Exchange1Text.text()
 
     def cabrillo_qso_line(self, contact):
         """The base's line, but the received exchange is ``Exchange1``.

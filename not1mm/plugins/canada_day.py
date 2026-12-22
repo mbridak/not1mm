@@ -83,13 +83,5 @@ class Contest(ContestBase):
             return "CASE WHEN typeof(NR) = 'text' AND NR != '' THEN NR END"
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
-        """The reports and the exchange; this contest marks no multipliers."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""

@@ -57,13 +57,12 @@ class Contest(ContestBase):
         """
         return "CASE WHEN typeof(NR) = 'text' THEN NR END"
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The locator is the received exchange; the RST fields are hidden."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
 
     def points(self, contact):
         """One point a contact below 902 MHz, the distance above it."""

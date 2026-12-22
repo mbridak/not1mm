@@ -78,14 +78,6 @@ If you’re exchange is (RST + State/Province/ITU), you should edit your exchang
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §28)."""
 
-    def set_contact_vars(self):
-        """The exchange; the received one is a state/province or a serial."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
     def populate_history_info_line(self):
         """Show history info if available."""
         parent = self.parent

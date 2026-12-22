@@ -82,23 +82,15 @@ class Contest(ContestBase):
             return "CASE WHEN Points > 0 THEN NR END"
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
-        """Contest Specific"""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        # A JA-JA or DX-DX contact scores nothing, so it carries no multiplier;
-        # the base's marking cannot see that, because Points is set after this.
+    def is_new_mult(self, slot: int, contact) -> int:
+        """Only a scoring JA-DX contact can carry the prefecture multiplier."""
         if (
-            not parent.is_dupe
-            and self.points(parent.contact) > 0
-            and parent.contact.get("NR", "")
+            getattr(self.parent, "is_dupe", False)
+            or self.points(contact) <= 0
+            or not contact.get("NR", "")
         ):
-            self.mark_multipliers()
-        else:
-            parent.contact["IsMultiplier1"] = 0
+            return 0
+        return super().is_new_mult(slot, contact)
 
     def points(self, contact):
         """Calc point"""

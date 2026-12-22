@@ -24,11 +24,10 @@ class Contest(FdSrrContest):
     DupeType = 5
     PeriodMinutes = 60
 
-    def set_contact_vars(self):
-        super().set_contact_vars()
-        parent = self.parent
-        parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""), self.PeriodMinutes
+    def set_contact_vars(self, contact, fields):
+        super().set_contact_vars(contact, fields)
+        contact["MiscText"] = period_key(
+            contact.get("TS", ""), self.PeriodMinutes
         )
 
     def specific_contest_check_dupe(self, call: str, contact=None) -> dict:

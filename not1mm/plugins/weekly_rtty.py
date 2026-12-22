@@ -46,18 +46,15 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, the combined key for the QSO line, and the multiplier."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Name"] = parent.fields.NameText.text().upper()
-        parent.contact["Sect"] = parent.fields.SectText.text().upper()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        parent.contact["Exchange1"] = (
-            f"{parent.fields.NameText.text().upper()} {parent.fields.SectText.text().upper()}"
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["Name"] = fields.NameText.text().upper()
+        contact["Sect"] = fields.SectText.text()
+        contact["Exchange1"] = (
+            f"{fields.NameText.text().upper()} {fields.SectText.text()}"
         )
-        self.mark_multipliers()
 
     def after_recalculate_mults(self):
         """Refresh the log window, as the module's replay did."""

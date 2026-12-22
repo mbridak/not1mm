@@ -959,18 +959,16 @@ class ContestBase:
             )
         return self.PointsPerContact
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Copy each declared box into the contact column it names.
 
         The base mapping is the N1MM one (SNTText -> SNT, RcvNrText -> NR, …);
         a contest whose exchange is parsed, normalised or derived overrides
         this.  Multipliers are marked after the columns are filled.
         """
-        parent = self.parent
-        for field in parent.fields:
+        for field in fields:
             if field.spec.column:
-                parent.contact[field.spec.column] = field.edit.text()
-        self.mark_multipliers()
+                contact[field.spec.column] = field.edit.text()
 
     # -- multipliers --------------------------------------------------------
     def _mult_slots(self):
@@ -1242,11 +1240,29 @@ class ContestBase:
         )
         return 0 if result.get("count", 0) else 1
 
-    def mark_multipliers(self):
-        """Set ``IsMultiplierN`` on the contact being logged."""
-        contact = self.parent.contact
-        for slot, _, _, _ in self._mult_slots():
-            contact[f"IsMultiplier{slot}"] = self.is_new_mult(slot, contact)
+    def mark_multipliers(self, contact, info):
+        """Apply the computed points and IsMultiplierN flags to *contact*."""
+        contact_info.apply(contact, info)
+
+    def sent_exchange(self, contact=None) -> str:
+        """The fixed sent-exchange text from the contest setup."""
+        return str(self.contest_settings.get("SentExchange", "") or "").upper()
+
+    def fill_fixed_sent_exchange(self, contact, fields) -> None:
+        """Fill SentNr from SentExchange when the window has no SentNr box."""
+        if getattr(fields, "SntNrText", None) is not None:
+            return
+        if contact.get("SentNr") in (None, "", 0):
+            contact["SentNr"] = self.sent_exchange(contact)
+
+    def prepare_contact(self, contact):
+        """Hook for contest-specific preparation before ContactInfo is built."""
+
+    def before_log_contact(self, contact):
+        """Hook for contest-specific checks before a contact is logged."""
+
+    def after_log_contact(self, contact):
+        """Hook for contest-specific work after a contact is logged."""
 
     # -- the score display --------------------------------------------------
     def show_qso(self):

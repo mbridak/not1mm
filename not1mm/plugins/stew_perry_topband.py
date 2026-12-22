@@ -61,13 +61,6 @@ class Contest(ContestBase):
             return round(points * 1.5)
         return points
 
-    def set_contact_vars(self):
-        """The reports and the received grid; nothing is marked."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-
     def recalculate_mults(self):
         """There are no multipliers to mark."""
 

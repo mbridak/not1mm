@@ -80,14 +80,6 @@ input each county separated by a '/'.
     MultSqlString = "Exchange"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
-        """The serials and the received county/state/country."""
-        parent = self.parent
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
-        self.mark_multipliers()
-
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}

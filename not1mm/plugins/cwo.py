@@ -56,27 +56,25 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Split the received "number name" into NR and Name."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["SentNr"] = fields.SntNrText.text()
 
-        parts = parent.fields.Exchange1Text.text().strip().split(maxsplit=1)
+        parts = fields.Exchange1Text.text().strip().split(maxsplit=1)
         if len(parts) == 2:
             if parts[0].isalpha():
-                parent.contact["Name"] = parts[0].upper()
-                parent.contact["NR"] = parts[1]
+                contact["Name"] = parts[0].upper()
+                contact["NR"] = parts[1]
             elif parts[1].isalpha():
-                parent.contact["Name"] = parts[1].upper()
-                parent.contact["NR"] = parts[0]
+                contact["Name"] = parts[1].upper()
+                contact["NR"] = parts[0]
         elif len(parts) == 1:
             if parts[0].isalpha():
-                parent.contact["Name"] = parts[0].upper()
+                contact["Name"] = parts[0].upper()
             else:
-                parent.contact["NR"] = parts[0]
-        self.mark_multipliers()
+                contact["NR"] = parts[0]
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""

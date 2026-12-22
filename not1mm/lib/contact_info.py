@@ -124,6 +124,22 @@ def _norm(value) -> str:
     return str(value or "").strip().upper()
 
 
+# Entry-box names that prefill hooks may return, mapped to the contact
+# column whose conflict rule applies. Keep in sync with fields.FIELD_SPECS.
+_PREFILL_BOX_COLUMNS = {
+    "SNTText": "SNT",
+    "RCVText": "RCV",
+    "SntNrText": "SentNr",
+    "RcvNrText": "NR",
+    "Exchange1Text": "Exchange1",
+    "MiscText": "MiscText",
+    "SectText": "Sect",
+    "GridSquareText": "GridSquare",
+    "NameText": "Name",
+    "CommentText": "Comment",
+}
+
+
 def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
     """Columns whose recalled exchange disagrees with the database prediction."""
     previous = fields.get("_previous") or {}
@@ -141,7 +157,8 @@ def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
     prev_sect = previous.get("Sect")
     prev_name = previous.get("Name")
 
-    for column, value in prefill.items():
+    for prefill_key, value in prefill.items():
+        column = _PREFILL_BOX_COLUMNS.get(prefill_key, prefill_key)
         value = _norm(value)
         if not value:
             continue
@@ -156,12 +173,12 @@ def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
                 ]
                 predictions = [_norm(item) for item in predictions if item]
                 if predictions and value not in predictions:
-                    mismatched.add(column)
+                    mismatched.add(prefill_key)
         elif column == "NR":
             if prev_nr and value == _norm(prev_nr):
                 predicted = history.get("Exch1")
                 if predicted and value != _norm(predicted):
-                    mismatched.add(column)
+                    mismatched.add(prefill_key)
         elif column == "Sect":
             if prev_sect and value == _norm(prev_sect):
                 predictions = [
@@ -170,17 +187,17 @@ def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
                     if item
                 ]
                 if predictions and value not in predictions:
-                    mismatched.add(column)
+                    mismatched.add(prefill_key)
         elif column == "GridSquare":
             if prev_grid and value == _norm(prev_grid):
                 predicted = history.get("Loc1")
                 if predicted and value != _norm(predicted):
-                    mismatched.add(column)
+                    mismatched.add(prefill_key)
         elif column == "Name":
             if prev_name and value == _norm(prev_name):
                 predicted = history.get("Name")
                 if predicted and value != _norm(predicted):
-                    mismatched.add(column)
+                    mismatched.add(prefill_key)
 
     return frozenset(mismatched)
 
@@ -192,7 +209,10 @@ def _recall_from_call(call, contact) -> None:
 
 def _recall_cty(parent, call, contact) -> None:
     """Country, continent, zones and the entity centre, from cty.dat."""
-    result = parent.cty_lookup(call)
+    lookup = getattr(parent, "cty_lookup", None)
+    if not callable(lookup):
+        return
+    result = lookup(call)
     if not result:
         return
     item = result.get(next(iter(result)))
@@ -307,6 +327,44 @@ def current_band_mode(parent, band=None, mode=None):
     return band, mode
 
 
+def recall_prefill(parent, contest, call, band=None, mode=None):
+    """The prefill map and disputed columns for *call*, without scoring."""
+    zone_type = "CQ" if contest is None else contest.ZoneType
+    if parent is None or getattr(parent, "database", None) is None:
+        fields = {"Call": call}
+    else:
+        fields = recall(parent, call, zone_type, band, mode)
+    fields = dict(fields)
+    if band is None:
+        band = fields.get("Band")
+    if mode is None:
+        mode = fields.get("Mode")
+    band, mode = current_band_mode(parent, band, mode)
+    mode = normalize_mode(mode)
+    fields.setdefault("Call", call)
+    fields["Band"] = band
+    fields["Mode"] = mode
+    prefill = {}
+    if contest is not None:
+        prefill = contest.prefill_contact(call, band, mode, fields) or {}
+        fields.update(prefill)
+    mismatched = _prefill_mismatches(prefill, fields, zone_type)
+    return prefill, mismatched
+
+
+def fill_country_facts(parent, call, contact, zone_type: str = "CQ") -> None:
+    """Fill missing country facts in *contact* from cty.dat, in place."""
+    facts = {}
+    _recall_cty(parent, call, facts)
+    for key in ("CountryPrefix", "Continent"):
+        value = facts.get(key)
+        if value not in (None, "") and contact.get(key) in (None, ""):
+            contact[key] = value
+    zone = _zone_of(facts, zone_type)
+    if zone and contact.get("ZN") in (None, "", 0):
+        contact["ZN"] = zone
+
+
 def build(
     parent, contest, call, band=None, mode=None, contact=None, context=None
 ) -> ContactInfo:
@@ -319,24 +377,26 @@ def build(
     *context* overlays extra fields on the recalled contact, for a caller that
     has data the recall cannot supply -- a spot's own timestamp, for example.
 
-    A supplied *contact* is used as it is: it is not filled in with the country
-    facts a rule may read.  TODO: give a supplied contact the same facts, so
-    save_contact() and the rescoring loops can build a ContactInfo from the
-    final contact and take ``points`` from it.
+    A supplied *contact* is copied as it is: it is not written back to, and
+    prefill is not applied.  Missing country facts are filled from cty.dat so
+    a rule reading ``CountryPrefix``/``Continent`` sees them on the contact.
     """
     zone_type = "CQ" if contest is None else contest.ZoneType
     if contact is not None:
-        fields = contact
+        fields = dict(contact)
     elif parent is None or getattr(parent, "database", None) is None:
         fields = {"Call": call}
     else:
         fields = recall(parent, call, zone_type, band, mode)
-    # The caller's dict may be a logged contact or a bandmap spot; never write
-    # the resolved band and mode back into it.
-    fields = dict(fields)
     if context:
         for key, value in context.items():
             fields.setdefault(key, value)
+    if contact is not None:
+        _recall_cty(parent, call, fields)
+        if fields.get("ZN") in (None, "", 0):
+            zone = _zone_of(fields, zone_type)
+            if zone:
+                fields["ZN"] = zone
 
     # An explicit band/mode wins, then the contact/spot, then the rig.
     if band is None:
@@ -350,31 +410,38 @@ def build(
     fields["Band"] = band
     fields["Mode"] = mode
     prefill = {}
-    if contest is not None:
+    if contest is not None and contact is None:
         prefill = contest.prefill_contact(call, band, mode, fields) or {}
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
 
+    station = getattr(parent, "station", None) or {}
     if contest is None:
-        is_dupe, is_invalid, is_myself, reason = False, False, False, ""
-        points, mults = 0, ()
+        is_dupe, is_invalid, reason = False, False, ""
     else:
         is_dupe = contest.is_dupe(call, band, mode, contact=fields)
         is_invalid, reason = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )
-        station_call = getattr(parent, "station", {}).get("Call")
-        if call == station_call:
-            is_myself, is_invalid, reason = True, True, "Myself"
-        else:
-            is_myself = False
-        # A dupe is not scored, so there is no need to ask the rule.
+    station_call = station.get("Call", "")
+    is_myself = bool(station_call) and call == station_call
+    if is_myself:
+        is_invalid, reason = True, "Myself"
+    if contest is None:
+        points, mults = 0, ()
+    else:
+        # A dupe or invalid contact is not scored, so there is no need to ask
+        # the rule.
         points = 0 if is_invalid or is_dupe or is_myself else contest.points(fields)
+        # Some multipliers (ARRL DX) only count on a contact that scored, and
+        # read the logged contact's Points column.
+        fields["Points"] = points
         # We still want the mult values, but the mult is never new
-        mults = contest.contact_mults(fields, is_invalid=is_invalid or is_dupe or is_myself)
+        mults = contest.contact_mults(
+            fields, is_invalid=is_invalid or is_dupe or is_myself
+        )
 
     grid = fields.get("GridSquare", "")
-    station = getattr(parent, "station", None) or {}
     beam, kilometers = bearing_to(
         station.get("GridSquare", ""),
         grid,
@@ -404,3 +471,33 @@ def build(
     )
     logger.debug(f"call={call} band={band} mode={mode} {str(info)}")
     return info
+
+
+def apply(contact: dict, info: ContactInfo) -> None:
+    """Write the derived contact columns from *info* into *contact*.
+
+    The contact row is the persisted shape; ContactInfo is the answer computed
+    from it.  This keeps the points and ``IsMultiplierN`` flags in step with
+    the same lookup that produced *info*, including zeroing them for dupes,
+    invalid contacts and our own call.
+    """
+    for key, value in (
+        ("CountryPrefix", info.prefix),
+        ("Continent", info.continent),
+        ("ZN", info.zone),
+    ):
+        if value not in (None, "", 0) and contact.get(key) in (None, "", 0):
+            contact[key] = value
+
+    contact["Points"] = (
+        0 if info.is_invalid or info.is_dupe or info.is_myself else int(info.points)
+    )
+    for slot in (1, 2, 3):
+        contact[f"IsMultiplier{slot}"] = 0
+    if info.is_invalid or info.is_dupe or info.is_myself:
+        return
+    for slot, mult in enumerate(info.mults, start=1):
+        if slot > 3:
+            break
+        contact[f"IsMultiplier{slot}"] = int(bool(mult.is_new))
+

@@ -131,16 +131,6 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
-        """The exchange, and the multipliers the contact is worth."""
-        parent = self.parent
-        fields = parent.fields
-        parent.contact["SNT"] = fields.SNTText.text()
-        parent.contact["RCV"] = fields.RCVText.text()
-        parent.contact["SentNr"] = fields.SntNrText.text()
-        parent.contact["NR"] = fields.RcvNrText.text().upper()
-        self.mark_multipliers()
-
     def ft8_handler(self, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP.
 

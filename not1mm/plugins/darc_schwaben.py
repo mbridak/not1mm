@@ -82,21 +82,20 @@ class Contest(ContestBase):
         """One point a contact, more for district T/Z30 and the clubs."""
         return get_points_for_contact(contact.get("Call", ""), contact.get("NR", ""))
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The sent DOK/serial and the received DOK plus VHF locator."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
 
-        sent_text = parent.fields.SntNrText.text().upper().strip()
-        rcvd_text = parent.fields.RcvNrText.text().upper().strip()
+        sent_text = fields.SntNrText.text().strip()
+        rcvd_text = fields.RcvNrText.text().strip()
 
         rcvd_dok, rcvd_grid = parse_exchange(rcvd_text)
 
-        parent.contact["SentNr"] = sent_text
-        parent.contact["NR"] = rcvd_dok if rcvd_dok else rcvd_text
+        contact["SentNr"] = sent_text
+        contact["NR"] = rcvd_dok if rcvd_dok else rcvd_text
         if rcvd_grid:
-            parent.contact["Exchange1"] = rcvd_grid
+            contact["Exchange1"] = rcvd_grid
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the sent exchange and the station's last DOK."""

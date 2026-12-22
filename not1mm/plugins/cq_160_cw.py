@@ -75,14 +75,11 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports, the fixed sent exchange and the received zone."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", "")
-        parent.contact["NR"] = parent.fields.Exchange1Text.text()
-        self.mark_multipliers()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["NR"] = fields.Exchange1Text.text()
 
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""

@@ -397,14 +397,12 @@ S&P  F5:      {MYCALL}
             return 0
         return super().is_new_mult(slot, contact)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The parsed exchange, and the multiplier it is worth."""
-        parent = self.parent
-        contact = parent.contact
         nr, name_tok, loc, call = self.parse_exchange()
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["SentNr"] = parent.fields.SntNrText.text().strip() or 0
+        contact["SentNr"] = fields.SntNrText.text().strip() or 0
         contact["NR"] = nr or 0
         contact["Name"] = name_tok
         contact["Sect"] = loc
@@ -423,8 +421,9 @@ S&P  F5:      {MYCALL}
         contact["Exchange1"] = mult_key(
             loc, contact.get("Continent", ""), contact.get("CountryPrefix", "")
         )
-        self.mark_multipliers()
 
+    def after_log_contact(self, contact):
+        """Apply the Sprint QSY rule after a contact has been logged."""
         was_run = bool(contact.get("IsRunQSO", False))
         self._schedule_after_log(was_run, float(contact.get("Freq", 0) or 0))
 

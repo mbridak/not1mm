@@ -50,17 +50,16 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The sent serial and the split name/number; this contest marks no mults."""
-        parent = self.parent
-        parent.contact["SNT"] = "599"
-        parent.contact["RCV"] = "599"
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        exchange = parent.fields.Exchange1Text.text().upper()
+        contact["SNT"] = "599"
+        contact["RCV"] = "599"
+        contact["SentNr"] = fields.SntNrText.text()
+        exchange = fields.Exchange1Text.text()
         if " " in exchange:
-            parent.contact["Name"], parent.contact["NR"] = exchange.split(" ")
+            contact["Name"], contact["NR"] = exchange.split(" ")
         else:
-            parent.contact["Name"] = exchange
+            contact["Name"] = exchange
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""

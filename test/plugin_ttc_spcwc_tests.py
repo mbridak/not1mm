@@ -143,7 +143,7 @@ def test_logging_writes_the_stage_and_the_boxes(harness):
     fields.SntNrText.setText("011")
     fields.RcvNrText.setText("005")
     harness.contact = {"TS": "2026-12-15 20:20:00"}
-    harness.contest.set_contact_vars()
+    harness.contest.set_contact_vars(harness.contact, harness.fields)
     assert harness.contact["MiscText"] == "2026-12-15 20:15"
     assert harness.contact["SentNr"] == "011"
     assert harness.contact["NR"] == "005"

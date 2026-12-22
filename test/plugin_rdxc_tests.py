@@ -13,6 +13,7 @@ from contest_harness import ContestHarness, DummyProgress, discover_cases, point
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
+from not1mm.lib.contact_info import ContactInfo
 from not1mm.plugins import rdxc
 from not1mm.plugins.rdxc import Contest
 
@@ -29,6 +30,14 @@ CTY = {
     "JA1ABC": {"entity": "Japan", "continent": "AS", "primary_pfx": "JA"},
 }
 
+
+
+def _mark(contest, contact):
+    info = ContactInfo(
+        call=contact.get("Call", ""),
+        mults=contest.contact_mults(contact),
+    )
+    contest.mark_multipliers(contact, info)
 
 def _fake_cty(call):
     item = CTY.get(call)
@@ -66,7 +75,7 @@ class FakeLineEdit:
         self._text = text
 
     def text(self):
-        return self._text
+        return self._text.upper()
 
     def setText(self, text):
         self._text = text
@@ -89,7 +98,20 @@ def _make_entry_ctx(contact=None, is_dupe=0, seen=()):
     if contact is None:
         contact = {}
     ctx = _make_ctx(contact=contact, is_dupe=is_dupe)
-    ctx.fields = SimpleNamespace(
+    class Fields(SimpleNamespace):
+        def __iter__(self):
+            for name, column in (
+                ("SNTText", "SNT"),
+                ("RCVText", "RCV"),
+                ("SntNrText", "SentNr"),
+                ("RcvNrText", "NR"),
+            ):
+                yield SimpleNamespace(
+                    spec=SimpleNamespace(column=column),
+                    edit=getattr(self, name),
+                )
+
+    ctx.fields = Fields(
         SNTText=FakeLineEdit("599"),
         RCVText=FakeLineEdit("599"),
         SntNrText=FakeLineEdit("001"),
@@ -191,7 +213,7 @@ def test_points(his_call, my_call, expected):
 
 def test_set_contact_vars_captures_exchange():
     ctx = _make_entry_ctx()
-    load_contest("rdxc", ctx).set_contact_vars()
+    load_contest("rdxc", ctx).set_contact_vars(ctx.contact, ctx.fields)
     assert ctx.contact["SNT"] == "599"
     assert ctx.contact["RCV"] == "599"
     assert ctx.contact["SentNr"] == "001"
@@ -200,7 +222,9 @@ def test_set_contact_vars_captures_exchange():
 
 def test_set_contact_vars_dupe_does_not_mark_mult():
     ctx = _make_entry_ctx(is_dupe=1)
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
     assert ctx.contact["IsMultiplier2"] == 0
     assert ctx.database.lookups == 0
@@ -208,7 +232,9 @@ def test_set_contact_vars_dupe_does_not_mark_mult():
 
 def test_set_contact_vars_marks_new_oblast_mult():
     ctx = _make_entry_ctx(contact={"CountryPrefix": "UA", "Band": 20, "Call": "UA3ABC"})
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 1
 
 
@@ -217,13 +243,17 @@ def test_set_contact_vars_skips_known_oblast():
         contact={"CountryPrefix": "UA", "Band": 20, "Call": "UA3ABC"},
         seen=[("MOS", 20)],
     )
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
 
 
 def test_set_contact_vars_marks_new_country_mult():
     ctx = _make_entry_ctx(contact={"CountryPrefix": "DL", "Band": 20, "Call": "DL1ABC"})
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier2"] == 1
 
 
@@ -233,7 +263,9 @@ def test_set_contact_vars_ua_and_ua9_are_separate_country_mults():
         contact={"CountryPrefix": "UA", "Band": 20, "Call": "UA3ABC"},
         seen=[("UA9", 20)],
     )
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier2"] == 1
 
 
@@ -242,7 +274,9 @@ def test_set_contact_vars_mm_skipped_for_country_mult():
     ctx = _make_entry_ctx(
         contact={"CountryPrefix": "K", "Band": 20, "Call": "K6GTE/MM"}
     )
-    load_contest("rdxc", ctx).set_contact_vars()
+    contest = load_contest("rdxc", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
     assert ctx.contact["IsMultiplier2"] == 0
 

@@ -72,14 +72,6 @@ class Contest(ContestBase):
             return grid[:2].upper()
         return super().mult_value(slot, contact)
 
-    def set_contact_vars(self):
-        """The reports, the sent grid and the received grid; nothing is marked."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
     def recalculate_mults(self):
         """The module never marked a multiplier; the count reads the log."""
 
