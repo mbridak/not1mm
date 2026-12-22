@@ -86,16 +86,6 @@ class Contest(ContestBase):
             return "NULLIF(CountryPrefix, '')"
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
-        """Contest Specific"""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        if parent.contact.get("CountryPrefix", ""):
-            self.mark_multipliers()
-
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}

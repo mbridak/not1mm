@@ -296,9 +296,10 @@ class Contest(ContestBase):
             "hq_station": hq_station,
         }
 
-    def bonus_count_before_me(self) -> int:
+    def bonus_count_before_me(self, contact=None) -> int:
         """Earlier contacts on this band that earned a Commonwealth bonus."""
-        contact = self.parent.contact
+        if contact is None:
+            contact = self.parent.contact
         band = float(contact.get("Band", 0))
         time_stamp = contact.get("TS", "")
         query = (
@@ -310,24 +311,26 @@ class Contest(ContestBase):
         result = self.parent.database.exec_sql(query)
         return int(result.get("bonus_count", 0))
 
-    def set_contact_vars(self):
-        """The exchange, and the per-band Commonwealth Call Area bonus."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["IsMultiplier1"] = 0
-        info = self.scoring_info(parent.contact)
-        if info is not None and info["eligible"]:
+    def _mark_bonus(self, contact):
+        contact["IsMultiplier1"] = 0
+        scoring = self.scoring_info(contact)
+        if scoring is not None and scoring["eligible"]:
             # IsMultiplier2 marks a contact earning one of the three
-            # per-band Commonwealth Call Area bonuses.
-            if self.bonus_count_before_me() < 3:
-                parent.contact["IsMultiplier2"] = 1
-            else:
-                parent.contact["IsMultiplier2"] = 0
+            # per-band Commonwealth Call Area bonus contacts.
+            contact["IsMultiplier2"] = int(
+                self.bonus_count_before_me(contact) < 3
+            )
         else:
-            parent.contact["IsMultiplier2"] = 0
+            contact["IsMultiplier2"] = 0
+
+    def prepare_contact(self, contact):
+        """Set the bonus flag before scoring so points() can count it."""
+        self._mark_bonus(contact)
+
+    def mark_multipliers(self, contact, info):
+        """Apply ContactInfo, then mark the per-band bonus contacts."""
+        super().mark_multipliers(contact, info)
+        self._mark_bonus(contact)
 
     def points(self, contact):
         """5 within a continent, 10 across it, 20 more for a bonus contact."""

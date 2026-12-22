@@ -72,20 +72,19 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
     MultSqlString = "Misc"
     IsMult1Per = 1
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, and the member the contact is worth."""
         parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text().upper() + (
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text() + (
             parent.contest_settings.get("SentExchange", "xxx xxx").strip("#")
         )
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper().replace(" ", "/")
+        contact["NR"] = fields.RcvNrText.text().replace(" ", "/")
         # The module's multiplier is the member inside NR; MiscText is the
         # column the base query can count it from.
-        member = received_fields(parent.contact["NR"])[2]
-        parent.contact["MiscText"] = member if member and member != "NM" else ""
-        self.mark_multipliers()
+        member = received_fields(contact["NR"])[2]
+        contact["MiscText"] = member if member and member != "NM" else ""
 
     def mult_value(self, slot, contact):
         """The multiplier key: the AGCW member number, per band.
@@ -96,24 +95,19 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
         member = received_fields(contact.get("NR", ""))[2]
         return member if member != "NM" and member.isdigit() else None
 
-    def mark_multipliers(self):
-        """Set ``IsMultiplier1`` on the contact being logged.
-
-        The member number lives inside ``NR`` (as ``serial/class/member``), so
-        the check is not a column the base can build a query from.
-        """
-        parent = self.parent
-        contact = parent.contact
+    def is_new_mult(self, slot: int, contact) -> int:
+        """Look up the AGCW member number inside the received NR."""
+        if slot != 1:
+            return super().is_new_mult(slot, contact)
         member = received_fields(contact.get("NR", ""))[2]
         if member == "NM" or not member.isdigit():
-            contact["IsMultiplier1"] = 0
-            return
-        result = parent.database.exec_sql(
+            return 0
+        result = self.parent.database.exec_sql(
             "select count(*) as count from dxlog where NR like ? and Band = ? "
             "and ContestNR = ?;",
-            (f"%/%/{member}", contact.get("Band"), parent.pref.get("contest", "1")),
-        )
-        contact["IsMultiplier1"] = 0 if result.get("count", 0) else 1
+            (f"%/%/{member}", contact.get("Band"), self.parent.pref.get("contest", "1")),
+        ) or {}
+        return 0 if result.get("count", 0) else 1
 
     def show_mults(self):
         """The number of multipliers is the number of marked contacts."""

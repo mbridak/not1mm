@@ -98,57 +98,42 @@ class Contest(ContestBase):
         result = self.parent.database.fetch_mult_count(1)
         return int(result.get("count", 0)) if result else 0
 
-    def set_contact_vars(self):
-        """Set the exchange, and mark the multiplier the contact is worth."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
-        dok = parent.contact["NR"].upper()
-        dxcc = parent.contact.get("CountryPrefix", "")
-        band = parent.contact.get("Band", "")
-        district = get_district(dok)
-
-        # Multiplier: non-DL worked DL, by district.
-        if (
-            dxcc == "DL"
-            and not isinstance(dok, int)
-            and dok != "NM"
-            and not self.is_german
-        ):
-            query = (
-                f"select count(*) as dok_count from dxlog where 1=1 "
-                f"and NR like '{district}%' "
-                f"and Band = '{band}' "
-                f"and ContestNR = {parent.pref.get('contest', '1')};"
-            )
-            logger.debug(query)
-            result = parent.database.exec_sql(query)
-            logger.debug(result)
-            count = int(result.get("dok_count", 0))
-            if count == 0:
-                parent.contact["IsMultiplier1"] = 1
-            else:
-                parent.contact["IsMultiplier1"] = 0
-
-        # Multiplier: DL worked any station, by DXCC entity.
+    def is_new_mult(self, slot: int, contact) -> int:
+        """Whether the district or DXCC entity is a new multiplier."""
+        if slot != 1:
+            return super().is_new_mult(slot, contact)
+        dxcc = contact.get("CountryPrefix", "")
+        band = contact.get("Band", "")
         if self.is_german:
+            if not dxcc:
+                return 0
             query = (
-                f"select count(*) as dxcc_count from dxlog where 1=1 "
-                f"and CountryPrefix = '{dxcc}' "
-                f"and Band = '{band}' "
-                f"and ContestNR = {parent.pref.get('contest', '1')};"
+                "select count(*) as dxcc_count from dxlog where 1=1 "
+                "and CountryPrefix = ? and Band = ? and ContestNR = ?;"
             )
-            logger.debug(query)
-            result = parent.database.exec_sql(query)
-            logger.debug(result)
-            count = int(result.get("dxcc_count", 0))
-            if count == 0:
-                parent.contact["IsMultiplier1"] = 1
-            else:
-                parent.contact["IsMultiplier1"] = 0
+            params = (dxcc, band, self.parent.pref.get("contest", "1"))
+            key = "dxcc_count"
+        else:
+            if dxcc != "DL":
+                return 0
+            dok = str(contact.get("NR", "") or "").upper()
+            if dok == "NM" or not dok:
+                return 0
+            district = get_district(dok)
+            if not district:
+                return 0
+            query = (
+                "select count(*) as dok_count from dxlog where 1=1 "
+                "and NR like ? and Band = ? and ContestNR = ?;"
+            )
+            params = (
+                f"{district}%",
+                band,
+                self.parent.pref.get("contest", "1"),
+            )
+            key = "dok_count"
+        result = self.parent.database.exec_sql(query, params) or {}
+        return 0 if int(result.get(key, 0)) else 1
 
     def contact_is_invalid(
         self, call, band, mode, fields, is_dupe=False

@@ -137,14 +137,6 @@ class Contest(ContestBase):
         # Something wrong
         return 0
 
-    def set_contact_vars(self):
-        """Contest Specific"""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-
     def recalculate_mults(self):
         """Mark nothing, as the module did.
 

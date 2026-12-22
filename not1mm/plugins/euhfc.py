@@ -66,13 +66,11 @@ class Contest(ContestBase):
         """The score page's single row, with the id the module used."""
         return {"licyear": self.show_mults()}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports and the licence year; nothing is marked."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.Exchange1Text.text()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", "")
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["NR"] = fields.Exchange1Text.text()
 
     def recalculate_mults(self):
         """Nothing to mark: the count comes from the log, not the M column."""

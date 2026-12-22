@@ -72,14 +72,6 @@ class Contest(ContestBase):
     MultSqlString = "Exchange"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
-        """The reports and the received county/state/country."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
-        self.mark_multipliers()
-
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the reports from the live mode: RS on phone, RST elsewhere."""
         qso_mode = normalize_mode(self.parent.radio_state.get("mode", ""))

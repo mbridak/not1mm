@@ -172,14 +172,6 @@ class Contest(ContestBase):
         the column stays unmarked and the score keeps its own queries.
         """
 
-    def set_contact_vars(self):
-        """The sent province/serial and the received province/serial."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
     def populate_history_info_line(self):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent

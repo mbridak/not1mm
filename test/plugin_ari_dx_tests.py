@@ -52,3 +52,21 @@ def _contest(mycall, hiscall, is_dupe=0):
 )
 def test_points(mycall, hiscall, expected):
     assert points_of(_contest(mycall, hiscall)) == expected
+
+
+@pytest.mark.parametrize(
+    "nr,expected",
+    [
+        ("MI", "MI"),
+        ("mi", "MI"),
+        ("M", None),
+        ("MI1", None),
+        ("12", None),
+        ("1", None),
+        ("", None),
+        (12, None),
+    ],
+)
+def test_the_province_key_waits_for_a_complete_code(nr, expected):
+    contest = load_contest("ari_dx", SimpleNamespace())
+    assert contest.mult_value(1, {"NR": nr}) == expected

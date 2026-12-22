@@ -57,14 +57,13 @@ class Contest(ContestBase):
         "RcvNr",
     ]
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Copy the reports and the two groups into the contact."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Comment"] = parent.fields.RcvNrText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["Comment"] = fields.RcvNrText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next group from ``~/rg.txt``, one per logged contact."""

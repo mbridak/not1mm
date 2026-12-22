@@ -63,7 +63,8 @@ class Contest(ContestBase):
         if slot == 2:
             return (
                 "CASE WHEN CountryPrefix = 'DL' AND typeof(NR) = 'text' "
-                "AND NR <> '' AND upper(NR) <> 'NM' THEN upper(NR) END"
+                "AND length(trim(NR)) >= 2 AND trim(NR) GLOB '*[A-Za-z]*' "
+                "AND upper(trim(NR)) <> 'NM' THEN upper(trim(NR)) END"
             )
         return super().mult_sql(slot)
 
@@ -76,21 +77,13 @@ class Contest(ContestBase):
             if (
                 contact.get("CountryPrefix") == "DL"
                 and isinstance(dok, str)
-                and dok
-                and dok.upper() != "NM"
+                and len(dok.strip()) >= 2
+                and any(char.isalpha() for char in dok)
+                and dok.strip().upper() != "NM"
             ):
-                return dok.upper()
+                return dok.strip().upper()
             return None
         return super().mult_value(slot, contact)
-
-    def set_contact_vars(self):
-        """The received DOK, and the two multipliers it is worth."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the sent exchange and the station's last DOK."""

@@ -128,6 +128,12 @@ class Contest(ContestBase):
         """The worked station's prefix, as the log stores it."""
         return str(contact.get("CountryPrefix", "") or "")
 
+    def is_new_mult(self, slot: int, contact) -> int:
+        """A duplicate scores nothing, so it is never a new multiplier."""
+        if getattr(self.parent, "is_dupe", False):
+            return 0
+        return super().is_new_mult(slot, contact)
+
     def mult_value(self, slot, contact):
         """An oblast from a Russian station, and every country, once a band."""
         if slot == 1:
@@ -159,18 +165,6 @@ class Contest(ContestBase):
     def get_mults(self):
         """The score page's two rows, under the names this contest used."""
         return {"country": self._mult_count(2), "oblast": self._mult_count(1)}
-
-    def set_contact_vars(self):
-        """Contest Specific"""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["IsMultiplier1"] = 0
-        parent.contact["IsMultiplier2"] = 0
-        if not parent.is_dupe:
-            self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""

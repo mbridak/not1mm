@@ -82,15 +82,13 @@ class Contest(ContestBase):
         zone = fields.get("ZN")
         return {"Exchange1": str(zone) if zone else ""}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports, the received zone and the fixed sent exchange."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        zone = parent.fields.Exchange1Text.text().strip()
-        parent.contact["ZN"] = zone
-        parent.contact["NR"] = zone  # feeds RcvNr
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        zone = fields.Exchange1Text.text().strip()
+        contact["ZN"] = zone
+        contact["NR"] = zone  # feeds RcvNr
 
     def recalculate_mults(self):
         """No marks: the multipliers are counted from the log (see show_mults)."""

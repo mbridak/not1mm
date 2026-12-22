@@ -101,14 +101,13 @@ And in the exchange macro put '# {EXCH}'.
         """Offer the next serial for the sent-exchange box."""
         return {"SentNr": self.sent_serial()}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports are fixed; the serials and the coordinates are typed."""
-        parent = self.parent
-        parent.contact["SNT"] = "599"
-        parent.contact["RCV"] = "599"
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text()
+        contact["SNT"] = "599"
+        contact["RCV"] = "599"
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
+        contact["Exchange1"] = fields.Exchange1Text.text()
 
     def points(self, contact):
         """50 points, the degrees apart, and the two bonuses."""

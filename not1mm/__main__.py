@@ -3224,7 +3224,7 @@ class MainWindow(QtWidgets.QMainWindow):
             edit = field.edit
             edit.returnPressed.connect(self.check_esm_with_enter)
             edit.cursorPositionChanged.connect(self.check_esm)
-            edit.textEdited.connect(self.other_2_changed)
+            edit.textEdited.connect(self.entry_field_changed)
             edit.installEventFilter(self)
 
     def _sync_callsign_widgets(self) -> None:
@@ -3285,10 +3285,23 @@ class MainWindow(QtWidgets.QMainWindow):
         if field.text() == "599" and self.pref.get("edit_rst", False):
             field.setSelection(1, 1)
 
+    def _reapply_prefill(self) -> None:
+        """Refill emptied boxes from the current call's prefill."""
+        prefill, mismatched = getattr(
+            self, "_entry_prefill", ({}, frozenset())
+        )
+        if not prefill:
+            return
+        self.fields.apply_prefill(prefill, mismatched)
+        self._refresh_live_contact_status()
+
     def entry_focus_out(self, obj) -> None:
-        """Commit the callsign once the operator leaves it."""
+        """Commit the callsign and re-offer prefill after leaving a field."""
         if obj == self.callsign:
+            self._reapply_prefill()
             self.callsign_commit()
+        elif self.fields.field_for_edit(obj) is not None:
+            self._reapply_prefill()
 
     def no_focus_dock_tabs(self) -> None:
         """Keep the dock tab bar out of the TAB cycle.
@@ -3350,6 +3363,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.contact = self.database.empty_contact.copy()
         self._contact_info = None
+        self._entry_prefill = ({}, frozenset())
         self._show_contact_status(None)
         self.heading_distance.setText("")
         self.history_info.setText("")
@@ -3479,13 +3493,24 @@ class MainWindow(QtWidgets.QMainWindow):
         self.contact["NetBiosName"] = socket.gethostname()
         self.contact["IsOriginal"] = 1
         self.contact["ID"] = uuid.uuid4().hex
-        self.contest.set_contact_vars()
         self.contact["Mode"] = normalize_mode(self.contact.get("Mode", ""))
-        # TODO: take this from contact_info.build(contact=self.contact) once a
-        # supplied contact carries the country facts a rule reads.
-        self.contact["Points"] = (
-            0 if self.is_dupe else self.contest.points(self.contact)
+        contact_info.fill_country_facts(
+            self,
+            self.contact["Call"],
+            self.contact,
+            self.contest.ZoneType,
         )
+        self.contest.set_contact_vars(self.contact, self.fields)
+        self.contest.fill_fixed_sent_exchange(self.contact, self.fields)
+        self.contest.prepare_contact(self.contact)
+        self.contest.before_log_contact(self.contact)
+        info = contact_info.build(
+            self,
+            self.contest,
+            self.contact["Call"],
+            contact=self.contact,
+        )
+        self.contest.mark_multipliers(self.contact, info)
         debug_output = f"{self.contact}"
         logger.debug(debug_output)
 
@@ -3552,6 +3577,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.n1mm.send_contact_info()
 
         self.database.log_contact(self.contact)
+        self.contest.after_log_contact(self.contact)
         self.spots.contact_logged(self.contest, self.contact)
         if not self.pref["run_state"]:  # in S&P mode, put the contact into the bandmap
             self.mark_spot(comment=self.current_mode)
@@ -4470,15 +4496,9 @@ class MainWindow(QtWidgets.QMainWindow):
             return False
         return True
 
-    def other_2_changed(self) -> None:
-        """Parse the exchange as it is typed, when the contest asks for it.
-
-        A contest whose received exchange is several fields in one textbox --
-        Sweepstakes' "sn prec ck sec" -- sets call_parse_exchange_on_edit and
-        keeps its own label in step.
-        """
-        if self.contest and self.contest.call_parse_exchange_on_edit:
-            self.contest.parse_exchange()
+    def entry_field_changed(self) -> None:
+        """Update the live contact status after an exchange box changes."""
+        self._refresh_live_contact_status()
 
     def callsign_changed(self) -> None:
         """
@@ -4521,8 +4541,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if stripped_text:
             self.check_callsign(stripped_text)
         else:
-            self._contact_info = None
-            self._show_contact_status(None)
+            self._refresh_live_contact_status()
         if (
             self.contest
             and self.use_call_history
@@ -4575,7 +4594,6 @@ class MainWindow(QtWidgets.QMainWindow):
         text = self.callsign.text().upper()
         if not text:
             return
-        self.check_callsign(text)
         cmd = {}
         cmd["cmd"] = "LOOKUP_CALL"
         cmd["call"] = text
@@ -4584,6 +4602,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.contest:
             if self.use_call_history and hasattr(self.contest, "check_call_history"):
                 self.contest.check_call_history()
+                self._refresh_live_contact_status()
 
     def grab_spot(self) -> bool:
         """
@@ -4800,6 +4819,74 @@ class MainWindow(QtWidgets.QMainWindow):
                 message = f"{prefix}: {', '.join(new_mults)}"
         self.set_dupe_indicator(info.reason or message, style)
 
+    def _entry_contact_snapshot(self, callsign: str) -> dict:
+        """A contact dict projected from the current entry window."""
+        empty = getattr(getattr(self, "database", None), "empty_contact", None)
+        snapshot = dict(empty) if isinstance(empty, dict) else {}
+        radio = getattr(self, "radio_state", None) or {}
+        try:
+            vfo = float(radio.get("vfoa", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            vfo = 0.0
+        freq = round(vfo / 1000, 2)
+        station = getattr(self, "station", None) or {}
+        pref = getattr(self, "pref", None) or {}
+        is_run = False
+        button = getattr(self, "radioButton_run", None)
+        if button is not None:
+            checker = getattr(button, "isChecked", None)
+            if callable(checker):
+                result = checker()
+                is_run = result if isinstance(result, bool) else False
+        snapshot.update(
+            {
+                "TS": datetime.datetime.now(datetime.UTC).isoformat(" ")[:19],
+                "Call": callsign,
+                "Freq": freq,
+                "QSXFreq": freq,
+                "Band": float(get_logged_band(str(vfo))),
+                "Mode": radio.get("mode", ""),
+                "StationPrefix": station.get("Call", ""),
+                "Operator": pref.get("current_op", ""),
+                "ContestNR": pref.get("contest", "0"),
+                "IsRunQSO": is_run,
+                "RoverLocation": getattr(self, "RoverLocation", "") or "",
+            }
+        )
+        contest = getattr(self, "contest", None)
+        if contest is None:
+            contact_info.fill_country_facts(self, callsign, snapshot, "CQ")
+            return snapshot
+        snapshot["ContestName"] = contest.cabrillo_name
+        contact_info.fill_country_facts(
+            self, callsign, snapshot, contest.ZoneType
+        )
+        contest.set_contact_vars(snapshot, self.fields)
+        contest.fill_fixed_sent_exchange(snapshot, self.fields)
+        contest.prepare_contact(snapshot)
+        return snapshot
+
+    def _live_contact_info(self, callsign: str) -> contact_info.ContactInfo:
+        """ContactInfo built from the current callsign and exchange boxes."""
+        snapshot = self._entry_contact_snapshot(callsign)
+        return contact_info.build(
+            self,
+            self.contest,
+            callsign,
+            contact=snapshot,
+        )
+
+    def _refresh_live_contact_status(self) -> None:
+        """Recompute the contact status after an exchange-box keystroke."""
+        callsign = self.callsign.text().strip()
+        if not callsign:
+            self._contact_info = None
+            self._entry_prefill = ({}, frozenset())
+            self._show_contact_status(None)
+            return
+        self._contact_info = self._live_contact_info(callsign)
+        self._show_contact_status(self._contact_info)
+
     def check_callsign(self, callsign: str) -> None:
         """
         Check callsign as it's being entered in the big_cty index.
@@ -4821,16 +4908,17 @@ class MainWindow(QtWidgets.QMainWindow):
 
         band = float(get_logged_band(str(self.radio_state.get("vfoa", 0.0))))
         mode = self.radio_state.get("mode", "")
-        info = contact_info.build(
+        prefill, mismatched = contact_info.recall_prefill(
             self,
             self.contest,
             callsign,
             band=band,
             mode=mode,
         )
+        self._entry_prefill = (prefill, mismatched)
+        self.fields.apply_prefill(prefill, mismatched)
+        info = self._live_contact_info(callsign)
         self._contact_info = info
-
-        self.fields.apply_prefill(info.prefill, info.mismatched)
 
         self.contact["CountryPrefix"] = info.prefix
         self.contact["ZN"] = info.zone

@@ -12,6 +12,18 @@ and a serial number is not a multiplier.
 from not1mm.lib.contest import ContestBase
 from not1mm.lib.fields import DEFAULT_ENTRY_WINDOW
 
+CANADIAN_PROVINCES = frozenset(
+    ("AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT")
+)
+_PROVINCE_LIST = ", ".join(f"'{code}'" for code in sorted(CANADIAN_PROVINCES))
+
+
+def _province_code(value) -> str | None:
+    """A complete province/territory code, or None while typing."""
+    text = str(value or "").strip().upper()
+    return text if text in CANADIAN_PROVINCES else None
+
+
 RAC_OFFICIAL_STATIONS = (
     "VA2RAC",
     "VA3RAC",
@@ -71,25 +83,18 @@ class Contest(ContestBase):
         as text and a DX station's serial number as an integer.
         """
         if slot == 1:
-            nr = contact.get("NR")
-            if isinstance(nr, str) and nr and not nr.isdigit():
-                return nr
-            return None
+            return _province_code(contact.get("NR"))
         return super().mult_value(slot, contact)
 
     def mult_sql(self, slot):
         """The same key as SQL, for counting the log."""
         if slot == 1:
-            return "CASE WHEN typeof(NR) = 'text' AND NR != '' THEN NR END"
+            return (
+                "CASE WHEN typeof(NR) = 'text' "
+                f"AND upper(trim(NR)) IN ({_PROVINCE_LIST}) "
+                "THEN upper(trim(NR)) END"
+            )
         return super().mult_sql(slot)
-
-    def set_contact_vars(self):
-        """The reports and the exchange; this contest marks no multipliers."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""

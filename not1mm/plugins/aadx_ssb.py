@@ -109,39 +109,11 @@ class Contest(ContestBase):
         result = self.parent.database.fetch_mult_count(1)
         return int(result.get("count", 0)) if result else 0
 
-    def mark_multipliers(self):
-        """Set ``IsMultiplier1`` on the contact being logged.
-
-        The two sides look the key up in different columns -- an entity or a
-        prefix -- and that is a judge's decision, not a query the base can
-        build from a declared type.
-        """
-        parent = self.parent
-        contact = parent.contact
-        their_country = contact.get("CountryPrefix", "")
-        if not their_country:
-            contact["IsMultiplier1"] = 0
-            return
-        if self.my_country.upper() == their_country.upper():
-            contact["IsMultiplier1"] = 0
-            return
-
-        band = contact.get("Band")
-        if self.my_continent == "AS":
-            expression, value = "CountryPrefix", their_country
-        else:
-            if contact.get("Continent", "") != "AS":
-                contact["IsMultiplier1"] = 0
-                return
-            expression = "WPXPrefix"
-            value = calculate_wpx_prefix(contact.get("Call", ""))
-        if not value:
-            contact["IsMultiplier1"] = 0
-            return
-        result = parent.database.mult_key_exists(
-            expression, value, ("Band",), band=band
-        )
-        contact["IsMultiplier1"] = 0 if result.get("count", 0) else 1
+    def mult_sql(self, slot: int):
+        """The key column depends on which side of the contest we are on."""
+        if slot == 1:
+            return "CountryPrefix" if self.my_continent == "AS" else "WPXPrefix"
+        return super().mult_sql(slot)
 
     def cabrillo_qso_line(self, contact):
         """The standard line, with the received age padded to two digits.

@@ -51,19 +51,8 @@ class Contest(ContestBase):
     ]
 
     def interface(self):
-        """Label the fields, then keep the exchange free of forced upper case."""
+        """Label the fields."""
         super().interface()
-        # Disable the forced uppercase from main.ui.
-        self.parent.fields.NameText.setStyleSheet("text-transform: none;")
-        self.parent.fields.CommentText.setStyleSheet("text-transform: none;")
-
-    def set_contact_vars(self):
-        """Copy the reports, the name and the comment into the contact."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Name"] = parent.fields.NameText.text()
-        parent.contact["Comment"] = parent.fields.CommentText.text()
 
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""

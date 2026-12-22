@@ -64,14 +64,6 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §28)."""
 
-    def set_contact_vars(self):
-        """The exchange; the received one is a state/province or a serial."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-
     def process_esm(self, new_focused_widget=None, with_enter=False):
         """ESM state machine, with the RTTY HISCALL not re-sending the exchange."""
         parent = self.parent

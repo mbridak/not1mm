@@ -128,7 +128,9 @@ def test_set_contact_vars_captures_the_zone():
         ),
         contest_settings={"SentExchange": "8"},
     )
-    load_contest("iaru_hf", ctx).set_contact_vars()
+    contest = load_contest("iaru_hf", ctx)
+    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.fill_fixed_sent_exchange(ctx.contact, ctx.fields)
     assert ctx.contact["SNT"] == "599"
     assert ctx.contact["RCV"] == "599"
     assert ctx.contact["ZN"] == "28"

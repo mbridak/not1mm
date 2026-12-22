@@ -82,18 +82,22 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports and the exchange; this contest marks no multipliers."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""), self.PeriodMinutes
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
+        contact["MiscText"] = period_key(
+            contact.get("TS", ""), self.PeriodMinutes
         )
-        parent.contact["IsMultiplier1"] = 0
-        parent.contact["IsMultiplier2"] = 0
+
+    def mark_multipliers(self, contact, info):
+        """This contest marks no IsMultiplier flags; the score counts from the log."""
+        super().mark_multipliers(contact, info)
+        contact["IsMultiplier1"] = 0
+        contact["IsMultiplier2"] = 0
+        contact["IsMultiplier3"] = 0
 
     def calc_score(self):
         """The QSO points; the multipliers are counted but not applied."""

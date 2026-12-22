@@ -105,13 +105,11 @@ class Contest(ContestBase):
         """The station type sets the points."""
         return STATION_POINTS.get(str(contact.get("NR", "")).upper(), 0)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports and the station type; this contest marks no multipliers."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        parent.contact["NR"] = parent.fields.Exchange1Text.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["NR"] = fields.Exchange1Text.text()
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""

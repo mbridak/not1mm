@@ -130,7 +130,7 @@ class Contest(ContestBase):
     def parse_exchange(self):
         """Parse the typed exchange into the serial and the 6-character grid."""
         parent = self.parent
-        exchange = parent.fields.RcvNrText.text().upper()
+        exchange = parent.fields.RcvNrText.text()
         sn = ""
         grid = ""
         for token in exchange.split():
@@ -145,15 +145,14 @@ class Contest(ContestBase):
         parent.exch_label.setText(f"Sn:{sn} Grid:{grid}")
         return (sn, grid)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The typed "# grid" is split into the serial and the locator."""
-        parent = self.parent
         sn, grid = self.parse_exchange()
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = sn
-        parent.contact["Exchange1"] = grid
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = sn
+        contact["Exchange1"] = grid
 
     def points(self, contact):
         their_grid = str(contact.get("Exchange1", "") or "").upper()

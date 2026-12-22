@@ -134,22 +134,20 @@ class Contest(ContestBase):
             return 0
         return 1
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports, the two serials and the block; then the multiplier."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
 
         # stash the 2-hour block so a replay does not have to reparse the time.
-        parent.contact["MiscText"] = period_key(
-            parent.contact.get("TS", ""),
+        contact["MiscText"] = period_key(
+            contact.get("TS", ""),
             self.PeriodMinutes,
             self.PeriodAnchor,
         )
 
-        self.mark_multipliers()
 
     def _period_of(self, contact) -> str:
         """The stored period, or the one derived from the timestamp."""

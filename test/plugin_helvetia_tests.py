@@ -39,3 +39,22 @@ def _contest(mycall, hiscall, is_dupe=0):
 )
 def test_points(mycall, hiscall, expected):
     assert points_of(_contest(mycall, hiscall)) == expected
+
+
+@pytest.mark.parametrize(
+    "nr,expected",
+    [
+        ("ZH", "ZH"),
+        ("zh", "ZH"),
+        ("Z", None),
+        ("ZHX", None),
+        ("ZZ", None),
+        ("12", None),
+        ("7", None),
+        ("", None),
+    ],
+)
+def test_the_canton_key_waits_for_a_complete_canton(nr, expected):
+    contest = load_contest("helvetia", SimpleNamespace())
+    assert contest.mult_value(1, {"CountryPrefix": "HB", "NR": nr}) == expected
+    assert contest.mult_value(1, {"CountryPrefix": "DL", "NR": nr}) is None

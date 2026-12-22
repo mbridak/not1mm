@@ -52,21 +52,16 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The member's name and number; the sent exchange is a setting."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Name"] = parent.fields.NameText.text().upper()
-        parent.contact["NR"] = (
-            parent.fields.NameText.text().upper()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["Name"] = fields.NameText.text().upper()
+        contact["NR"] = (
+            fields.NameText.text().upper()
             + " "
-            + parent.fields.RcvNrText.text().upper()
+            + fields.RcvNrText.text()
         )
-        parent.contact["SentNr"] = parent.contest_settings.get(
-            "SentExchange", ""
-        ).upper()
-        self.mark_multipliers()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Recall the name and number from an earlier CWT QSO."""

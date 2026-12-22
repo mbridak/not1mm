@@ -37,8 +37,8 @@ def _sent_serial(value) -> str:
 def _received_serial(value) -> str:
     """The received serial and district, zero-padded.
 
-    A single token that ends in a two-letter district (``002G``) is split there;
-    anything else is a bare serial and gets the ``--`` placeholder.
+    A single token that ends in a two-letter district (``002DL``) is split
+    there; anything else is a bare serial and gets the ``--`` placeholder.
     """
     parts = str(value).upper().split()
     if not parts:
@@ -48,6 +48,25 @@ def _received_serial(value) -> str:
     if parts[0][-2:].isalpha():
         return parts[0][:-2].zfill(3) + " " + parts[0][-2:]
     return parts[0].zfill(3) + " --"
+
+
+def _received_district(value) -> str:
+    """The district in a complete received exchange, or ``""`` while typing.
+
+    A bare serial (``001``) is not yet a multiplier; a complete exchange is
+    either ``serial district`` with a one- or two-letter district, or a single
+    token ending in a two-letter district.
+    """
+    parts = str(value or "").upper().split()
+    if len(parts) == 2:
+        serial, district = parts
+    elif len(parts) == 1 and len(parts[0]) >= 3 and parts[0][-2:].isalpha():
+        serial, district = parts[0][:-2], parts[0][-2:]
+    else:
+        return ""
+    if not serial.isdigit() or not (1 <= len(district) <= 2 and district.isalpha()):
+        return ""
+    return district
 
 
 class Contest(ContestBase):
@@ -153,7 +172,22 @@ class Contest(ContestBase):
                 "AND CountryPrefix <> '' THEN CountryPrefix END"
             )
         if slot == 2:
-            return "CASE WHEN typeof(NR) = 'text' THEN SUBSTR(NR, LENGTH(NR) - 1) END"
+            token = "trim(NR)"
+            spaced = f"trim(substr({token}, instr({token}, ' ') + 1))"
+            head = f"trim(substr({token}, 1, instr({token}, ' ') - 1))"
+            compact = f"substr({token}, -2)"
+            compact_head = f"trim(substr({token}, 1, length({token}) - 2))"
+            return (
+                "CASE WHEN typeof(NR) <> 'text' THEN NULL "
+                f"WHEN instr({token}, ' ') > 0 AND length({head}) > 0 "
+                f"AND {head} NOT GLOB '*[^0-9]*' "
+                f"AND length({spaced}) BETWEEN 1 AND 2 "
+                f"AND {spaced} NOT GLOB '*[^A-Za-z]*' THEN upper({spaced}) "
+                f"WHEN length({token}) >= 3 "
+                f"AND {compact_head} NOT GLOB '*[^0-9]*' "
+                f"AND {compact} NOT GLOB '*[^A-Za-z]*' THEN upper({compact}) "
+                "END"
+            )
         return super().mult_sql(slot)
 
     def mult_value(self, slot: int, contact):
@@ -164,10 +198,7 @@ class Contest(ContestBase):
                 return None
             return prefix
         if slot == 2:
-            nr = contact.get("NR", "")
-            if isinstance(nr, str) and nr:
-                return nr[-2:]
-            return None
+            return _received_district(contact.get("NR")) or None
         return super().mult_value(slot, contact)
 
     def get_mults(self):
@@ -176,14 +207,6 @@ class Contest(ContestBase):
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplierN``."""
-
-    def set_contact_vars(self):
-        """The exchange; the received serial and district are upper-cased."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
 
     def cabrillo_qso_line(self, contact):
         """The UKEI line: the serial and district, both zero-padded."""

@@ -63,15 +63,12 @@ class Contest(ContestBase):
             return sect if sect and sect != "DX" else None
         return super().mult_value(slot, contact)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The name and state/province/country, and the multiplier mark."""
-        parent = self.parent
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Name"] = parent.fields.NameText.text().upper()
-        parent.contact["Sect"] = parent.fields.SectText.text().upper()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
-        self.mark_multipliers()
+        contact["SNT"] = self.report_default()
+        contact["RCV"] = self.report_default()
+        contact["Name"] = fields.NameText.text().upper()
+        contact["Sect"] = fields.SectText.text()
 
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""

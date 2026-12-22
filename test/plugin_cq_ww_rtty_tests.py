@@ -16,6 +16,14 @@ from not1mm.lib import contact_info, plugin_common
 from not1mm.lib.contest import load_contest
 
 
+
+def _mark(contest, contact):
+    info = contact_info.ContactInfo(
+        call=contact.get("Call", ""),
+        mults=contest.contact_mults(contact),
+    )
+    contest.mark_multipliers(contact, info)
+
 def _contest():
     return load_contest("cq_ww_rtty", None)
 
@@ -131,7 +139,8 @@ def test_a_dx_contact_logs_no_qth():
         database=SimpleNamespace(mult_key_exists=lambda *a, **k: {"count": 1}),
         contest_settings={"SentExchange": "14"},
     )
-    contest.set_contact_vars()
+    contest.set_contact_vars(contest.parent.contact, contest.parent.fields)
+    contest.fill_fixed_sent_exchange(contest.parent.contact, contest.parent.fields)
     assert contest.parent.contact["ZN"] == "15"
     assert contest.parent.contact["Exchange1"] == ""
     assert contest.parent.contact["SentNr"] == "14 DX"
@@ -150,7 +159,8 @@ def test_a_wve_contact_logs_its_qth():
         database=SimpleNamespace(mult_key_exists=lambda *a, **k: {"count": 1}),
         contest_settings={"SentExchange": "5 CA"},
     )
-    contest.set_contact_vars()
+    contest.set_contact_vars(contest.parent.contact, contest.parent.fields)
+    contest.fill_fixed_sent_exchange(contest.parent.contact, contest.parent.fields)
     assert contest.parent.contact["Exchange1"] == "CT"
     assert contest.parent.contact["SentNr"] == "5 CA"
 
@@ -208,7 +218,8 @@ def test_set_contact_vars_marks_the_three_multipliers(k6gte):
     k6gte.fields.RCVText.setText("599")
     k6gte.fields.Exchange1Text.setText("4")
     k6gte.fields.SectText.setText("mn")
-    k6gte.contest.set_contact_vars()
+    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.fields)
+    _mark(k6gte.contest, k6gte.contact)
     assert k6gte.contact["Exchange1"] == "MN"
     assert [k6gte.contact[f"IsMultiplier{i}"] for i in (1, 2, 3)] == [1, 1, 1]
 
@@ -224,7 +235,8 @@ def test_outside_wve_only_the_zone_and_country_are_marked(k6gte):
     k6gte.fields.RCVText.setText("599")
     k6gte.fields.Exchange1Text.setText("14")
     k6gte.fields.SectText.setText("")
-    k6gte.contest.set_contact_vars()
+    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.fields)
+    _mark(k6gte.contest, k6gte.contact)
     assert k6gte.contact["Exchange1"] == ""
     assert [k6gte.contact[f"IsMultiplier{i}"] for i in (1, 2, 3)] == [1, 1, 0]
 
@@ -245,6 +257,32 @@ def test_a_spot_does_not_take_the_zone_for_a_qth(k6gte):
     ]
     values = [None if mult.value is None else str(mult.value) for mult in info.mults]
     assert values == ["14", "DL", None]
+
+
+def test_a_previous_wrong_zone_is_flagged_orange(k6gte):
+    """The recalled zone differs from cty.dat, so CQ WW RTTY marks it disputed."""
+    k6gte.database.exec_sql_insert(
+        "dxlog",
+        {
+            "TS": "2026-01-03 12:00:00",
+            "Call": "DL1ABC",
+            "Run1Run2": 0,
+            "ContestNR": k6gte.pref["contest"],
+            "Band": 14.0,
+            "Mode": "RTTY",
+            "ZN": 5,
+            "Exchange1": "",
+        },
+    )
+    info = contact_info.build(
+        k6gte,
+        k6gte.contest,
+        "DL1ABC",
+        band=14.0,
+        mode="RTTY",
+    )
+    assert info.prefill["Exchange1Text"] == "5"
+    assert info.mismatched == frozenset({"Exchange1Text"})
 
 
 def test_a_previous_qso_prefills_its_zone_and_its_qth(k6gte):

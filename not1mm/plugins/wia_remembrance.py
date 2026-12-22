@@ -139,17 +139,6 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
             score *= 3
         return score
 
-    def set_contact_vars(self):
-        """The exchange: the sent years, and the received years in ``NR``."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text().upper()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-
-        parent.contact["IsMultiplier1"] = 0
-        parent.contact["IsMultiplier2"] = 0
-
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplierN``."""
 

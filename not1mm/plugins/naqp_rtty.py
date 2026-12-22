@@ -92,18 +92,14 @@ class Contest(ContestBase):
             contact.get("CountryPrefix", ""),
         )
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The received exchange, and the multiplier it is worth."""
-        parent = self.parent
-        contact = parent.contact
         report = self.report_default()
         contact["SNT"] = report
         contact["RCV"] = report
-        contact["Name"] = parent.fields.NameText.text().upper()
-        contact["Sect"] = parent.fields.SectText.text().upper()
-        contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
+        contact["Name"] = fields.NameText.text().upper()
+        contact["Sect"] = fields.SectText.text()
         contact["Exchange1"] = self._multiplier_key(contact)
-        self.mark_multipliers()
 
     def recalculate_mults(self):
         """Recompute the key and mark the first scoring contact of each.

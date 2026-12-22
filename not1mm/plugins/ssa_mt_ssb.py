@@ -175,15 +175,15 @@ class Contest(ContestBase):
         super().interface()
         self.parent.fields.SNTText.setReadOnly(False)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Map UI fields to contact record"""
         parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text() or "59"
-        parent.contact["SentNr"] = parent.current_sn
-        parent.contact["GridSquare"] = parent.contest_settings.get("SentExchange", "")
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["Exchange1"] = parent.fields.Exchange1Text.text().upper()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text() or "59"
+        contact["SentNr"] = parent.current_sn
+        contact["GridSquare"] = parent.contest_settings.get("SentExchange", "")
+        contact["NR"] = fields.RcvNrText.text()
+        contact["Exchange1"] = fields.Exchange1Text.text()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the received locator and the sent report."""

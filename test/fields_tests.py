@@ -348,3 +348,53 @@ def test_prefill_grey_does_not_clobber_a_plugin_style(app, window):
     assert "color: gray" in fields.SNTText.styleSheet()
     fields.field("SNTText").edit.textEdited.emit("599")
     assert fields.SNTText.styleSheet() == "background-color: #5c0000;"
+
+
+def test_entry_fields_upper_case_by_default_except_name_and_comment(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(
+        parse_entry_window_info(
+            (
+                "SNTText",
+                450,
+                "RcvNrText",
+                625,
+                "MiscText",
+                600,
+                "NameText",
+                855,
+                "CommentText",
+                1695,
+            )
+        )
+    )
+    for name, value in (
+        ("SNTText", "599a"),
+        ("RcvNrText", "abc"),
+        ("MiscText", "mix"),
+        ("NameText", "Alice"),
+        ("CommentText", "Hello World"),
+    ):
+        getattr(fields, name).setText(value)
+    assert fields.SNTText.text() == "599A"
+    assert fields.RcvNrText.text() == "ABC"
+    assert fields.MiscText.text() == "MIX"
+    assert fields.NameText.text() == "Alice"
+    assert fields.CommentText.text() == "Hello World"
+
+
+def test_apply_upper_restores_each_fields_declared_case(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(("SNTText", 450, "NameText", 855)))
+    fields.field("SNTText").set_upper(False)
+    fields.field("NameText").set_upper(True)
+    fields.SNTText.setText("abc")
+    fields.NameText.setText("Alice")
+    assert fields.SNTText.text() == "abc"
+    assert fields.NameText.text() == "ALICE"
+
+    fields.apply_upper()
+    assert fields.SNTText.text() == "ABC"
+    assert fields.NameText.text() == "Alice"

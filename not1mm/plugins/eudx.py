@@ -82,14 +82,6 @@ class Contest(ContestBase):
         """The score page's two rows, as the module grouped them."""
         return {"country": self._mult_count(2), "state": self._mult_count(1)}
 
-    def set_contact_vars(self):
-        """The reports and the exchange; this contest marks no multipliers."""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text().upper()
-
     def recalculate_mults(self):
         """Nothing to mark: the count comes from the log, not the M column."""
 

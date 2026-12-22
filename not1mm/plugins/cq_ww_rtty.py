@@ -141,23 +141,23 @@ Please make sure you set the Mode to RTTY Above."""
             "SectText": qth,
         }
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The reports, the zone, the state/VE area and the sent exchange.
 
         A station outside W/VE has no QTH, so ``Exchange1`` stays blank; the
         Cabrillo line writes the ``DX`` placeholder the sponsor wants.
         """
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["ZN"] = parent.fields.Exchange1Text.text()
-        parent.contact["Exchange1"] = parent.fields.SectText.text().strip().upper()
-        sent = parent.contest_settings.get("SentExchange", 0)
-        if " " in str(sent):
-            parent.contact["SentNr"] = sent
-        else:
-            parent.contact["SentNr"] = f"{sent} DX"
-        self.mark_multipliers()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["ZN"] = fields.Exchange1Text.text()
+        contact["Exchange1"] = fields.SectText.text().strip()
+
+    def sent_exchange(self, contact=None) -> str:
+        """The CQ WW RTTY Cabrillo sent exchange: zone plus QTH or DX."""
+        sent = super().sent_exchange(contact)
+        if not sent or " " in sent:
+            return sent
+        return f"{sent} DX"
 
     def cabrillo_mode(self, mode: str) -> str:
         """The digital modes the sponsor spells RY."""

@@ -87,7 +87,7 @@ See the Contest Specific Notes section of the manual for more info.
         letter.
         """
         parent = self.parent
-        exchange = parent.fields.Exchange1Text.text().upper()
+        exchange = parent.fields.Exchange1Text.text()
         sn = prec = ck = sec = ""
         call = parent.callsign.text()
 
@@ -147,19 +147,17 @@ See the Contest Specific Notes section of the manual for more info.
         codes = ",".join(f"'{sect}'" for sect in sorted(sections))
         return f"CASE WHEN upper(Sect) IN ({codes}) THEN Sect END"
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The exchange, parsed into its parts, and the multiplier."""
-        parent = self.parent
         sn, prec, ck, sec, call = self.parse_exchange()
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = sn
-        parent.contact["Prec"] = prec
-        parent.contact["CK"] = ck
-        parent.contact["Sect"] = sec
-        parent.contact["Call"] = call
-        self.mark_multipliers()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = sn
+        contact["Prec"] = prec
+        contact["CK"] = ck
+        contact["Sect"] = sec
+        contact["Call"] = call
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the next serial for the sent-exchange box."""

@@ -58,7 +58,7 @@ class Contest(ContestBase):
 
     def parse_exchange(self):
         """Split the typed exchange into the serial and the 6-character grid."""
-        exchange = self.parent.fields.RcvNrText.text().upper().split()
+        exchange = self.parent.fields.RcvNrText.text().split()
         sn = ""
         grid = ""
         for token in exchange:
@@ -68,15 +68,18 @@ class Contest(ContestBase):
                 grid = token
         return sn, grid
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The typed "# grid" is split, and the sent serial advances."""
-        parent = self.parent
         sn, grid = self.parse_exchange()
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["NR"] = sn
-        parent.contact["Exchange1"] = grid
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["NR"] = sn
+        contact["Exchange1"] = grid
+        contact["SentNr"] = fields.SntNrText.text()
+
+    def after_log_contact(self, contact):
+        """Advance the sent serial box after logging."""
+        parent = self.parent
         try:
             next_sn = int(parent.current_sn) + 1
             parent.fields.SntNrText.setText(str(next_sn).zfill(3))

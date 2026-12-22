@@ -339,6 +339,21 @@ def test_prefill_sent_exchange(headless, monkeypatch):
     assert seen["cut"] is False, "the prefill asks for the logged form"
 
 
+def test_fixed_sent_exchange_is_uppercase_unless_a_serial_box_exists():
+    contest = ContestBase(
+        SimpleNamespace(contest_settings={"SentExchange": "mike ca"})
+    )
+    contact = {}
+    contest.fill_fixed_sent_exchange(contact, SimpleNamespace())
+    assert contact["SentNr"] == "MIKE CA"
+
+    serial = {"SentNr": "007"}
+    contest.fill_fixed_sent_exchange(
+        serial, SimpleNamespace(SntNrText=object())
+    )
+    assert serial["SentNr"] == "007"
+
+
 def test_fixtures_stay_within_the_declared_bands(headless, monkeypatch):
     """A contest that declares its bands must not be handed a log off them."""
     checked = 0

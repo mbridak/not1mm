@@ -25,8 +25,43 @@ from contest_harness import (
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
+from not1mm.lib.contact_info import ContactInfo
 
 PLUGINS = ["jidx_cw", "jidx_ph"]
+
+
+
+
+
+def _mark(contest, contact):
+    info = ContactInfo(
+        call=contact.get("Call", ""),
+        mults=contest.contact_mults(contact),
+    )
+    contest.mark_multipliers(contact, info)
+
+def _iterable_fields(values):
+    class Fields:
+        def __init__(self, values):
+            self._values = values
+
+        def __getattr__(self, name):
+            return self._values[name]
+
+        def __iter__(self):
+            for name, column in (
+                ("SNTText", "SNT"),
+                ("RCVText", "RCV"),
+                ("SntNrText", "SentNr"),
+                ("RcvNrText", "NR"),
+            ):
+                if name in self._values:
+                    yield SimpleNamespace(
+                        spec=SimpleNamespace(column=column),
+                        edit=self._values[name],
+                    )
+
+    return Fields(values)
 
 
 def _ctx(mycall, hiscall, freq=14040, band=14.0, is_dupe=0):
@@ -125,16 +160,20 @@ def test_a_contact_that_scores_carries_the_multiplier(plugin):
         },
         is_dupe=0,
         station={"Call": "K6GTE"},
-        fields=SimpleNamespace(
-            SNTText=Field("599"),
-            RCVText=Field("599"),
-            SntNrText=Field("3"),
-            RcvNrText=Field("1"),
+        fields=_iterable_fields(
+            {
+                "SNTText": Field("599"),
+                "RCVText": Field("599"),
+                "SntNrText": Field("3"),
+                "RcvNrText": Field("1"),
+            }
         ),
         cty_lookup=cty_lookup,
         database=Database(),
     )
-    load_contest(plugin, app).set_contact_vars()
+    c = load_contest(plugin, app)
+    c.set_contact_vars(app.contact, app.fields)
+    _mark(c, app.contact)
     assert app.contact["NR"] == "1"
     assert app.contact["SentNr"] == "3"
     assert app.contact["IsMultiplier1"] == 1
@@ -153,15 +192,19 @@ def test_a_dx_dx_contact_carries_no_multiplier(plugin):
         contact={"Call": "DL1ABC", "Freq": 14040, "Band": 14.0},
         is_dupe=0,
         station={"Call": "K6GTE"},
-        fields=SimpleNamespace(
-            SNTText=Field("599"),
-            RCVText=Field("599"),
-            SntNrText=Field("3"),
-            RcvNrText=Field("14"),
+        fields=_iterable_fields(
+            {
+                "SNTText": Field("599"),
+                "RCVText": Field("599"),
+                "SntNrText": Field("3"),
+                "RcvNrText": Field("14"),
+            }
         ),
         cty_lookup=cty_lookup,
     )
-    load_contest(plugin, app).set_contact_vars()
+    c = load_contest(plugin, app)
+    c.set_contact_vars(app.contact, app.fields)
+    _mark(c, app.contact)
     assert app.contact["IsMultiplier1"] == 0
 
 

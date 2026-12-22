@@ -87,13 +87,11 @@ class Contest(ContestBase):
         """The score page's two rows, under the names this contest used."""
         return {"state": self._mult_count(2), "zone": self._mult_count(1)}
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """Contest Specific"""
-        parent = self.parent
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["ZN"] = parent.fields.Exchange1Text.text()
-        parent.contact["SentNr"] = parent.contest_settings.get("SentExchange", 0)
+        contact["SNT"] = fields.SNTText.text()
+        contact["RCV"] = fields.RCVText.text()
+        contact["ZN"] = fields.Exchange1Text.text()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Offer the recalled zone in the received-exchange box."""

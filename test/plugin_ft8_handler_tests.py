@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from not1mm.lib.contact_info import ContactInfo
 from not1mm.lib.contest import load_contest
 
 BASE_PACKET = {
@@ -80,10 +81,20 @@ class FakeMainWindow:
         self.database = FakeDatabase()
         self.saved = None
         self.contest = load_contest(contest_name, self)
+        declared = {box.spec.name for box in self.contest.entry_boxes()}
+        for name in list(vars(self.fields)):
+            if name not in declared:
+                delattr(self.fields, name)
 
     def save_contact(self):
         """Mimic the part of the real save_contact() the plugins rely on."""
-        self.contest.set_contact_vars()
+        self.contest.set_contact_vars(self.contact, self.fields)
+        self.contest.fill_fixed_sent_exchange(self.contact, self.fields)
+        info = ContactInfo(
+            call=self.contact.get("Call", ""),
+            mults=self.contest.contact_mults(self.contact),
+        )
+        self.contest.mark_multipliers(self.contact, info)
         self.contact["Points"] = self.contest.points(self.contact)
         self.saved = dict(self.contact)
 

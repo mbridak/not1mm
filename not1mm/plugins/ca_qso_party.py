@@ -271,34 +271,26 @@ input each county separated by a '/'.
             return 0
         return points_for_qso(contact.get("Mode", ""), False)
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The serials and the exchange, then the multiplier."""
-        parent = self.parent
-        parent.contact["SentNr"] = parent.fields.SntNrText.text()
-        parent.contact["NR"] = parent.fields.RcvNrText.text()
-        parent.contact["Exchange1"] = normalize_exchange(
-            parent.fields.Exchange1Text.text()
+        contact["SentNr"] = fields.SntNrText.text()
+        contact["NR"] = fields.RcvNrText.text()
+        contact["Exchange1"] = normalize_exchange(
+            fields.Exchange1Text.text()
         )
-        self.mark_multipliers()
 
-    def mark_multipliers(self):
-        """Mark the contact as a new multiplier, using the mapped key.
-
-        The key is not a column, so the base's SQL existence check cannot be
-        used; the log is scanned and its keys mapped instead.
-        """
-        contact = self.parent.contact
-        contact["IsMultiplier1"] = 0
-        contact["IsMultiplier2"] = 0
+    def is_new_mult(self, slot: int, contact) -> int:
+        """Look up the mapped exchange key in the existing log."""
+        if slot != 1:
+            return super().is_new_mult(slot, contact)
         key = self.multiplier_key(contact.get("Exchange1", ""))
         if key is None:
-            return
+            return 0
         seen = {
             self.multiplier_key(row.get("Exchange1", ""))
             for row in self.parent.database.fetch_all_contacts_asc()
         }
-        if key not in seen:
-            contact["IsMultiplier1"] = 1
+        return 0 if key in seen else 1
 
     def show_mults(self):
         """The states/provinces (or the counties) worked, at most 58.

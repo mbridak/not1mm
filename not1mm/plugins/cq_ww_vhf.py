@@ -130,13 +130,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: the multipliers are counted from the log (see show_mults)."""
 
-    def set_contact_vars(self):
+    def set_contact_vars(self, contact, fields):
         """The grids; neither RST is used."""
-        parent = self.parent
-        parent.contact["SNT"] = ""
-        parent.contact["RCV"] = ""
-        parent.contact["NR"] = normalize_grid(parent.fields.RcvNrText.text())
-        parent.contact["SentNr"] = normalize_grid(parent.fields.SntNrText.text())
+        contact["SNT"] = ""
+        contact["RCV"] = ""
+        contact["NR"] = normalize_grid(fields.RcvNrText.text())
+        contact["SentNr"] = normalize_grid(fields.SntNrText.text())
 
     def validate(self):
         """Validate the exchange entry."""

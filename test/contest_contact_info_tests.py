@@ -142,6 +142,22 @@ def test_a_previous_zone_that_matches_cty_is_not_flagged():
     assert contact_info._prefill_mismatches({"Exchange1": "14"}, fields, "CQ") == set()
 
 
+def test_a_box_named_prefill_uses_the_column_conflict_rule():
+    """CQ WW RTTY's Exchange1Text zone is still checked like Exchange1."""
+    fields = {"_previous": {"ZN": "14"}, "_history": {}, "CQZone": 15}
+    assert contact_info._prefill_mismatches(
+        {"Exchange1Text": "14"}, fields, "CQ"
+    ) == {"Exchange1Text"}
+
+
+def test_prefill_box_column_map_matches_field_specs():
+    from not1mm.lib.fields import FIELD_SPECS
+
+    assert contact_info._PREFILL_BOX_COLUMNS == {
+        name: spec.column for name, spec in FIELD_SPECS.items()
+    }
+
+
 def test_a_previous_locator_that_disagrees_with_call_history_is_flagged():
     fields = {
         "_previous": {"Exchange1": "JO01"},
@@ -503,6 +519,127 @@ def test_a_multi_op_serial_restarts_on_each_band(case_id, headless, monkeypatch)
     assert harness.contest.prefill_contact("K1ABC", 14.0, "CW", {}) == {"SentNr": "001"}
 
 
+def test_build_fills_country_facts_on_a_supplied_contact(headless, monkeypatch):
+    """A supplied contact gets missing country facts without being modified."""
+    harness = loaded("wag/K6GTE", headless, monkeypatch)
+    called = []
+    monkeypatch.setattr(
+        harness.contest,
+        "prefill_contact",
+        lambda *args: called.append(True) or {"NR": "OVERWRITE"},
+    )
+    contact = {"Call": "DL1ABC", "Band": 3.5, "Mode": "CW"}
+
+    info = contact_info.build(harness, harness.contest, "DL1ABC", contact=contact)
+
+    assert called == []
+    assert (info.prefix, info.continent) == ("DL", "EU")
+    assert info.zone > 0
+    assert info.points == 3
+    assert contact == {"Call": "DL1ABC", "Band": 3.5, "Mode": "CW"}
+
+
+def test_fill_country_facts_updates_a_contact_in_place(headless, monkeypatch):
+    """The save path fills facts before projecting the entry boxes."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    contact = {"Call": "DL1ABC", "CountryPrefix": ""}
+    contact_info.fill_country_facts(harness, "DL1ABC", contact)
+    assert contact["CountryPrefix"] == "DL"
+    assert contact["Continent"] == "EU"
+    assert contact["ZN"] > 0
+    assert contact["Call"] == "DL1ABC"
+
+    kept = {"Call": "DL1ABC", "CountryPrefix": "XX", "Continent": "NA", "ZN": 5}
+    contact_info.fill_country_facts(harness, "DL1ABC", kept)
+    assert (kept["CountryPrefix"], kept["Continent"], kept["ZN"]) == ("XX", "NA", 5)
+
+
+def test_build_keeps_facts_already_on_a_supplied_contact(headless, monkeypatch):
+    """A supplied contact's own country facts are authoritative."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    contact = {
+        "Call": "DL1ABC",
+        "Band": 14.0,
+        "Mode": "CW",
+        "CountryPrefix": "XX",
+        "Continent": "NA",
+    }
+    info = contact_info.build(harness, harness.contest, "DL1ABC", contact=contact)
+    assert (info.prefix, info.continent) == ("XX", "NA")
+
+
+def test_build_marks_own_call_without_a_contest(headless, monkeypatch):
+    """The exact station call is myself even without a contest loaded."""
+    harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
+    call = harness.station["Call"]
+    info = contact_info.build(
+        harness, None, call, contact={"Call": call, "Band": 7.0, "Mode": "CW"}
+    )
+    assert info.is_myself is True
+    assert info.is_invalid is True
+    assert info.reason == "Myself"
+    assert info.points == 0
+
+
+def test_apply_writes_points_flags_and_missing_facts():
+    contact = {
+        "CountryPrefix": "",
+        "Continent": "",
+        "ZN": 0,
+        "Points": 99,
+        "IsMultiplier1": 1,
+        "IsMultiplier2": 1,
+        "IsMultiplier3": 1,
+    }
+    info = ContactInfo(
+        call="DL1ABC",
+        prefix="DL",
+        continent="EU",
+        zone=14,
+        points=3,
+        mults=(
+            MultInfo(name="A", type="a", value="DL", is_new=True),
+            MultInfo(name="B", type="b", value="14", is_new=False),
+        ),
+    )
+    contact_info.apply(contact, info)
+    assert contact["Points"] == 3
+    assert (contact["CountryPrefix"], contact["Continent"], contact["ZN"]) == (
+        "DL",
+        "EU",
+        14,
+    )
+    assert contact["IsMultiplier1"] == 1
+    assert contact["IsMultiplier2"] == 0
+    assert contact["IsMultiplier3"] == 0
+
+
+def test_apply_zeros_invalid_and_dupe_contacts():
+    for kwargs in (
+        {"is_invalid": True},
+        {"is_dupe": True},
+        {"is_myself": True},
+    ):
+        contact = {
+            "CountryPrefix": "K",
+            "Continent": "NA",
+            "ZN": 5,
+            "Points": 9,
+            "IsMultiplier1": 1,
+            "IsMultiplier2": 1,
+            "IsMultiplier3": 1,
+        }
+        info = ContactInfo(call="DL1ABC", points=3, **kwargs)
+        contact_info.apply(contact, info)
+        assert contact["Points"] == 0
+        assert [contact[f"IsMultiplier{n}"] for n in (1, 2, 3)] == [0, 0, 0]
+        assert (contact["CountryPrefix"], contact["Continent"], contact["ZN"]) == (
+            "K",
+            "NA",
+            5,
+        )
+
+
 def test_contact_info_does_not_import_qt():
     """The data layer stays importable without a QApplication."""
     source = Path(contact_info.__file__).read_text(encoding="utf-8")
@@ -513,3 +650,110 @@ def test_contact_info_does_not_import_qt():
         elif isinstance(node, ast.ImportFrom) and node.module:
             roots.add(node.module.split(".")[0])
     assert "PyQt6" not in roots
+
+
+@pytest.mark.parametrize(
+    "case_id,call,country,band,mode,slot,partials,complete,expected",
+    [
+        (
+            "ukeidx/K6GTE",
+            "G4TST",
+            "G",
+            21.0,
+            "CW",
+            1,
+            ("1", "12", "001", "001 "),
+            "001 PA",
+            "PA",
+        ),
+        (
+            "helvetia/K6GTE",
+            "HB9TST",
+            "HB",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "Z", "ZZ"),
+            "AG",
+            "AG",
+        ),
+        (
+            "ari_dx/K6GTE",
+            "I2TST",
+            "I",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "M"),
+            "TO",
+            "TO",
+        ),
+        (
+            "canada_day/K6GTE",
+            "VE3TST",
+            "VE",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "O", "ZZ"),
+            "BC",
+            "BC",
+        ),
+        (
+            "darc_xmas/DL1ABC",
+            "DL1TST",
+            "DL",
+            14.0,
+            "CW",
+            1,
+            ("1", "12", "A", "NM"),
+            "A01",
+            "A01",
+        ),
+    ],
+)
+def test_a_partial_exchange_is_not_a_new_multiplier(
+    headless,
+    monkeypatch,
+    case_id,
+    call,
+    country,
+    band,
+    mode,
+    slot,
+    partials,
+    complete,
+    expected,
+):
+    harness = loaded(case_id, headless, monkeypatch)
+    contest = harness.contest
+    for nr in partials:
+        info = contact_info.build(
+            harness,
+            contest,
+            call,
+            contact={
+                "Call": call,
+                "CountryPrefix": country,
+                "NR": nr,
+                "Band": band,
+                "Mode": mode,
+            },
+        )
+        assert info.mults[slot].value is None
+        assert info.mults[slot].is_new is False
+
+    info = contact_info.build(
+        harness,
+        contest,
+        call,
+        contact={
+            "Call": call,
+            "CountryPrefix": country,
+            "NR": complete,
+            "Band": band,
+            "Mode": mode,
+        },
+    )
+    assert info.mults[slot].value == expected
+    assert info.mults[slot].is_new is True
