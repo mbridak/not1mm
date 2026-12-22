@@ -44,6 +44,8 @@ CANTONS = (
     "ZH",
 )
 
+_CANTON_LIST = ", ".join(f"'{canton}'" for canton in CANTONS)
+
 
 class Contest(ContestBase):
     """Helvetia Contest."""
@@ -86,21 +88,20 @@ class Contest(ContestBase):
         """The canton when an HB station sent one; the country is a column."""
         if slot == 1:
             canton = contact.get("NR")
-            if (
-                contact.get("CountryPrefix") == "HB"
-                and isinstance(canton, str)
-                and canton.isalpha()
-            ):
-                return canton.upper()
+            if contact.get("CountryPrefix") == "HB" and isinstance(canton, str):
+                canton = canton.strip().upper()
+                if canton in CANTONS:
+                    return canton
             return None
         return super().mult_value(slot, contact)
 
     def mult_sql(self, slot):
-        """The same canton key as SQL; a serial is not a multiplier."""
+        """The same canton key as SQL; a serial or partial code is not one."""
         if slot == 1:
             return (
-                "CASE WHEN CountryPrefix = 'HB' "
-                "AND typeof(NR) = 'text' AND NR <> '' THEN upper(NR) END"
+                "CASE WHEN CountryPrefix = 'HB' AND typeof(NR) = 'text' "
+                f"AND upper(trim(NR)) IN ({_CANTON_LIST}) "
+                "THEN upper(trim(NR)) END"
             )
         return super().mult_sql(slot)
 

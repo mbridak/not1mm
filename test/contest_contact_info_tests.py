@@ -650,3 +650,110 @@ def test_contact_info_does_not_import_qt():
         elif isinstance(node, ast.ImportFrom) and node.module:
             roots.add(node.module.split(".")[0])
     assert "PyQt6" not in roots
+
+
+@pytest.mark.parametrize(
+    "case_id,call,country,band,mode,slot,partials,complete,expected",
+    [
+        (
+            "ukeidx/K6GTE",
+            "G4TST",
+            "G",
+            21.0,
+            "CW",
+            1,
+            ("1", "12", "001", "001 "),
+            "001 PA",
+            "PA",
+        ),
+        (
+            "helvetia/K6GTE",
+            "HB9TST",
+            "HB",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "Z", "ZZ"),
+            "AG",
+            "AG",
+        ),
+        (
+            "ari_dx/K6GTE",
+            "I2TST",
+            "I",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "M"),
+            "TO",
+            "TO",
+        ),
+        (
+            "canada_day/K6GTE",
+            "VE3TST",
+            "VE",
+            14.0,
+            "CW",
+            0,
+            ("1", "12", "O", "ZZ"),
+            "BC",
+            "BC",
+        ),
+        (
+            "darc_xmas/DL1ABC",
+            "DL1TST",
+            "DL",
+            14.0,
+            "CW",
+            1,
+            ("1", "12", "A", "NM"),
+            "A01",
+            "A01",
+        ),
+    ],
+)
+def test_a_partial_exchange_is_not_a_new_multiplier(
+    headless,
+    monkeypatch,
+    case_id,
+    call,
+    country,
+    band,
+    mode,
+    slot,
+    partials,
+    complete,
+    expected,
+):
+    harness = loaded(case_id, headless, monkeypatch)
+    contest = harness.contest
+    for nr in partials:
+        info = contact_info.build(
+            harness,
+            contest,
+            call,
+            contact={
+                "Call": call,
+                "CountryPrefix": country,
+                "NR": nr,
+                "Band": band,
+                "Mode": mode,
+            },
+        )
+        assert info.mults[slot].value is None
+        assert info.mults[slot].is_new is False
+
+    info = contact_info.build(
+        harness,
+        contest,
+        call,
+        contact={
+            "Call": call,
+            "CountryPrefix": country,
+            "NR": complete,
+            "Band": band,
+            "Mode": mode,
+        },
+    )
+    assert info.mults[slot].value == expected
+    assert info.mults[slot].is_new is True

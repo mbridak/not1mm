@@ -63,7 +63,8 @@ class Contest(ContestBase):
         if slot == 2:
             return (
                 "CASE WHEN CountryPrefix = 'DL' AND typeof(NR) = 'text' "
-                "AND NR <> '' AND upper(NR) <> 'NM' THEN upper(NR) END"
+                "AND length(trim(NR)) >= 2 AND trim(NR) GLOB '*[A-Za-z]*' "
+                "AND upper(trim(NR)) <> 'NM' THEN upper(trim(NR)) END"
             )
         return super().mult_sql(slot)
 
@@ -76,10 +77,11 @@ class Contest(ContestBase):
             if (
                 contact.get("CountryPrefix") == "DL"
                 and isinstance(dok, str)
-                and dok
-                and dok.upper() != "NM"
+                and len(dok.strip()) >= 2
+                and any(char.isalpha() for char in dok)
+                and dok.strip().upper() != "NM"
             ):
-                return dok.upper()
+                return dok.strip().upper()
             return None
         return super().mult_value(slot, contact)
 

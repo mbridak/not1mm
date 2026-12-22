@@ -33,6 +33,12 @@ logger = logging.getLogger(__name__)
 _ITALIAN_PREFIXES = ("I", "IS", "IT9")
 
 
+def _province_code(value) -> str | None:
+    """A complete two-letter Italian province code, or None while typing."""
+    text = str(value or "").strip().upper()
+    return text if len(text) == 2 and text.isalpha() else None
+
+
 class Contest(ContestBase):
     """ARI International DX."""
 
@@ -107,10 +113,7 @@ class Contest(ContestBase):
         number, and Italy is counted by its provinces rather than as a country.
         """
         if slot == 1:
-            nr = contact.get("NR")
-            if isinstance(nr, str) and nr and not nr.isdigit():
-                return nr
-            return None
+            return _province_code(contact.get("NR"))
         if slot == 2:
             country = contact.get("CountryPrefix", "")
             return country if country and country not in _ITALIAN_PREFIXES else None
@@ -123,7 +126,11 @@ class Contest(ContestBase):
         serial number as an integer: the two are told apart by ``typeof``.
         """
         if slot == 1:
-            return "CASE WHEN typeof(NR) = 'text' AND NR != '' THEN NR END"
+            return (
+                "CASE WHEN typeof(NR) = 'text' AND length(trim(NR)) = 2 "
+                "AND upper(trim(NR)) GLOB '[A-Z][A-Z]' "
+                "THEN upper(trim(NR)) END"
+            )
         if slot == 2:
             return (
                 "CASE WHEN CountryPrefix NOT IN ('I', 'IS', 'IT9') "
