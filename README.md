@@ -67,7 +67,13 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
-- [2026-12-20] Michael Bridak: @mbridak update UDC parsing placing section File Note into SOAPBOX_HINT.
+- [2026-12-20] Michael Bridak: Merge pull request #780 from df7cb/spotlist
+  - Christoph Berg: Show message when spotted in the cluster
+  - Christoph Berg: Add a message area to show notifications
+  - Christoph Berg: LASTLETTER multiplier usability improvments
+  - Christoph Berg: Refine log and multiplier table behavior
+  - Christoph Berg: Clean up some old files
+  - Michael Bridak: @mbridak update UDC parsing placing section File Note into SOAPBOX_HINT.
 - [2026-12-19] Michael Bridak: Merge pull request #778 from df7cb/spotlist
   - Christoph Berg: Add unified multiplier window
   - Christoph Berg: Add Spot List window
