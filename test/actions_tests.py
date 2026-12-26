@@ -87,3 +87,51 @@ def test_a_non_numeric_exchange_is_left_alone():
 
 def test_no_exchange_boxes_do_nothing():
     actions.EXCH_INCR(parent(extras=()))
+
+
+class FakeRadio:
+    def __init__(self, vfos):
+        self.vfos = list(vfos)
+        self.active_vfo = self.vfos[0] if self.vfos else None
+        self.selected = []
+
+    def select_vfo(self, vfo):
+        self.selected.append(vfo)
+        self.active_vfo = vfo
+
+
+def test_vfo_a_and_b_select_the_corresponding_vfo():
+    radio = FakeRadio(("a", "b", "c"))
+    main = SimpleNamespace(rig_control=radio)
+
+    actions.VFO_B(main)
+    actions.VFO_A(main)
+
+    assert radio.selected == ["b", "a"]
+    assert radio.active_vfo == "a"
+
+
+def test_vfo_toggle_switches_between_the_first_two_vfos():
+    radio = FakeRadio(("a", "b"))
+    main = SimpleNamespace(rig_control=radio)
+
+    actions.VFO_TOGGLE(main)
+    assert radio.active_vfo == "b"
+    actions.VFO_TOGGLE(main)
+    assert radio.active_vfo == "a"
+
+    radio.active_vfo = "other"
+    actions.VFO_TOGGLE(main)
+    assert radio.active_vfo == "a"
+
+
+def test_vfo_actions_ignore_missing_radio_or_second_vfo():
+    actions.VFO_A(SimpleNamespace(rig_control=None))
+    actions.VFO_B(SimpleNamespace(rig_control=None))
+    actions.VFO_TOGGLE(SimpleNamespace(rig_control=None))
+
+    radio = FakeRadio(("a",))
+    main = SimpleNamespace(rig_control=radio)
+    actions.VFO_B(main)
+    actions.VFO_TOGGLE(main)
+    assert radio.selected == []

@@ -9,6 +9,7 @@ import socket
 import threading
 
 from not1mm.lib.cat_interface import CAT
+from not1mm.lib.vfo import VfoDescriptor
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
@@ -38,9 +39,11 @@ class RigctldCAT(CAT):
         self.rigctrlsocket = None
         self._sock_lock = threading.RLock()  # reentrant (same thread can reacquire)
         self.rigctld_bw = "0"
+        self.rigctld_bw_by_vfo: dict[str, str] = {}
         self.interface = "rigctld"
         self.sync_vfos = False
         self.current_vfo = "VFOA"
+        self._vfo_descriptors: list[VfoDescriptor] = []
         self.reinit()
 
     def is_floatable(self, thing_to_test):
@@ -157,13 +160,139 @@ class RigctldCAT(CAT):
         logger.debug(f"{fields}")
         return fields
 
-    def get_active_vfo(self) -> str:
-        """Get the currently selected VFO from rigctld."""
-        report = self.rigctld_parse(self.rigctld_command("v"))
-        vfo = report.get("VFO", report.get("line", "")).strip().upper()
-        if vfo in ("VFOA", "VFOB"):
-            self.current_vfo = vfo
+    @staticmethod
+    def _vfo_order(native: str) -> tuple:
+        """Order Main/Sub first without changing the rigctld token itself."""
+        folded = native.upper()
+        if folded == "MAIN":
+            return (0, native)
+        if folded == "SUB":
+            return (1, native)
+        if folded.startswith("VFO") and len(native) > 3:
+            return (2, folded[3:], native)
+        return (3, folded, native)
+
+    def _get_active_vfo(self) -> str:
+        """Get the currently selected VFO name from rigctld."""
+        raw = self.rigctld_command("v")
+        report = self.rigctld_parse(raw)
+        logger.debug("rigctld active VFO reply=%r fields=%r", raw, report)
+        candidate = (
+            report.get("VFO") or report.get("get_vfo") or report.get("line", "")
+        ).strip()
+        if candidate and candidate.isprintable():
+            self.current_vfo = candidate
+        else:
+            logger.debug("rigctld ignoring non-printable active VFO %r", candidate)
+        logger.debug("rigctld active VFO selected=%r", self.current_vfo)
         return self.current_vfo
+
+    def discover_vfos(self) -> list[VfoDescriptor]:
+        """Discover the VFO names the rig exposes to rigctld VFO mode.
+
+        Rigctld/Hamlib VFO names are case-sensitive command arguments, so
+        keep every token exactly as returned (for example ``Main`` and
+        ``Sub``) and use it as the VFO ID, label and CAT argument.
+        """
+        raw = self.rigctld_command("\\get_vfo_list")
+        report = self.rigctld_parse(raw)
+        logger.debug("rigctld VFO discovery reply=%r fields=%r", raw, report)
+        entries: list[str] = []
+        seen: set[str] = set()
+        for token in report.get("VFOs", "").split():
+            name = token.strip()
+            if not name:
+                continue
+            if not name.isprintable():
+                logger.debug("rigctld ignoring non-printable VFO token=%r", token)
+                continue
+            if name in seen:
+                logger.debug("rigctld ignoring duplicate VFO token=%r", token)
+                continue
+            seen.add(name)
+            entries.append(name)
+
+        active = self._get_active_vfo()
+        if not entries:
+            name = active.strip()
+            if name and name.isprintable():
+                entries.append(name)
+
+        entries.sort(key=self._vfo_order)
+        logger.debug(
+            "rigctld VFO discovery accepted=%r active=%r",
+            entries,
+            active,
+        )
+
+        descriptors = []
+        for vfo_id in entries:
+            writable = vfo_id != "MEM"
+            descriptors.append(
+                VfoDescriptor(
+                    vfo_id,
+                    vfo_id,
+                    can_read_inactive=True,
+                    can_write_inactive=writable,
+                    can_select=writable,
+                )
+            )
+        self._vfo_descriptors = descriptors
+        return descriptors
+
+    def _ensure_discovered(self) -> None:
+        if not self._vfo_descriptors:
+            self.discover_vfos()
+
+    def get_active_vfo(self) -> str:
+        """Return the rigctld name of the rig's selected VFO."""
+        self._ensure_discovered()
+        native = self._get_active_vfo()
+        if any(descriptor.id == native for descriptor in self._vfo_descriptors):
+            return native
+        return self._vfo_descriptors[0].id
+
+    def _descriptor_for(self, vfo_id: str) -> VfoDescriptor:
+        for descriptor in self._vfo_descriptors:
+            if descriptor.id == vfo_id:
+                return descriptor
+        raise KeyError(f"unsupported VFO {vfo_id!r}")
+
+    def _resolve_vfo_id(self, vfo_id: str | None = None) -> str:
+        self._ensure_discovered()
+        if vfo_id is None:
+            return self.get_active_vfo()
+        self._descriptor_for(vfo_id)
+        return vfo_id
+
+    def _validate_target(self, vfo_id: str | None = None) -> str:
+        return self._resolve_vfo_id(vfo_id)
+
+    def _native_for_write(self, vfo_id: str | None = None) -> str | None:
+        resolved = self._resolve_vfo_id(vfo_id)
+        descriptor = self._descriptor_for(resolved)
+        if not descriptor.can_write_inactive:
+            return None
+        return resolved
+
+    def _sibling_natives(self, native: str) -> list[str]:
+        self._ensure_discovered()
+        return [
+            descriptor.id
+            for descriptor in self._vfo_descriptors
+            if descriptor.can_write_inactive and descriptor.id != native
+        ]
+
+    def set_active_vfo(self, vfo_id: str) -> bool:
+        resolved = self._resolve_vfo_id(vfo_id)
+        descriptor = self._descriptor_for(resolved)
+        if not descriptor.can_select:
+            return False
+        report = self.rigctld_command(f"V {resolved}")
+        if "RPRT 0" in report:
+            self.current_vfo = resolved
+            return True
+        return False
 
     def sendvoicememory(self, memoryspot=1):
         self.rigctld_command(f"\\send_voice_mem {memoryspot}")
@@ -178,41 +307,54 @@ class RigctldCAT(CAT):
 
     def set_cw_speed(self, speed):
         """Set CW speed via rigctld"""
-        self.rigctld_command(f"L {self.get_active_vfo()} KEYSPD {speed}")
+        self.rigctld_command(f"L {self._get_active_vfo()} KEYSPD {speed}")
 
-    def get_vfo(self) -> str:
-        """Poll the radio for current vfo using the interface"""
-        report = self.rigctld_parse(self.rigctld_command(f"f {self.get_active_vfo()}"))
+    @staticmethod
+    def _reply_vfo_missing(report: dict, field: str) -> bool:
+        """Return True when rigctld reports that the requested VFO was unknown."""
+        value = report.get(field)
+        return value is not None and value.strip().lower() == "none"
+
+    def get_vfo(self, vfo_id: str | None = None) -> str:
+        """Poll the selected or targeted VFO frequency."""
+        native = self._resolve_vfo_id(vfo_id)
+        report = self.rigctld_parse(self.rigctld_command(f"f {native}"))
+        if self._reply_vfo_missing(report, "get_freq"):
+            logger.debug("rigctld did not recognize VFO %r", native)
+            return ""
         freq = report.get("Frequency", "")
         if self.is_floatable(freq):
             return str(int(float(freq)))
-        else:
-            return ""
+        return ""
 
-    def get_mode(self) -> str:
-        """Returns the current mode filter width of the radio"""
-        # QMX 'DIGI-U DIGI-L CW-U CW-L' or 'LSB', 'USB', 'CW', 'FM', 'AM', 'FSK'
-        # 7300 'AM CW USB LSB RTTY FM CWR RTTYR PKTLSB PKTUSB FM-D AM-D'
-        report = self.rigctld_parse(self.rigctld_command(f"m {self.get_active_vfo()}"))
-        # get_mode:|Mode: CW|Passband: 500|RPRT 0
-        self.rigctld_bw = report.get("Passband", "0")
+    def get_mode(self, vfo_id: str | None = None) -> str:
+        """Return the selected or targeted VFO mode and cache its bandwidth."""
+        native = self._resolve_vfo_id(vfo_id)
+        report = self.rigctld_parse(self.rigctld_command(f"m {native}"))
+        if self._reply_vfo_missing(report, "get_mode"):
+            logger.debug("rigctld did not recognize VFO %r", native)
+            return ""
+        bandwidth = report.get("Passband", "0")
+        self.rigctld_bw_by_vfo[native] = bandwidth
+        self.rigctld_bw = bandwidth
         return report.get("Mode", "")
 
-    def get_bw(self) -> str:
-        """Get current vfo bandwidth"""
-        return self.rigctld_bw
+    def get_bw(self, vfo_id: str | None = None) -> str:
+        """Get the bandwidth cached by the last mode poll for this VFO."""
+        native = self._resolve_vfo_id(vfo_id)
+        return self.rigctld_bw_by_vfo.get(native, "0")
 
     def get_power(self) -> int:
         """Get power level from rig"""
         report = self.rigctld_parse(
-            self.rigctld_command(f"l {self.get_active_vfo()} RFPOWER")
+            self.rigctld_command(f"l {self._get_active_vfo()} RFPOWER")
         )
         # get_level: RFPOWER |0.000000|RPRT 0
         return int(float(report.get("line", 0)) * 100)
 
     def get_ptt(self) -> str:
         """Get PTT state"""
-        report = self.rigctld_parse(self.rigctld_command(f"t {self.get_active_vfo()}"))
+        report = self.rigctld_parse(self.rigctld_command(f"t {self._get_active_vfo()}"))
         return report.get("PTT", "0")
 
     def get_mode_list(self) -> list:
@@ -220,18 +362,20 @@ class RigctldCAT(CAT):
         # set_mode: VFOA:?|AM CW USB LSB RTTY FM CWR RTTYR PKTLSB PKTUSB FM-D AM-D PSK PSKR
         # RPRT 0
         report = self.rigctld_parse(
-            self.rigctld_command(f"M {self.get_active_vfo()} ?")
+            self.rigctld_command(f"M {self._get_active_vfo()} ?")
         )
         return report.get("line", "").split(" ")
 
-    def set_vfo(self, freq: str) -> bool:
-        """Sets the radios vfo"""
-        active_vfo = self.get_active_vfo()
-        self.rigctld_command(f"F {active_vfo} {freq}")
+    def set_vfo(self, freq: str, vfo_id: str | None = None) -> bool:
+        """Set the selected or targeted VFO without changing the active one."""
+        native = self._native_for_write(vfo_id)
+        if native is None:
+            return False
+        report = self.rigctld_command(f"F {native} {freq}")
         if self.sync_vfos:
-            other_vfo = "VFOB" if active_vfo == "VFOA" else "VFOA"
-            self.rigctld_command(f"F {other_vfo} {freq}")
-        return True
+            for other_vfo in self._sibling_natives(native):
+                self.rigctld_command(f"F {other_vfo} {freq}")
+        return "RPRT 0" in report
 
     def set_sync_vfos(self, sync_vfos: bool):
         """
@@ -243,22 +387,41 @@ class RigctldCAT(CAT):
         active, so we still need to set VFOB explicitly.
         """
         self.sync_vfos = sync_vfos
+        active_vfo = self._get_active_vfo()
         # turn on SY/Tracking on supported rigs
-        self.rigctld_command(f"\\set_func VFOA SYNC {int(self.sync_vfos)}")
+        self.rigctld_command(f"\\set_func {active_vfo} SYNC {int(self.sync_vfos)}")
         # sync now when activating
         if self.sync_vfos and (freq := self.get_vfo()):
-            other_vfo = "VFOB" if self.get_active_vfo() == "VFOA" else "VFOA"
-            self.rigctld_command(f"F {other_vfo} {freq}")
+            for other_vfo in self._sibling_natives(active_vfo):
+                self.rigctld_command(f"F {other_vfo} {freq}")
 
-    def set_mode(self, mode: str) -> bool:
-        """Sets the radios mode"""
-        self.rigctld_command(f"M {self.get_active_vfo()} {mode} -1")
-        return True
+    def set_mode(self, mode: str, vfo_id: str | None = None) -> bool:
+        """Set the selected or targeted VFO mode."""
+        native = self._native_for_write(vfo_id)
+        if native is None:
+            return False
+        report = self.rigctld_command(f"M {native} {mode} -1")
+        return "RPRT 0" in report
+
+    def set_bw(self, bw, vfo_id: str | None = None) -> bool:
+        """Set the filter width by re-sending the targeted VFO's current mode."""
+        native = self._native_for_write(vfo_id)
+        if native is None:
+            return False
+        mode = self.get_mode(vfo_id)
+        if not mode:
+            return False
+        report = self.rigctld_command(f"M {native} {mode} {bw}")
+        if "RPRT 0" in report:
+            self.rigctld_bw_by_vfo[native] = str(bw)
+            self.rigctld_bw = str(bw)
+            return True
+        return False
 
     def set_power(self, power):
         """Sets the radios power"""
         if power.isnumeric() and int(power) >= 1 and int(power) <= 100:
-            rig_cmd = f"L {self.get_active_vfo()} RFPOWER {float(power) / 100}"
+            rig_cmd = f"L {self._get_active_vfo()} RFPOWER {float(power) / 100}"
             self.rigctld_command(rig_cmd)
             return True
         else:
@@ -275,12 +438,12 @@ class RigctldCAT(CAT):
         # Get 'PTT' status.
         # Returns PTT as a value in set_ptt above.
         """
-        self.rigctld_command(f"T {self.get_active_vfo()} 1")
+        self.rigctld_command(f"T {self._get_active_vfo()} 1")
         return True
 
     def ptt_off(self) -> bool:
         """turn ptt on/off"""
-        self.rigctld_command(f"T {self.get_active_vfo()} 0")
+        self.rigctld_command(f"T {self._get_active_vfo()} 0")
         return True
 
     def send_cat_string(self, cmdstr=""):

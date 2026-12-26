@@ -15,6 +15,7 @@ import logging
 from not1mm.lib.cat_interface import CAT
 from not1mm.lib.tci_client import TCIClient
 from not1mm.lib.tci_protocol import build_command, not1mm_mode_to_tci
+from not1mm.lib.vfo import VfoDescriptor
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
@@ -65,33 +66,124 @@ class TciCAT(CAT):
         against a read-only property. Swallow that one assignment; `online`
         itself always reads through to the client."""
 
+    def _trx_count(self) -> int:
+        getter = getattr(self.client, "get_trx_count", None)
+        if callable(getter):
+            return getter()
+        try:
+            return max(1, int(self.client.get("trx_count", 1)))
+        except (TypeError, ValueError):
+            return 1
+
+    @staticmethod
+    def _channel_letter(channel: int) -> str:
+        return chr(ord("A") + channel) if 0 <= channel < 26 else str(channel)
+
+    def discover_vfos(self) -> list[VfoDescriptor]:
+        """Both VFO channels of every transceiver announced by the server."""
+        count = self._trx_count()
+        descriptors = []
+        for trx in range(count):
+            for channel in (0, 1):
+                letter = self._channel_letter(channel)
+                label = f"VFO {letter}" if trx == 0 else f"TRX {trx + 1} VFO {letter}"
+                descriptors.append(
+                    VfoDescriptor(
+                        f"{trx}:{channel}",
+                        label,
+                        can_read_inactive=True,
+                        can_write_inactive=True,
+                        can_select=False,
+                    )
+                )
+        logger.debug(
+            "TCI VFO discovery trx_count=%r descriptors=%r",
+            count,
+            [(descriptor.id, descriptor.label) for descriptor in descriptors],
+        )
+        return descriptors
+
+    def get_active_vfo(self) -> str:
+        """TCI has no active-VFO selector; receive VFO A of TRX 1 is primary."""
+        return "0:0"
+
+    def _resolve_vfo(self, vfo_id: str | None = None) -> tuple[int, int]:
+        if vfo_id is None:
+            vfo_id = self.get_active_vfo()
+        try:
+            trx_text, channel_text = str(vfo_id).split(":", 1)
+            trx, channel = int(trx_text), int(channel_text)
+        except (TypeError, ValueError):
+            raise KeyError(f"unsupported VFO {vfo_id!r}") from None
+        if not (0 <= trx < self._trx_count() and channel in (0, 1)):
+            raise KeyError(f"unsupported VFO {vfo_id!r}")
+        return trx, channel
+
+    def _validate_target(self, vfo_id: str | None = None) -> str:
+        trx, channel = self._resolve_vfo(vfo_id)
+        return f"{trx}:{channel}"
+
+    def set_active_vfo(self, vfo_id: str) -> bool:
+        self._resolve_vfo(vfo_id)
+        return False
+
     # ---- getters ----
     # Offline returns "" rather than cached values: Radio only overwrites on a
     # truthy result, so "" holds the last known reading and reports offline.
     # Returning stale cache would paint a dead radio as live.
 
-    def get_vfo(self) -> str:
-        """Poll the radio for current vfo using the interface"""
-        if not self.online:
-            return ""
-        return self.client.get("vfo", "")
+    def _cached_vfo(self, trx: int, channel: int) -> str:
+        getter = getattr(self.client, "get_vfo", None)
+        if callable(getter):
+            return getter(trx, channel)
+        if trx == 0 and channel == 0:
+            return self.client.get("vfo", "")
+        return ""
 
-    def get_mode(self) -> str:
-        """Returns the current mode of the radio"""
-        if not self.online:
-            return ""
-        return self.client.get("mode", "")
+    def _cached_mode(self, trx: int) -> str:
+        getter = getattr(self.client, "get_mode", None)
+        if callable(getter):
+            return getter(trx)
+        if trx == 0:
+            return self.client.get("mode", "")
+        return ""
 
-    def get_bw(self) -> str:
-        """Get current vfo bandwidth"""
+    def _cached_bw(self, trx: int) -> str:
+        getter = getattr(self.client, "get_bw", None)
+        if callable(getter):
+            return getter(trx)
+        if trx == 0:
+            return self.client.get("bw", "")
+        return ""
+
+    def get_vfo(self, vfo_id: str | None = None) -> str:
+        """Poll one VFO channel, defaulting to TRX 1 VFO A."""
+        trx, channel = self._resolve_vfo(vfo_id)
         if not self.online:
             return ""
-        return self.client.get("bw", "")
+        return self._cached_vfo(trx, channel)
+
+    def get_mode(self, vfo_id: str | None = None) -> str:
+        """Return the modulation of the targeted VFO's transceiver."""
+        trx, _channel = self._resolve_vfo(vfo_id)
+        if not self.online:
+            return ""
+        return self._cached_mode(trx)
+
+    def get_bw(self, vfo_id: str | None = None) -> str:
+        """Return the filter width of the targeted VFO's transceiver."""
+        trx, _channel = self._resolve_vfo(vfo_id)
+        if not self.online:
+            return ""
+        return self._cached_bw(trx)
 
     def get_ptt(self) -> str:
         """Get PTT state"""
         if not self.online:
             return "0"
+        getter = getattr(self.client, "get_ptt", None)
+        if callable(getter):
+            return getter(0)
         return self.client.get("ptt", "0")
 
     def get_mode_list(self) -> list:
@@ -104,18 +196,20 @@ class TciCAT(CAT):
 
     # ---- setters ----
 
-    def set_vfo(self, freq: str) -> bool:
-        """Sets the radios VFO. Defaults to VFOA."""
+    def set_vfo(self, freq: str, vfo_id: str | None = None) -> bool:
+        """Set the selected or targeted VFO channel frequency."""
+        trx, channel = self._resolve_vfo(vfo_id)
         if not self.online:
             return False
-        self.client.send(build_command("vfo", 0, 0, str(freq)))
+        self.client.send(build_command("vfo", trx, channel, str(freq)))
         return True
 
-    def set_mode(self, mode: str) -> bool:
-        """Sets the radios mode"""
+    def set_mode(self, mode: str, vfo_id: str | None = None) -> bool:
+        """Set the modulation of the targeted VFO's transceiver."""
+        trx, _channel = self._resolve_vfo(vfo_id)
         if not self.online:
             return False
-        self.client.send(build_command("modulation", 0, not1mm_mode_to_tci(mode)))
+        self.client.send(build_command("modulation", trx, not1mm_mode_to_tci(mode)))
         return True
 
     def ptt_on(self) -> bool:

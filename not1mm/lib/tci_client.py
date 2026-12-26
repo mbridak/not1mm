@@ -29,6 +29,7 @@ from PyQt6.QtWebSockets import QWebSocket
 
 from not1mm.lib.tci_protocol import (
     bandwidth_from_filter_band,
+    build_command,
     parse_frame,
     split_frames,
     tci_mode_to_not1mm,
@@ -74,6 +75,11 @@ class TCIClient(QObject):
             "bw": "",
             "ptt": "0",
             "modes": [],
+            "trx_count": 1,
+            "vfo_by_channel": {},
+            "mode_by_trx": {},
+            "bw_by_trx": {},
+            "ptt_by_trx": {},
             "ready": False,
         }
 
@@ -90,6 +96,49 @@ class TCIClient(QObject):
         with QMutexLocker(self.mutex):
             self.state[key] = value
 
+    def get_vfo(self, trx: int = 0, channel: int = 0) -> str:
+        """Return the cached frequency of one transceiver/VFO channel."""
+        with QMutexLocker(self.mutex):
+            return self.state.setdefault("vfo_by_channel", {}).get(
+                f"{trx}:{channel}", ""
+            )
+
+    def get_mode(self, trx: int = 0) -> str:
+        """Return the cached modulation for one transceiver."""
+        with QMutexLocker(self.mutex):
+            return self.state.setdefault("mode_by_trx", {}).get(str(trx), "")
+
+    def get_bw(self, trx: int = 0) -> str:
+        """Return the cached RX filter width for one transceiver."""
+        with QMutexLocker(self.mutex):
+            return self.state.setdefault("bw_by_trx", {}).get(str(trx), "")
+
+    def get_ptt(self, trx: int = 0) -> str:
+        """Return the cached PTT state for one transceiver."""
+        with QMutexLocker(self.mutex):
+            return self.state.setdefault("ptt_by_trx", {}).get(str(trx), "0")
+
+    def get_trx_count(self) -> int:
+        """Number of transceivers announced by the server."""
+        with QMutexLocker(self.mutex):
+            try:
+                return max(1, int(self.state.get("trx_count", 1)))
+            except (TypeError, ValueError):
+                return 1
+
+    def get_vfo_channels(self) -> list[tuple[int, int]]:
+        """Observed transceiver/channel indexes in a stable order."""
+        with QMutexLocker(self.mutex):
+            keys = self.state.setdefault("vfo_by_channel", {}).keys()
+            channels = []
+            for key in keys:
+                try:
+                    trx, channel = (int(part) for part in key.split(":", 1))
+                except (TypeError, ValueError):
+                    continue
+                channels.append((trx, channel))
+            return sorted(channels)
+
     @property
     def online(self) -> bool:
         """True only once the server has finished its handshake."""
@@ -101,7 +150,17 @@ class TCIClient(QObject):
         trip we do not need."""
         with QMutexLocker(self.mutex):
             self.state.update(
-                {"vfo": "", "mode": "", "bw": "", "ptt": "0", "ready": False}
+                {
+                    "vfo": "",
+                    "mode": "",
+                    "bw": "",
+                    "ptt": "0",
+                    "vfo_by_channel": {},
+                    "mode_by_trx": {},
+                    "bw_by_trx": {},
+                    "ptt_by_trx": {},
+                    "ready": False,
+                }
             )
 
     def send(self, command: str) -> None:
@@ -125,22 +184,73 @@ class TCIClient(QObject):
 
     # ---- frame handling: no socket calls, so tests drive it directly ----
 
+    def _query_initial_state(self) -> None:
+        """Ask for all VFOs and per-transceiver mode/filter after ready."""
+        for trx in range(self.get_trx_count()):
+            for channel in (0, 1):
+                self.send(build_command("vfo", trx, channel))
+            self.send(build_command("modulation", trx))
+            self.send(build_command("rx_filter_band", trx))
+
+    @staticmethod
+    def _frame_index(value) -> int | None:
+        try:
+            index = int(value)
+        except (TypeError, ValueError):
+            return None
+        return index if index >= 0 else None
+
     def handle_frame(self, name: str, args: list) -> None:
         """Update the cache from one parsed frame."""
         if name == "ready":
             logger.debug("TCI handshake complete")
             self.set("ready", True)
-        elif name == "vfo" and len(args) >= 3 and args[0] == "0" and args[1] == "0":
-            if args[2].isnumeric():  # Radio rejects non-numeric VFO values
-                self.set("vfo", args[2])
-        elif name == "modulation" and len(args) >= 2 and args[0] == "0":
-            self.set("mode", tci_mode_to_not1mm(args[1]))
-        elif name == "rx_filter_band" and len(args) >= 3 and args[0] == "0":
+            self._query_initial_state()
+        elif name == "trx_count" and args:
+            try:
+                count = int(args[0])
+            except (TypeError, ValueError):
+                return
+            if count > 0:
+                self.set("trx_count", count)
+        elif name == "vfo" and len(args) >= 3:
+            trx = self._frame_index(args[0])
+            channel = self._frame_index(args[1])
+            if trx is None or channel is None or not args[2].isnumeric():
+                return
+            key = f"{trx}:{channel}"
+            with QMutexLocker(self.mutex):
+                self.state.setdefault("vfo_by_channel", {})[key] = args[2]
+                if key == "0:0":
+                    self.state["vfo"] = args[2]
+        elif name == "modulation" and len(args) >= 2:
+            trx = self._frame_index(args[0])
+            if trx is None:
+                return
+            mode = tci_mode_to_not1mm(args[1])
+            with QMutexLocker(self.mutex):
+                self.state.setdefault("mode_by_trx", {})[str(trx)] = mode
+                if trx == 0:
+                    self.state["mode"] = mode
+        elif name == "rx_filter_band" and len(args) >= 3:
+            trx = self._frame_index(args[0])
+            if trx is None:
+                return
             bandwidth = bandwidth_from_filter_band(args[1], args[2])
             if bandwidth:
-                self.set("bw", bandwidth)
-        elif name == "trx" and len(args) >= 2 and args[0] == "0":
-            self.set("ptt", "1" if args[1].strip().lower() == "true" else "0")
+                with QMutexLocker(self.mutex):
+                    self.state.setdefault("bw_by_trx", {})[str(trx)] = bandwidth
+                    if trx == 0:
+                        self.state["bw"] = bandwidth
+        elif name == "trx" and len(args) >= 2:
+            trx = self._frame_index(args[0])
+            if trx is None:
+                return
+            ptt = "1" if args[1].strip().lower() == "true" else "0"
+            with QMutexLocker(self.mutex):
+                self.state.setdefault("ptt_by_trx", {})[str(trx)] = ptt
+                if trx == 0:
+                    self.state["ptt"] = ptt
         elif name == "modulations_list":
             self.set("modes", [tci_mode_to_not1mm(m) for m in args if m])
         else:

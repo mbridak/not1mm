@@ -134,6 +134,43 @@ from not1mm.voice_keying import Voice, has_output_device
 poll_time = datetime.datetime.now(tz=datetime.UTC)
 
 
+class _RadioStateFallback:
+    """Stable legacy radio_state view until the radio discovers a VFO."""
+
+    def __init__(self) -> None:
+        self._values = {"vfoa": 0, "mode": "", "bw": 0, "online": False}
+
+    def __getitem__(self, key: str):
+        if key == "band":
+            return getband(str(self._values["vfoa"]))
+        if key == "logged_band":
+            return get_logged_band(str(self._values["vfoa"]))
+        if key == "freq":
+            return self._values["vfoa"]
+        if key in self._values:
+            return self._values[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __setitem__(self, key: str, value) -> None:
+        if key == "freq":
+            key = "vfoa"
+        if key in self._values:
+            self._values[key] = value
+        elif key in ("band", "logged_band"):
+            return
+        else:
+            raise KeyError(key)
+
+    def __contains__(self, key: object) -> bool:
+        return key in ("vfoa", "freq", "mode", "bw", "band", "logged_band", "online")
+
+
 class MainWindow(QtWidgets.QMainWindow):
     """
     The main window
@@ -155,7 +192,8 @@ class MainWindow(QtWidgets.QMainWindow):
     contest_dialog = None
     configuration_dialog = None
     dbname = fsutils.USER_DATA_PATH, "/ham.db"
-    radio_state: typing.ClassVar = {}
+    _bound_vfo = None
+    _active_vfo_band = None
     band_memory_key: typing.ClassVar = {}
     cw_entry_visible = False
     last_focus = None
@@ -189,6 +227,20 @@ class MainWindow(QtWidgets.QMainWindow):
     # (load_ui() walks dir(MainWindow) and evaluates every property, so these
     # return None until __init__ has built the fields.)
     @property
+    def radio_state(self):
+        """Legacy mapping view of the currently selected VFO."""
+        radio = self.__dict__.get("rig_control")
+        if radio is not None:
+            active = getattr(radio, "active_vfo", None)
+            if active is not None:
+                return active
+        fallback = self.__dict__.get("_radio_state_fallback")
+        if fallback is None:
+            fallback = _RadioStateFallback()
+            self.__dict__["_radio_state_fallback"] = fallback
+        return fallback
+
+    @property
     def callsign(self) -> QtWidgets.QLineEdit | None:
         fields = self.__dict__.get("fields")
         return fields.callsign if fields is not None else None
@@ -210,7 +262,6 @@ class MainWindow(QtWidgets.QMainWindow):
         field = fields.last_field()
         return field.label if field is not None else None
 
-    radio_thread = QThread()
     voice_thread = QThread()
     rtc_thread = QThread()
 
@@ -832,6 +883,11 @@ class MainWindow(QtWidgets.QMainWindow):
             self.pref["bands"] = _migrated_bands
             Preferences.save()
 
+        self.radio_housekeeping_timer = QtCore.QTimer(self)
+        self.radio_housekeeping_timer.timeout.connect(self._radio_housekeeping)
+        self.radio_housekeeping_timer.start(
+            max(50, int(self.pref.get("CAT_polldelta", 555)))
+        )
         self.apply_preferences()
 
         self.lookup_service = LookupService()
@@ -988,7 +1044,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
         self.rotator_window.rotatorwindow_closed.connect(self.launch_rotator_window)
 
-        self.vfo_window = VfoWindow(self.actionVFO)
+        self.vfo_window = VfoWindow(self.actionVFO, self.rig_control)
         self.vfo_window.setObjectName("vfo-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.vfo_window.setFeatures(dockfeatures)
@@ -1508,7 +1564,6 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.vfo_window.msg_from_main(msg)
                 vfo = msg.get("freq")
                 vfo = float(vfo) * 1000
-                self.radio_state["vfoa"] = int(vfo)
                 if self.rig_control:
                     self.rig_control.set_vfo(int(vfo))
                 spot = msg.get("spot", "")
@@ -1718,9 +1773,9 @@ class MainWindow(QtWidgets.QMainWindow):
     def change_to_band_and_mode(self, band_name: str, mode: str) -> None:
         """
         Tune to the last frequency used on the chosen band and mode. The
-        frequency is read from the "band_memory" preference, which
-        poll_radio() keeps up to date for each VFO. If nothing is stored,
-        use fakefreq(). Push the frequency to the rig (and bandmap) through
+        frequency is read from the "band_memory" preference, which the active
+        VFO signals keep up to date for each VFO. If nothing is stored, use
+        fakefreq(). Push the frequency to the rig (and bandmap) through
         change_freq() and change_mode().
 
         Used by the on-screen band buttons (CW/SSB/RTTY x 17 bands). For modes other
@@ -1741,7 +1796,11 @@ class MainWindow(QtWidgets.QMainWindow):
         if mode in ["CW", "SSB", "RTTY", "FM"]:
             freq = fakefreq(band_name, mode)
             # The stored value is in Hz. Use it only if it is in the band.
-            stored = str(self.get_band_memory("vfoa").get(f"{band_name}|{mode}", ""))
+            stored = str(
+                self.get_band_memory(self._active_band_memory_key()).get(
+                    f"{band_name}|{mode}", ""
+                )
+            )
             if stored.isnumeric() and getband(stored) == band_name:
                 freq = str(int(stored) / 1000)
             if not freq:
@@ -1755,11 +1814,27 @@ class MainWindow(QtWidgets.QMainWindow):
                 mode = self.rig_control.last_data_mode
             self.change_mode(mode, intended_freq=vfo)
 
+    def _active_vfo(self):
+        """The selected radio VFO, or None before discovery."""
+        radio = self.__dict__.get("rig_control")
+        if radio is None:
+            return None
+        return getattr(radio, "active_vfo", None)
+
+    @staticmethod
+    def _vfo_memory_key(vfo) -> str:
+        if vfo is None:
+            return "vfoa"
+        return f"vfo{str(vfo.id).lower()}"
+
+    def _active_band_memory_key(self) -> str:
+        return self._vfo_memory_key(self._active_vfo())
+
     def get_band_memory(self, vfo_name: str) -> dict:
         """
         Return the stored frequencies of one VFO from the "band_memory"
         preference. The dict maps "<band>|<mode>" to a frequency in Hz.
-        Each VFO (or radio) has its own dict, e.g. "vfoa".
+        The first VFO keeps the legacy "vfoa" key; other VFOs use their own.
         """
         band_memory = self.pref.get("band_memory")
         if not isinstance(band_memory, dict):
@@ -1767,18 +1842,20 @@ class MainWindow(QtWidgets.QMainWindow):
         memory = band_memory.get(vfo_name)
         return memory if isinstance(memory, dict) else {}
 
-    def update_band_memory(self, vfo_name: str, vfo: str) -> None:
+    def update_band_memory(
+        self, vfo_name: str, vfo: str, band: str | None = None
+    ) -> None:
         """
         Store the frequency of a VFO for its band and the current mode in
-        the "band_memory" preference. Called from poll_radio() for every
-        frequency the rig reports.
+        the "band_memory" preference.
 
         The dict changes in memory on every new frequency. It is written to
         disk only when the band or mode changes, and on shutdown.
         """
         if not str(vfo).isnumeric() or self.current_mode not in ("CW", "SSB", "RTTY"):
             return
-        band = getband(str(vfo))
+        if band is None:
+            band = getband(str(vfo))
         if not band:
             return
         key = f"{band}|{self.current_mode}"
@@ -1797,15 +1874,16 @@ class MainWindow(QtWidgets.QMainWindow):
         """Common cleanup for quit_app and closeEvent."""
 
         Preferences.save()
+        timer = getattr(self, "radio_housekeeping_timer", None)
+        if timer is not None:
+            timer.stop()
 
         if self.tray_icon is not None:
             self.tray_icon.hide()
 
         try:
-            if self.radio_thread.isRunning():
-                self.rig_control.time_to_quit = True
-                self.radio_thread.quit()
-                self.radio_thread.wait(1000)
+            if self.rig_control is not None:
+                self.rig_control.stop()
         except (RuntimeError, AttributeError):
             ...
 
@@ -1825,12 +1903,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.voice_thread.wait(1000)
         except (RuntimeError, AttributeError):
             ...
-
-        # Fix #746
-        vfo_rig: typing.Any | None = getattr(self.vfo_window, "rig_control", None)
-        close: typing.Any | None = getattr(vfo_rig, "close", None)
-        if close is not None:
-            close()
 
         cmd: dict[str, str] = {"cmd": "HALT"}
         if self.bandmap_window:
@@ -2713,7 +2785,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.pref["synchronize_vfos"] = self.actionSynchronize_VFOs.isChecked()
         Preferences.save()
         if self.rig_control is not None:
-            self.rig_control.cat.set_sync_vfos(self.pref["synchronize_vfos"])
+            self.rig_control.set_sync_vfos(self.pref["synchronize_vfos"])
 
     def launch_log_window(self) -> None:
         """Launch or close the log window"""
@@ -2985,7 +3057,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cw.sendcw(f"\x1b2{self.cw.speed}")
         if self.cw.servertype == 2:
             self.cw.set_winkeyer_speed(self.cw.speed)
-        if self.rig_control and self.rig_control.cat and self.pref.get("cwtype") == 3:
+        if self.rig_control and self.pref.get("cwtype") == 3:
             self.rig_control.set_cw_speed(self.cw.speed)
 
     def stop_cw(self) -> None:
@@ -3002,7 +3074,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
         if (
             self.rig_control
-            and self.rig_control.cat
             and self.rig_control.online
             and self.pref.get("cwtype") == 3
         ):
@@ -3320,30 +3391,36 @@ class MainWindow(QtWidgets.QMainWindow):
             self.no_focus_dock_tabs()
         return super().event(event)
 
+    def _update_vfo_label(self, vfo) -> None:
+        """Show the active VFO's label, frequency in kHz and mode."""
+        label = getattr(self, "vfo_label", None)
+        if label is None:
+            return
+        if vfo is None or vfo.freq <= 0:
+            label.setText("")
+            return
+        text = f"{vfo.label} {vfo.freq / 1000:.1f}"
+        if vfo.mode:
+            text += f" {vfo.mode}"
+        label.setText(text)
+
     def set_window_title(self) -> None:
         """
         Set window title based on current state.
         """
-
-        vfoa = self.radio_state.get("vfoa", "")
-        if vfoa:
-            try:
-                vfoa = int(vfoa) / 1000
-            except ValueError:
-                vfoa = 0.0
-        else:
-            vfoa = 0.0
-        contest_name = ""
-        if self.contest:
-            contest_name = self.contest.name
-        line = (
-            f"vfoa:{round(vfoa, 2)} "
-            f"mode:{self.radio_state.get('mode', '')} "
-            f"OP:{self.pref.get('current_op', '')} {contest_name} "
-            f"{self.spaceweather} "
-            f"- Not1MM v{__version__}"
-        )
-        self.setWindowTitle(line)
+        parts = []
+        if self.contest and self.contest.name:
+            parts.append(self.contest.name)
+        station = str(self.station.get("Call", "") or "").strip()
+        operator = str(self.pref.get("current_op", "") or "").strip()
+        if station:
+            parts.append(station)
+        if operator and operator.upper() != station.upper():
+            parts.append(f"Op: {operator}")
+        if self.spaceweather:
+            parts.append(self.spaceweather)
+        parts.append(f"Not1MM v{__version__}")
+        self.setWindowTitle(" - ".join(parts))
 
     def clearinputs(self) -> None:
         """
@@ -4061,7 +4138,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 logger.warning("No available output sound device for voice keying.")
                 return
         if function_key.toolTip()[0:3] == "RI:":
-            self.rig_control.cat.send_cat_string(function_key.toolTip()[3:])
+            self.rig_control.send_cat_string(function_key.toolTip()[3:])
             return
         if self.n1mm:
             self.n1mm.radio_info["FunctionKeyCaption"] = function_key.text()
@@ -4198,16 +4275,16 @@ class MainWindow(QtWidgets.QMainWindow):
             self.rtc_thread.start()
             self.rtc_service.rtc_callback.connect(self.rtc_response)
 
+        self._unbind_active_vfo()
         try:
-            if self.radio_thread.isRunning():
-                self.rig_control.time_to_quit = True
-                self.radio_thread.quit()
-                self.radio_thread.wait(1000)
-
+            if self.rig_control is not None:
+                self.rig_control.stop()
         except (RuntimeError, AttributeError):
             ...
 
+        self._update_vfo_label(None)
         self.rig_control = None
+        self._active_vfo_band = None
         self.fldigi_util = FlDigi_Comm()
 
         if self.pref.get("useflrig", False) is True:
@@ -4250,11 +4327,16 @@ class MainWindow(QtWidgets.QMainWindow):
                 int(self.pref.get("CAT_port", 0000)),
             )
         self.rig_control.delta = int(self.pref.get("CAT_polldelta", 555))
-        self.rig_control.moveToThread(self.radio_thread)
-        self.radio_thread.started.connect(self.rig_control.run)
-        self.radio_thread.finished.connect(self.rig_control.deleteLater)
-        self.rig_control.poll_callback.connect(self.poll_radio)
-        self.radio_thread.start()
+        self.vfo = self.rig_control.vfos
+        self.rig_control.active_vfo_changed.connect(self._on_active_vfo_changed)
+        self.rig_control.vfos_changed.connect(self._on_vfos_changed)
+        if hasattr(self, "radio_housekeeping_timer"):
+            self.radio_housekeeping_timer.setInterval(
+                max(50, int(self.pref.get("CAT_polldelta", 555)))
+            )
+        self.rig_control.start()
+        if self.vfo_window is not None:
+            self.vfo_window.set_radio(self.rig_control)
 
         self.cw = None
         if (
@@ -4373,7 +4455,7 @@ class MainWindow(QtWidgets.QMainWindow):
         sync_vfos = self.pref.get("synchronize_vfos", False)
         self.actionSynchronize_VFOs.setChecked(sync_vfos)
         if self.rig_control is not None:
-            self.rig_control.cat.set_sync_vfos(sync_vfos)
+            self.rig_control.set_sync_vfos(sync_vfos)
 
     def rtc_response(self, response: dict) -> None:
         print(f"{response=}")
@@ -4648,7 +4730,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.set_band_indicator(band)
         self.radio_state["vfoa"] = vfo
         self.radio_state["band"] = band
-        self.contact["Band"] = get_logged_band(str(vfo))
+        self.contact["Band"] = self.radio_state["logged_band"]
         self.set_window_title()
         self.clearinputs()
         if band_changed:
@@ -4833,13 +4915,16 @@ class MainWindow(QtWidgets.QMainWindow):
             if callable(checker):
                 result = checker()
                 is_run = result if isinstance(result, bool) else False
+        logged_band = radio.get("logged_band")
+        if logged_band is None:
+            logged_band = get_logged_band(str(vfo))
         snapshot.update(
             {
                 "TS": datetime.datetime.now(datetime.UTC).isoformat(" ")[:19],
                 "Call": callsign,
                 "Freq": freq,
                 "QSXFreq": freq,
-                "Band": float(get_logged_band(str(vfo))),
+                "Band": float(logged_band),
                 "Mode": radio.get("mode", ""),
                 "StationPrefix": station.get("Call", ""),
                 "Operator": pref.get("current_op", ""),
@@ -4899,7 +4984,10 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        band = float(get_logged_band(str(self.radio_state.get("vfoa", 0.0))))
+        logged_band = self.radio_state.get("logged_band")
+        if logged_band is None:
+            logged_band = get_logged_band(str(self.radio_state.get("vfoa", 0.0)))
+        band = float(logged_band)
         mode = self.radio_state.get("mode", "")
         prefill, mismatched = contact_info.recall_prefill(
             self,
@@ -5080,16 +5168,10 @@ class MainWindow(QtWidgets.QMainWindow):
                         logger.debug("Destination: %s", str(destination_file))
                         destination_file.write_bytes(child.read_bytes())
 
-    def poll_radio(self, the_dict: dict) -> None:
-        """
-        Gets called by thread worker radio.py
-        Passing in a dictionary object with the
-        vfo freq, mode, bandwidth, and online state of the radio.
-        """
-        # This section has nothing to do with polling the radio
-        # It's here because it gets called often enough to be useful.
+    def _radio_housekeeping(self) -> None:
+        """Periodic UI work that does not depend on VFO state changing."""
+        now = datetime.datetime.now(tz=datetime.UTC)
         if self.auto_cq is True:
-            now = datetime.datetime.now(tz=datetime.UTC)
             total_duration = self.auto_cq_time - self.auto_cq_then
             elapsed_duration = now - self.auto_cq_then
             if total_duration.total_seconds() > 0:
@@ -5106,67 +5188,100 @@ class MainWindow(QtWidgets.QMainWindow):
                     milliseconds=self.auto_cq_delay
                 )
                 self.process_function_key(self.F1)
-            if now > self.server_seen:
-                self.server_icon.setPixmap(self.redserver)
+        if now > self.server_seen:
+            self.server_icon.setPixmap(self.redserver)
+        self._send_bandmap_state()
 
-        # The following pertains to radio polling.
-        logger.debug(f"{the_dict=}")
-        info_dirty = False
-        vfo = the_dict.get("vfoa", "")
-        mode = the_dict.get("mode", "")
-        bw = the_dict.get("bw", "")
-        if bw == "NONE":
-            bw = "0"
-        online = the_dict.get("online", False)
+    def _send_bandmap_state(self) -> None:
+        """Compatibility update for the bandmap until it consumes VFO signals."""
+        if not self.bandmap_window:
+            return
+        vfo = self._active_vfo()
+        if vfo is None or vfo.freq <= 0:
+            return
+        self.bandmap_window.msg_from_main(
+            {
+                "cmd": "RADIO_STATE",
+                "band": vfo.band,
+                "vfoa": str(vfo.freq),
+                "mode": vfo.mode,
+                "bw": str(vfo.bw),
+            }
+        )
+
+    def _update_radio_icon(self, vfo) -> None:
+        if self.rig_control is None:
+            return
         if self.rig_control.interface == "fake":
             self.set_radio_icon(0)
-        elif online is False:
+        elif not vfo.is_online:
             self.set_radio_icon(1)
         else:
             self.set_radio_icon(2)
 
-        if vfo == "":
+    def _unbind_active_vfo(self) -> None:
+        vfo = self._bound_vfo
+        if vfo is None:
             return
-        if self.radio_state.get("vfoa") != vfo:
-            info_dirty = True
-            self.radio_state["vfoa"] = vfo
-            if (
-                self.pref.get("sandpqsy") is True
-                and self.radioButton_sp.isChecked()
-                and max(int(vfo), self.sandpfreq) - min(int(vfo), self.sandpfreq) > 500
-            ):
-                self.clearinputs()
-            if (
-                self.pref.get("run_to_sp_on_qsy", False) is True
-                and self.radioButton_run.isChecked()
-                and self.cq_freq
-                and abs(int(vfo) - self.cq_freq) > 500
-            ):
-                self.set_running(False)
-        band = getband(str(vfo))
-        band_changed = self.radio_state.get("band", "") != band
-        self.radio_state["band"] = band
-        self.contact["Band"] = get_logged_band(str(vfo))
-        self.set_band_indicator(band)
-        if band_changed:
-            self.mark_multiplier_windows_dirty()
+        for signal, slot in (
+            (vfo.freq_change, self._on_active_vfo_freq_change),
+            (vfo.band_change, self._on_active_vfo_band_change),
+            (vfo.mode_change, self._on_active_vfo_mode_change),
+            (vfo.bw_change, self._on_active_vfo_bw_change),
+            (vfo.online, self._on_active_vfo_online),
+        ):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                ...
+        self._bound_vfo = None
 
-        if self.radio_state.get("mode") != mode:
-            info_dirty = True
-            if "set_freq:" not in mode and not mode.isnumeric():
-                self.radio_state["mode"] = mode
+    def _bind_active_vfo(self, vfo) -> None:
+        self._bound_vfo = vfo
+        vfo.freq_change.connect(self._on_active_vfo_freq_change)
+        vfo.band_change.connect(self._on_active_vfo_band_change)
+        vfo.mode_change.connect(self._on_active_vfo_mode_change)
+        vfo.bw_change.connect(self._on_active_vfo_bw_change)
+        vfo.online.connect(self._on_active_vfo_online)
 
-        if self.radio_state.get("bw") != bw:
-            info_dirty = True
-            self.radio_state["bw"] = bw
+    def _on_vfos_changed(self) -> None:
+        if self.rig_control is not None:
+            self.vfo = self.rig_control.vfos
 
+    def _on_active_vfo_changed(self, _old, new) -> None:
+        self._unbind_active_vfo()
+        if new is None:
+            self._update_vfo_label(None)
+            return
+        self._bind_active_vfo(new)
+        self._refresh_from_active_vfo(new)
+
+    def _refresh_from_active_vfo(self, vfo) -> None:
+        """Project a newly selected VFO without treating selection as a QSY."""
+        if vfo.mode:
+            self._apply_vfo_mode(vfo.mode)
+        if vfo.freq > 0:
+            self.contact["Band"] = vfo.logged_band
+            self.update_band_memory(
+                self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band
+            )
+        self._active_vfo_band = vfo.band
+        self.set_band_indicator(vfo.band)
+        self._update_radio_icon(vfo)
+        self._update_vfo_label(vfo)
+        if vfo.freq > 0 or vfo.mode:
+            self._publish_active_vfo(vfo)
+
+    def _apply_vfo_mode(self, mode: str) -> None:
+        if not mode or "set_freq:" in mode or mode.isnumeric():
+            return
         if mode in ("CW", "CW-U", "CW-L", "CWR"):
             self.setmode(mode)
-        if mode in ("FM", "NFM"):
+        elif mode in ("FM", "NFM"):
             self.setmode("FM")
-        if mode in ("LSB", "USB", "AM"):
+        elif mode in ("LSB", "USB", "AM"):
             self.setmode("SSB")
-        if mode in (
+        elif mode in (
             "RTTY",
             "RTTY-R",
             "LSB-D",
@@ -5184,51 +5299,101 @@ class MainWindow(QtWidgets.QMainWindow):
         ):
             self.setmode("RTTY")
 
-        self.update_band_memory("vfoa", vfo)
-
-        if self.bandmap_window:
-            cmd = {}
-            cmd["cmd"] = "RADIO_STATE"
-            cmd["band"] = band
-            cmd["vfoa"] = vfo
-            cmd["mode"] = mode
-            cmd["bw"] = bw
-            self.bandmap_window.msg_from_main(cmd)
-        if info_dirty:
-            try:
-                logger.debug("VFO: %s  MODE: %s BW: %s", vfo, mode, bw)
-                self.set_window_title()
-                # cmd = {}
-                # cmd["cmd"] = "RADIO_STATE"
-                # cmd["band"] = band
-                # cmd["vfoa"] = vfo
-                # cmd["mode"] = mode
-                # cmd["bw"] = bw
-                # if self.bandmap_window:
-                #     self.bandmap_window.msg_from_main(cmd)
-                if self.n1mm:
-                    self.n1mm.radio_info["Freq"] = vfo[:-1]
-                    self.n1mm.radio_info["TXFreq"] = vfo[:-1]
-                    self.n1mm.radio_info["Mode"] = mode
-                    self.n1mm.radio_info["OpCall"] = self.pref.get("current_op", "")
-                    self.n1mm.radio_info["IsRunning"] = str(
-                        self.pref.get("run_state", False)
+    def _publish_active_vfo(self, vfo) -> None:
+        """Update titles, N1MM, server state and the bandmap compatibility path."""
+        try:
+            logger.debug(
+                "VFO %s: %s  MODE: %s BW: %s",
+                vfo.id,
+                vfo.freq,
+                vfo.mode,
+                vfo.bw,
+            )
+            self.set_window_title()
+            if self.n1mm:
+                freq = str(vfo.freq)
+                self.n1mm.radio_info["Freq"] = freq[:-1]
+                self.n1mm.radio_info["TXFreq"] = freq[:-1]
+                self.n1mm.radio_info["Mode"] = vfo.mode
+                self.n1mm.radio_info["OpCall"] = self.pref.get("current_op", "")
+                self.n1mm.radio_info["IsRunning"] = str(
+                    self.pref.get("run_state", False)
+                )
+                if self.n1mm.send_radio_packets:
+                    self.n1mm.send_radio()
+            if self.pref.get("useserver", False) is True:
+                try:
+                    self.server_channel.send_as_json(
+                        {
+                            "cmd": "STATION_STATE",
+                            "Band": vfo.band,
+                            "Mode": vfo.mode,
+                            "NetBiosName": socket.gethostname(),
+                            "Operator": self.pref.get("current_op", ""),
+                        }
                     )
-                    if self.n1mm.send_radio_packets:
-                        self.n1mm.send_radio()
-                if self.pref.get("useserver", False) is True:
-                    cmd = {}
-                    cmd["cmd"] = "STATION_STATE"
-                    cmd["Band"] = band
-                    cmd["Mode"] = mode
-                    cmd["NetBiosName"] = socket.gethostname()
-                    cmd["Operator"] = self.pref.get("current_op", "")
-                    try:
-                        self.server_channel.send_as_json(cmd)
-                    except OSError as err:
-                        logger.warning("%s", err)
-            except TypeError as err:
-                logger.debug(f"{err=} {vfo=} {the_dict=}")
+                except OSError as err:
+                    logger.warning("%s", err)
+            self._send_bandmap_state()
+        except TypeError as err:
+            logger.debug("%s", err)
+
+    def _on_active_vfo_freq_change(self, freq: int) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        if (
+            self.pref.get("sandpqsy") is True
+            and self.radioButton_sp.isChecked()
+            and max(int(freq), self.sandpfreq) - min(int(freq), self.sandpfreq) > 500
+        ):
+            self.clearinputs()
+        if (
+            self.pref.get("run_to_sp_on_qsy", False) is True
+            and self.radioButton_run.isChecked()
+            and self.cq_freq
+            and abs(int(freq) - self.cq_freq) > 500
+        ):
+            self.set_running(False)
+        self.contact["Band"] = vfo.logged_band
+        self.set_band_indicator(vfo.band)
+        self._update_vfo_label(vfo)
+        self.update_band_memory(self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band)
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_band_change(self, band: str) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        if self._active_vfo_band != band:
+            self._active_vfo_band = band
+            self.set_band_indicator(band)
+            self.mark_multiplier_windows_dirty()
+
+    def _on_active_vfo_mode_change(self, mode: str) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._apply_vfo_mode(mode)
+        self.set_band_indicator(vfo.band)
+        self._update_vfo_label(vfo)
+        if vfo.freq > 0:
+            self.update_band_memory(
+                self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band
+            )
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_bw_change(self, _bw: int) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_online(self, _online: bool) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._update_radio_icon(vfo)
 
     def setup_language_menu(self) -> None:
         """Populate the Language menu with one checkable action per language."""

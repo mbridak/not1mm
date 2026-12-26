@@ -10,94 +10,198 @@ Purpose: Provide onscreen widget that interacts with DIY VFO knob and remote rig
 # usb-Raspberry_Pi_Pico_E6612483CB1B242A-if00
 # usb-Raspberry_Pi_Pico_W_E6614C311B331139-if00
 
-import datetime
 import logging
 import os
 import sys
 
 import serial
 from PyQt6 import QtWidgets
-from PyQt6.QtCore import QTimer, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QPalette
 from PyQt6.QtWidgets import QDockWidget
 
 from not1mm import fsutils
-from not1mm.lib.cat_flrig import FlrigCAT
-from not1mm.lib.cat_rigctld import RigctldCAT
-from not1mm.lib.cat_tci import TciCAT
 from not1mm.lib.i18n import load_ui
-from not1mm.lib.preferences import Preferences
 
 logger: logging.Logger = logging.getLogger(__name__)
 
 
 class VfoWindow(QDockWidget):
-    """The VFO window."""
+    """The VFO window, displaying and controlling one tracked radio VFO."""
 
-    pref: dict = {}  # noqa: RUF012
     old_vfo: int = 0
     old_pico: str = ""
     message_shown: bool = False
     current_palette: QPalette | None = None
     device_reconnect: bool = False
-    stale: datetime.datetime = datetime.datetime.now(datetime.UTC)
     vfowindow_closed = pyqtSignal()
 
-    def __init__(self, action):
+    def __init__(self, action, radio=None):
         super().__init__()
         self.action = action
         load_ui(self, fsutils.APP_DATA_PATH / "vfo.ui")
-        self.setWindowTitle("VFO Window")
-        self.rig_control: FlrigCAT | RigctldCAT | TciCAT | None = None
-        self.timer: QTimer = QTimer()
-        self.timer.timeout.connect(self.getwaiting)
-        self.load_pref()
+        self.setWindowTitle("VFO")
+        self.radio = None
+        self._tracked_vfo = None
+        self._manual_tracking = False
+        self.old_vfo = 0
+        self.old_pico = ""
+        self.device_reconnect = False
         self.lcdNumber.display(0)
+        self.timer: QTimer = QTimer(self)
+        self.timer.timeout.connect(self.getwaiting)
+        self.timer.start(100)
         self.pico: serial.Serial | None = None
-        self.setup_serial()
-        self.poll_rig_timer: QTimer = QTimer()
-        self.poll_rig_timer.timeout.connect(self.poll_radio)
-        self.poll_rig_timer.start(500)
-        self.visibilityChanged.connect(self.window_state_changed)
         self.usb_devices = set()
+        self.visibilityChanged.connect(self.window_state_changed)
+        self.setup_serial()
+        self._install_context_menu()
+        self.set_radio(radio)
 
-    def load_pref(self) -> None:
-        """
-        Load preference file.
-        Get CAT interface.
-        """
-        self.pref: dict = Preferences.data()
+    def _install_context_menu(self) -> None:
+        widgets = [self, *self.findChildren(QtWidgets.QWidget)]
+        for widget in widgets:
+            widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            widget.customContextMenuRequested.connect(self._context_menu_requested)
 
-        if self.pref.get("useflrig", False):
-            logger.debug(
-                "Using flrig: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
+    def _context_menu_requested(self, pos) -> None:
+        widget = self.sender()
+        if isinstance(widget, QtWidgets.QWidget):
+            global_pos = widget.mapToGlobal(pos)
+        else:
+            global_pos = self.mapToGlobal(pos)
+        self._show_vfo_menu(global_pos)
+
+    def _build_vfo_menu(self) -> QtWidgets.QMenu:
+        menu = QtWidgets.QMenu(self)
+        vfos = list(getattr(self.radio, "vfos", ()) if self.radio else ())
+        current = menu.addAction("Current")
+        current.setCheckable(True)
+        current.setChecked(not self._manual_tracking)
+        current.setEnabled(bool(vfos))
+        current.triggered.connect(lambda _checked=False: self.track_current())
+        if not vfos:
+            return menu
+        for vfo in vfos:
+            action = menu.addAction(vfo.label)
+            action.setCheckable(True)
+            action.setChecked(self._manual_tracking and vfo is self._tracked_vfo)
+            action.triggered.connect(
+                lambda _checked=False, tracked=vfo: self.track_vfo(tracked, manual=True)
             )
-            self.rig_control: FlrigCAT | None = FlrigCAT(
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 12345)),
-            )
-            self.timer.start(100)
-        if self.pref.get("userigctld", False):
-            logger.debug(
-                "Using rigctld: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control: RigctldCAT | None = RigctldCAT(
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 4532)),
-            )
-            self.timer.start(100)
-        if self.pref.get("usetci", False):
-            logger.debug(
-                "Using TCI: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control: TciCAT | None = TciCAT(
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 50001)),
-            )
-            self.timer.start(100)
+        return menu
+
+    def _show_vfo_menu(self, global_pos) -> None:
+        menu = self._build_vfo_menu()
+        menu.exec(global_pos)
+        menu.deleteLater()
+
+    def set_radio(self, radio) -> None:
+        """Attach to a Radio controller, usually the main window's."""
+        if self.radio is not None:
+            for signal, slot in (
+                (self.radio.vfos_changed, self._on_vfos_changed),
+                (self.radio.active_vfo_changed, self._on_active_vfo_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    ...
+        self._disconnect_tracked_vfo()
+        self.radio = radio
+        self._manual_tracking = False
+        if radio is not None:
+            radio.vfos_changed.connect(self._on_vfos_changed)
+            radio.active_vfo_changed.connect(self._on_active_vfo_changed)
+        self._choose_default_vfo()
+
+    def _disconnect_tracked_vfo(self) -> None:
+        if self._tracked_vfo is None:
+            return
+        try:
+            self._tracked_vfo.freq_change.disconnect(self._on_tracked_freq_change)
+        except (TypeError, RuntimeError):
+            ...
+        self._tracked_vfo = None
+
+    def _choose_default_vfo(self) -> None:
+        if self.radio is None:
+            self._disconnect_tracked_vfo()
+            self.setWindowTitle("VFO")
+            self.old_vfo = 0
+            self.showNumber(0)
+            return
+        vfo = getattr(self.radio, "active_vfo", None)
+        if vfo is None and self.radio.vfos:
+            vfo = self.radio.vfos[0]
+        if vfo is not None:
+            self.track_vfo(vfo, manual=False)
+        else:
+            self._disconnect_tracked_vfo()
+            self.setWindowTitle("VFO")
+            self.old_vfo = 0
+            self.showNumber(0)
+
+    def _on_active_vfo_changed(self, _old, new) -> None:
+        if new is None:
+            return
+        if not self._manual_tracking or self._tracked_vfo not in getattr(
+            self.radio, "vfos", ()
+        ):
+            self.track_vfo(new, manual=False)
+
+    def _on_vfos_changed(self) -> None:
+        if self.radio is None:
+            return
+        if self._tracked_vfo not in self.radio.vfos:
+            self._manual_tracking = False
+            self._choose_default_vfo()
+
+    def track_current(self) -> None:
+        """Follow whichever VFO is currently selected by the main input."""
+        self._manual_tracking = False
+        if self.radio is None:
+            return
+        vfo = getattr(self.radio, "active_vfo", None)
+        if vfo is None and self.radio.vfos:
+            vfo = self.radio.vfos[0]
+        if vfo is not None:
+            if vfo is self._tracked_vfo:
+                self.setWindowTitle(vfo.label)
+            else:
+                self.track_vfo(vfo, manual=False)
+
+    def track_vfo(self, vfo, manual: bool = True) -> None:
+        """Follow a VFO's frequency updates and control that same VFO."""
+        if vfo is self._tracked_vfo:
+            self._manual_tracking = self._manual_tracking or manual
+            self.setWindowTitle(vfo.label)
+            return
+        self._disconnect_tracked_vfo()
+        self._tracked_vfo = vfo
+        self._manual_tracking = manual
+        vfo.freq_change.connect(self._on_tracked_freq_change)
+        self.setWindowTitle(vfo.label)
+        self.showNumber(vfo.freq)
+        self._write_knob(vfo.freq, force=True)
+
+    def _on_tracked_freq_change(self, freq: int) -> None:
+        self.showNumber(freq)
+        self._write_knob(freq)
+
+    def _write_knob(self, freq: int, force: bool = False) -> None:
+        if self.pico is None or freq <= 0:
+            return
+        if not force and not self.device_reconnect and freq == self.old_vfo:
+            return
+        self.old_vfo = freq
+        self.device_reconnect = False
+        try:
+            self.pico.write(f"F {freq}\r".encode())
+        except OSError:
+            logger.critical("Unable to write to serial device.")
+        except AttributeError:
+            logger.critical("Unable to write to serial device.")
 
     def discover_device(self) -> str | None:
         """
@@ -175,6 +279,8 @@ class VfoWindow(QDockWidget):
                 self.pico.timeout = 100
                 self.lcdNumber.setStyleSheet("QLCDNumber { color: green; }")
                 self.device_reconnect: bool = True
+                if self._tracked_vfo is not None and self._tracked_vfo.freq > 0:
+                    self._write_knob(self._tracked_vfo.freq, force=True)
             except OSError:
                 if self.message_shown is False and supress_msg is False:
                     self.message_shown: bool = True
@@ -185,25 +291,8 @@ class VfoWindow(QDockWidget):
             self.lcdNumber.setStyleSheet("QLCDNumber { color: red; }")
 
     def msg_from_main(self, msg_dict) -> None:
-        """
-        Watch for a 'HALT' UPD packet from not1mm.
-        Exit app if found.
-        """
-        if msg_dict.get("cmd", "") == "TUNE":
-            # b'{"cmd": "TUNE", "freq": 7.0235, "spot": "MM0DGI"}'
-            try:
-                vfo: float = float(msg_dict.get("freq")) * 1000000
-            except ValueError:
-                return
-            changefreq: str = f"F {int(vfo)}\r"
-            try:
-                if self.pico is not None:
-                    self.pico.write(changefreq.encode())
-            except OSError:
-                logger.critical("Unable to write to serial device.")
-            except AttributeError:
-                logger.critical("Unable to write to serial device.")
-            return
+        """Compatibility sink; tracked VFO signals drive the display."""
+        return
 
     def showNumber(self, the_number: int | str) -> None:
         """Display vfo value with dots"""
@@ -211,42 +300,13 @@ class VfoWindow(QDockWidget):
         if len(dvfo) > 6:
             dnum: str = f"{dvfo[: len(dvfo) - 6]}.{dvfo[-6:-3]}.{dvfo[-3:]}"
             self.lcdNumber.display(dnum)
-
-    def poll_radio(self) -> None:
-        """
-        Poll radio via CAT asking for VFO state.
-        If it's with in the HAM bands set the vfo knob to match the radio.
-        """
-        if not self.isVisible():
-            return
-        if datetime.datetime.now(datetime.UTC) < self.stale:
-            return
-        if self.rig_control is not None:
-            if self.rig_control.online is False:
-                self.rig_control.reinit()
-            if self.rig_control.online is True:
-                try:
-                    vfo: int = int(self.rig_control.get_vfo())
-                except ValueError:
-                    return
-                if vfo != self.old_vfo or self.device_reconnect is True:
-                    self.old_vfo: int = vfo
-                    logger.debug(f"{vfo}")
-                    self.showNumber(vfo)
-                    cmd: str = f"F {vfo}\r"
-                    self.device_reconnect = False
-                    try:
-                        if self.pico is not None:
-                            self.pico.write(cmd.encode())
-                    except OSError:
-                        logger.critical("Unable to write to serial device.")
-                    except AttributeError:
-                        logger.critical("Unable to write to serial device.")
+        elif dvfo:
+            self.lcdNumber.display(dvfo)
 
     def getwaiting(self) -> None:
         """
         Get the USB VFO knob state.
-        Set the radio's VFO to match if it has changed.
+        Tune the tracked VFO when the knob moves.
         """
         try:
             if self.pico is not None:
@@ -254,13 +314,13 @@ class VfoWindow(QDockWidget):
                 while self.pico.in_waiting:
                     result: str = self.pico.read(self.pico.in_waiting).decode().strip()
                     if self.old_pico != result:
-                        self.old_pico: str = result
-                        self.stale: datetime.datetime = datetime.datetime.now(
-                            datetime.UTC
-                        ) + datetime.timedelta(seconds=1)
-                        if self.rig_control is not None:
-                            self.rig_control.set_vfo(result)
-                            self.showNumber(result)
+                        self.old_pico = result
+                        self.showNumber(result)
+                        if self.radio is not None and self._tracked_vfo is not None:
+                            try:
+                                self.radio.set_vfo(result, self._tracked_vfo)
+                            except KeyError:
+                                ...
             else:
                 self.setup_serial(supress_msg=True)
         except OSError:
@@ -284,7 +344,8 @@ class VfoWindow(QDockWidget):
         _ = message_box.exec()
 
     def closeEvent(self, event) -> None:
-        if self.parent().main_window_closing is False:
+        parent = self.parent()
+        if parent is not None and parent.main_window_closing is False:
             self.action.setChecked(False)
         self.vfowindow_closed.emit()
         event.accept()

@@ -153,6 +153,40 @@ def VFO_UP(self) -> None:
         self.rig_control.set_vfo(vfo)
 
 
+def _select_vfo_at(self, index: int) -> None:
+    radio = getattr(self, "rig_control", None)
+    if radio is None:
+        return
+    vfos = getattr(radio, "vfos", ())
+    if len(vfos) <= index:
+        return
+    radio.select_vfo(vfos[index])
+
+
+def VFO_A(self) -> None:
+    """Select VFO A as the active input"""
+    _select_vfo_at(self, 0)
+
+
+def VFO_B(self) -> None:
+    """Select VFO B as the active input"""
+    _select_vfo_at(self, 1)
+
+
+def VFO_TOGGLE(self) -> None:
+    """Toggle the active input between VFO A and VFO B"""
+    radio = getattr(self, "rig_control", None)
+    if radio is None:
+        return
+    vfos = getattr(radio, "vfos", ())
+    if len(vfos) < 2:
+        return
+    if radio.active_vfo is vfos[0]:
+        radio.select_vfo(vfos[1])
+    else:
+        radio.select_vfo(vfos[0])
+
+
 def TOGGLE_VFO_SYNC(self) -> None:
     """Toggle the Synchronize VFOs mode"""
     self.actionSynchronize_VFOs.setChecked(not self.actionSynchronize_VFOs.isChecked())
