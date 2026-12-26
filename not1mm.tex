@@ -566,7 +566,7 @@ The macros used with voice can also linked to .wav files\index{wav files}. Speci
 
 \textbf{The default .wav files are not the ones you will want to use. They sound like an idiot.}\index{idiot} Use a program like Audacity\index{Audacity} or similar to record new .wav files in your own voice.
 
-NATO phonetic .wav files are also provided for each letter and number. Their use can be illustrated with an example from the CQWW SSB Contest operating from Zone 3. The callsign K5TUX is entered and the following macro key is activated: `{HISCALL} {SNT} {SENTNR}`. The program then sends this sequence of audio phonetics: KILO FIVE TANGO UNIFORM X-RAY FIVE NINE NINE THREE. 
+NATO phonetic .wav files are also provided for each letter and number. Their use can be illustrated with an example from the CQWW SSB Contest operating from Zone 3. The callsign K5TUX is entered and the following macro key is activated: `\{HISCALL\} \{SNT\} \{SENTNR\}`. The program then sends this sequence of audio phonetics: KILO FIVE TANGO UNIFORM X-RAY FIVE NINE NINE THREE. 
 
 \subsubsection{Macro control of radio functions}
 Macros can also be used to send CAT/CI-V control codes\index{CAT/CI-V} to the radio. To make use of this feature, start the command with the letters "RI" and a colon, followed by the desired command. If the command is ASCII text (for example, for Yaesu radios), just enter the text after "RI:". For binary\index{binary} codes, enter hexadecimal\index{hexadecimal} values separated by spaces.
@@ -665,6 +665,9 @@ Next, a request is made to qrz.com\index{QRZ} for the grid square of the callsig
  \\
  \\ 
 \textbf{Important: Press the SPACE bar after making any of the above entries.}
+
+\subsection{Callsign Field's Interaction with Spots}
+If the Callsign field is empty and the VFO indicator is near a spot in the Bandmap window, the callsign of the spot will appear in the Callsign input field in a muted shade. If the callsign is a dupe it will be prefixed with a tilde \textasciitilde \ character. To accept the callsign press the SPACE bar.  
 
 \section{The Windows}
 
