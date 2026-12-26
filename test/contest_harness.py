@@ -275,9 +275,7 @@ class FakeFields:
         names = tuple(box.spec.name for box in boxes)
         if tuple(self._fields) != names:
             self._fields = {
-                box.spec.name: FakeField(
-                    box, FakeLineEdit(upper=box.spec.upper)
-                )
+                box.spec.name: FakeField(box, FakeLineEdit(upper=box.spec.upper))
                 for box in boxes
             }
         else:

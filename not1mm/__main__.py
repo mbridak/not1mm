@@ -3286,9 +3286,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _reapply_prefill(self) -> None:
         """Refill emptied boxes from the current call's prefill."""
-        prefill, mismatched = getattr(
-            self, "_entry_prefill", ({}, frozenset())
-        )
+        prefill, mismatched = getattr(self, "_entry_prefill", ({}, frozenset()))
         if not prefill:
             return
         self.fields.apply_prefill(prefill, mismatched)
@@ -4855,9 +4853,7 @@ class MainWindow(QtWidgets.QMainWindow):
             contact_info.fill_country_facts(self, callsign, snapshot, "CQ")
             return snapshot
         snapshot["ContestName"] = contest.cabrillo_name
-        contact_info.fill_country_facts(
-            self, callsign, snapshot, contest.ZoneType
-        )
+        contact_info.fill_country_facts(self, callsign, snapshot, contest.ZoneType)
         contest.set_contact_vars(snapshot, self.fields)
         contest.fill_fixed_sent_exchange(snapshot, self.fields)
         contest.prepare_contact(snapshot)

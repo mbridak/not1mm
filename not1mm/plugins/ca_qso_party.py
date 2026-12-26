@@ -275,9 +275,7 @@ input each county separated by a '/'.
         """The serials and the exchange, then the multiplier."""
         contact["SentNr"] = fields.SntNrText.text()
         contact["NR"] = fields.RcvNrText.text()
-        contact["Exchange1"] = normalize_exchange(
-            fields.Exchange1Text.text()
-        )
+        contact["Exchange1"] = normalize_exchange(fields.Exchange1Text.text())
 
     def is_new_mult(self, slot: int, contact) -> int:
         """Look up the mapped exchange key in the existing log."""

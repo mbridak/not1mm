@@ -93,10 +93,7 @@ class FakeFields:
         object.__setattr__(
             self,
             "_edits",
-            {
-                box.spec.name: FakeLineEdit(upper=box.spec.upper)
-                for box in boxes
-            },
+            {box.spec.name: FakeLineEdit(upper=box.spec.upper) for box in boxes},
         )
         object.__setattr__(self, "_specs", {box.spec.name: box.spec for box in boxes})
 

@@ -500,4 +500,3 @@ def apply(contact: dict, info: ContactInfo) -> None:
         if slot > 3:
             break
         contact[f"IsMultiplier{slot}"] = int(bool(mult.is_new))
-

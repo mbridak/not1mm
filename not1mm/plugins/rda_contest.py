@@ -154,9 +154,7 @@ class Contest(ContestBase):
         contact["RCV"] = fields.RCVText.text()
         # The operator may have edited the sent box after prefill; fall back
         # to the computed exchange when it is empty.
-        contact["SentNr"] = (
-            fields.SntNrText.text() or self.my_sent_exchange()
-        )
+        contact["SentNr"] = fields.SntNrText.text() or self.my_sent_exchange()
         contact["NR"] = fields.RcvNrText.text()
 
     def is_new_mult(self, slot: int, contact) -> int:
