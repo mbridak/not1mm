@@ -145,9 +145,9 @@ def test_a_previous_zone_that_matches_cty_is_not_flagged():
 def test_a_box_named_prefill_uses_the_column_conflict_rule():
     """CQ WW RTTY's Exchange1Text zone is still checked like Exchange1."""
     fields = {"_previous": {"ZN": "14"}, "_history": {}, "CQZone": 15}
-    assert contact_info._prefill_mismatches(
-        {"Exchange1Text": "14"}, fields, "CQ"
-    ) == {"Exchange1Text"}
+    assert contact_info._prefill_mismatches({"Exchange1Text": "14"}, fields, "CQ") == {
+        "Exchange1Text"
+    }
 
 
 def test_prefill_box_column_map_matches_field_specs():

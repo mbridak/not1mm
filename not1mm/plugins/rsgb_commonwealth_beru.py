@@ -317,9 +317,7 @@ class Contest(ContestBase):
         if scoring is not None and scoring["eligible"]:
             # IsMultiplier2 marks a contact earning one of the three
             # per-band Commonwealth Call Area bonus contacts.
-            contact["IsMultiplier2"] = int(
-                self.bonus_count_before_me(contact) < 3
-            )
+            contact["IsMultiplier2"] = int(self.bonus_count_before_me(contact) < 3)
         else:
             contact["IsMultiplier2"] = 0
 

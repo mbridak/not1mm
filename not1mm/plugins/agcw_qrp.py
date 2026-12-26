@@ -102,11 +102,18 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
         member = received_fields(contact.get("NR", ""))[2]
         if member == "NM" or not member.isdigit():
             return 0
-        result = self.parent.database.exec_sql(
-            "select count(*) as count from dxlog where NR like ? and Band = ? "
-            "and ContestNR = ?;",
-            (f"%/%/{member}", contact.get("Band"), self.parent.pref.get("contest", "1")),
-        ) or {}
+        result = (
+            self.parent.database.exec_sql(
+                "select count(*) as count from dxlog where NR like ? and Band = ? "
+                "and ContestNR = ?;",
+                (
+                    f"%/%/{member}",
+                    contact.get("Band"),
+                    self.parent.pref.get("contest", "1"),
+                ),
+            )
+            or {}
+        )
         return 0 if result.get("count", 0) else 1
 
     def show_mults(self):

@@ -148,7 +148,6 @@ class Contest(ContestBase):
             self.PeriodAnchor,
         )
 
-
     def _period_of(self, contact) -> str:
         """The stored period, or the one derived from the timestamp."""
         return contact.get("MiscText") or period_key(

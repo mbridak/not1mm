@@ -16,13 +16,13 @@ from not1mm.lib import contact_info, plugin_common
 from not1mm.lib.contest import load_contest
 
 
-
 def _mark(contest, contact):
     info = contact_info.ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def _contest():
     return load_contest("cq_ww_rtty", None)

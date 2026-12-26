@@ -30,15 +30,13 @@ from not1mm.lib.contact_info import ContactInfo
 PLUGINS = ["jidx_cw", "jidx_ph"]
 
 
-
-
-
 def _mark(contest, contact):
     info = ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def _iterable_fields(values):
     class Fields:

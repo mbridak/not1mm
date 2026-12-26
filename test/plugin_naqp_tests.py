@@ -22,13 +22,13 @@ from not1mm.lib.contact_info import ContactInfo
 PLUGINS = ["naqp_cw", "naqp_ssb", "naqp_rtty"]
 
 
-
 def _mark(contest, contact):
     info = ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def _ctx(my_call, his_call, is_dupe=0):
     """Minimal fake main window for points()."""
