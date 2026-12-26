@@ -94,6 +94,21 @@ def is_it_dark() -> bool:
     return QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
 
 
+def table_palette_colors() -> tuple[QColor, QColor, QColor]:
+    """Header, normal cell, and total-cell backgrounds for dock tables."""
+    if is_it_dark():
+        return (
+            QColor(catppuccin.SURFACE0),
+            QColor(catppuccin.MANTLE),
+            QColor(catppuccin.CRUST),
+        )
+    return (
+        QColor(catppuccin.L_SURFACE0),
+        QColor(catppuccin.L_MANTLE),
+        QColor(catppuccin.L_CRUST),
+    )
+
+
 def setDarkMode(self, setdarkmode=False) -> None:
     """Apply Catppuccin Mocha (dark) or system palette (light)."""
 
@@ -107,7 +122,12 @@ def setDarkMode(self, setdarkmode=False) -> None:
         self.cluster_window.msg_from_main(cmd)
     if self.spotlist_window:
         self.spotlist_window.msg_from_main(cmd)
-    for name in ("dxcc_window", "zone_window", "multiplier_window"):
+    for name in (
+        "dxcc_window",
+        "zone_window",
+        "multiplier_window",
+        "statistics_window",
+    ):
         window = getattr(self, name, None)
         if window is not None:
             window.msg_from_main(cmd)
