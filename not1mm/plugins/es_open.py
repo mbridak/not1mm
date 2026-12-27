@@ -104,9 +104,7 @@ class Contest(ContestBase):
         contact["RCV"] = fields.RCVText.text()
         contact["SentNr"] = fields.SntNrText.text()
         contact["NR"] = fields.RcvNrText.text()
-        contact["MiscText"] = period_key(
-            contact.get("TS", ""), self.PeriodMinutes
-        )
+        contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
 
     def mark_multipliers(self, contact, info):
         """This contest marks no IsMultiplier flags; the score counts from the log."""

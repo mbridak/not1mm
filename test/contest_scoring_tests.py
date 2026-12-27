@@ -340,17 +340,13 @@ def test_prefill_sent_exchange(headless, monkeypatch):
 
 
 def test_fixed_sent_exchange_is_uppercase_unless_a_serial_box_exists():
-    contest = ContestBase(
-        SimpleNamespace(contest_settings={"SentExchange": "mike ca"})
-    )
+    contest = ContestBase(SimpleNamespace(contest_settings={"SentExchange": "mike ca"}))
     contact = {}
     contest.fill_fixed_sent_exchange(contact, SimpleNamespace())
     assert contact["SentNr"] == "MIKE CA"
 
     serial = {"SentNr": "007"}
-    contest.fill_fixed_sent_exchange(
-        serial, SimpleNamespace(SntNrText=object())
-    )
+    contest.fill_fixed_sent_exchange(serial, SimpleNamespace(SntNrText=object()))
     assert serial["SentNr"] == "007"
 
 

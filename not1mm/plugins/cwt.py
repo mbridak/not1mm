@@ -57,11 +57,7 @@ class Contest(ContestBase):
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
         contact["Name"] = fields.NameText.text().upper()
-        contact["NR"] = (
-            fields.NameText.text().upper()
-            + " "
-            + fields.RcvNrText.text()
-        )
+        contact["NR"] = fields.NameText.text().upper() + " " + fields.RcvNrText.text()
 
     def prefill_contact(self, call, band=None, mode=None, fields=None):
         """Recall the name and number from an earlier CWT QSO."""

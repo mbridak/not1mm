@@ -336,7 +336,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
             self.score.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.mults.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
 
             self.dupe_indicator.setFont(QFont(self.fontfamily, 20, QFont.Weight.Thin))
 
@@ -917,7 +916,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rate_window.message.connect(self.dockwidget_message)
         self.rate_window.ratewindow_closed.connect(self.launch_rate_window)
 
-        self.statistics_window = StatsWindow(self.actionStatistics)
+        self.statistics_window = StatsWindow(self.actionStatistics, self)
         self.statistics_window.setObjectName("statistics-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.statistics_window.setFeatures(dockfeatures)
@@ -3287,9 +3286,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _reapply_prefill(self) -> None:
         """Refill emptied boxes from the current call's prefill."""
-        prefill, mismatched = getattr(
-            self, "_entry_prefill", ({}, frozenset())
-        )
+        prefill, mismatched = getattr(self, "_entry_prefill", ({}, frozenset()))
         if not prefill:
             return
         self.fields.apply_prefill(prefill, mismatched)
@@ -3372,10 +3369,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.contest:
             mults = self.contest.show_mults()
             qsos = self.contest.show_qso()
-            multstring = f"{qsos}/{mults}"
-            self.mults.setText(multstring)
             score = self.contest.calc_score()
-            self.score.setText(str(score))
+            self.score.setText(f"{qsos} QSO, {mults} mult, score: {score}")
             if self.n1mm and self.n1mm.send_score_packets:
                 self.n1mm.score_report["score"] = score
                 self.n1mm.score_report["timestamp"] = datetime.datetime.now(
@@ -4858,9 +4853,7 @@ class MainWindow(QtWidgets.QMainWindow):
             contact_info.fill_country_facts(self, callsign, snapshot, "CQ")
             return snapshot
         snapshot["ContestName"] = contest.cabrillo_name
-        contact_info.fill_country_facts(
-            self, callsign, snapshot, contest.ZoneType
-        )
+        contact_info.fill_country_facts(self, callsign, snapshot, contest.ZoneType)
         contest.set_contact_vars(snapshot, self.fields)
         contest.fill_fixed_sent_exchange(snapshot, self.fields)
         contest.prepare_contact(snapshot)

@@ -31,13 +31,13 @@ CTY = {
 }
 
 
-
 def _mark(contest, contact):
     info = ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def _fake_cty(call):
     item = CTY.get(call)
@@ -98,6 +98,7 @@ def _make_entry_ctx(contact=None, is_dupe=0, seen=()):
     if contact is None:
         contact = {}
     ctx = _make_ctx(contact=contact, is_dupe=is_dupe)
+
     class Fields(SimpleNamespace):
         def __iter__(self):
             for name, column in (

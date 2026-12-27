@@ -12,6 +12,60 @@ from __future__ import annotations
 INTERNAL_MODES = ("CW", "SSB", "AM", "FM", "RTTY", "FT8", "FT4", "PSK", "DIGI")
 DIGITAL_MODES = ("RTTY", "FT8", "FT4", "PSK", "DIGI")
 
+# The three Cabrillo mode groups the log and the windows display.
+MODE_GROUPS = {
+    "CW": ("CW",),
+    "PH": ("SSB", "AM", "FM"),
+    "DG": DIGITAL_MODES,
+}
+MODE_TO_GROUP = {mode: group for group, modes in MODE_GROUPS.items() for mode in modes}
+MODE_ORDER = ("CW", "PH", "DG")
+
+# The edit-contest ModeCategory choices and the contest classes' Mode
+# declarations, mapped to the mode groups they enable.
+MODE_CATEGORY_GROUPS = {
+    "MIXED": ("CW", "PH"),
+    "BOTH": ("CW", "PH"),
+    "CW": ("CW",),
+    "PHONE": ("PH",),
+    "SSB": ("PH",),
+    "RTTY": ("DG",),
+    "DIGITAL": ("DG",),
+}
+
+
+def groups_from_text(value) -> tuple | None:
+    """The mode groups named by a contest Mode/ModeCategory, or None."""
+    text = str(value or "").strip().upper()
+    if not text:
+        return None
+    groups = MODE_CATEGORY_GROUPS.get(text)
+    if groups is None:
+        return None
+    return tuple(group for group in MODE_ORDER if group in groups)
+
+
+def contest_mode_groups(contest) -> tuple:
+    """The mode groups the contest itself supports (CW, PH, DG)."""
+    return groups_from_text(getattr(contest, "Mode", "BOTH")) or (
+        "CW",
+        "PH",
+        "DG",
+    )
+
+
+def valid_mode_groups(contest, settings=None) -> tuple:
+    """The contest's mode groups filtered by the selected edit-menu category."""
+    contest_groups = contest_mode_groups(contest)
+    if settings is None:
+        settings = getattr(contest, "contest_settings", {}) or {}
+    selected = groups_from_text(settings.get("ModeCategory", ""))
+    if selected is None:
+        return contest_groups
+    allowed = set(contest_groups) & set(selected)
+    return tuple(group for group in MODE_ORDER if group in allowed)
+
+
 # The ADIF mode/submode pair each internal mode exports as.  FT4 is the only
 # one Cabrillo/ADIF nests under another mode; DIGI has no ADIF spelling of its
 # own, so PKT is the closest real mode.

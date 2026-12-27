@@ -14,7 +14,7 @@ from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import QDockWidget, QMenu
 
 from not1mm import fsutils
-from not1mm.lib import catppuccin, theme
+from not1mm.lib import theme
 from not1mm.lib.ham_utility import (
     BANDS,
     band2banddef,
@@ -22,6 +22,12 @@ from not1mm.lib.ham_utility import (
     parse_band,
 )
 from not1mm.lib.i18n import load_ui
+from not1mm.lib.modes import (
+    MODE_GROUPS,
+    MODE_ORDER,
+    MODE_TO_GROUP,
+    valid_mode_groups,
+)
 from not1mm.lib.preferences import Preferences
 
 logger = logging.getLogger(__name__)
@@ -29,13 +35,6 @@ logger = logging.getLogger(__name__)
 UPDATE_INTERVAL = 1000
 WORKED_COLOR = QColor(155, 100, 100)
 DEFAULT_BAND_MHZ = (1.8, 3.5, 7.0, 14.0, 21.0, 28.0)
-MODE_GROUPS = {
-    "CW": ("CW",),
-    "PH": ("SSB", "AM", "FM"),
-    "DG": ("RTTY", "FT8", "FT4", "PSK", "DIGI"),
-}
-MODE_TO_GROUP = {mode: group for group, modes in MODE_GROUPS.items() for mode in modes}
-MODE_ORDER = ("CW", "PH", "DG")
 FALLBACK_SLOTS = {
     "CountryPrefix": ("DXCC", ("Band",)),
     "CQZONE": ("Zone", ("Band",)),
@@ -87,43 +86,6 @@ def _valid_bands(contest, current_band_mhz=None):
     for mhz in sorted(bands - seen):
         out.append((mhz, f"{mhz:g}m"))
     return tuple(out)
-
-
-MODE_CATEGORY_GROUPS = {
-    "MIXED": ("CW", "PH"),
-    "BOTH": ("CW", "PH"),
-    "CW": ("CW",),
-    "PHONE": ("PH",),
-    "SSB": ("PH",),
-    "RTTY": ("DG",),
-    "DIGITAL": ("DG",),
-}
-
-
-def _groups_from_text(value) -> tuple | None:
-    text = str(value or "").strip().upper()
-    if not text:
-        return None
-    groups = MODE_CATEGORY_GROUPS.get(text)
-    if groups is None:
-        return None
-    return tuple(group for group in MODE_ORDER if group in groups)
-
-
-def _contest_mode_groups(contest) -> tuple:
-    """The mode groups the contest itself supports (CW, PH, DG)."""
-    return _groups_from_text(getattr(contest, "Mode", "BOTH")) or ("CW", "PH", "DG")
-
-
-def _valid_mode_groups(contest) -> tuple:
-    """The intersection of the contest's and the operator's selected modes."""
-    contest_groups = _contest_mode_groups(contest)
-    settings = getattr(contest, "contest_settings", {}) or {}
-    selected = _groups_from_text(settings.get("ModeCategory", ""))
-    if selected is None:
-        return contest_groups
-    allowed = set(contest_groups) & set(selected)
-    return tuple(group for group in MODE_ORDER if group in allowed)
 
 
 class _ClickableLabel(QtWidgets.QLabel):
@@ -315,17 +277,7 @@ class MultiplierWindow(QDockWidget):
     @staticmethod
     def _palette_colors() -> tuple[QColor, QColor, QColor]:
         """Header, normal cell, and total-column backgrounds for the theme."""
-        if theme.is_it_dark():
-            return (
-                QColor(catppuccin.SURFACE0),
-                QColor(catppuccin.MANTLE),
-                QColor(catppuccin.CRUST),
-            )
-        return (
-            QColor(catppuccin.L_SURFACE0),
-            QColor(catppuccin.L_MANTLE),
-            QColor(catppuccin.L_CRUST),
-        )
+        return theme.table_palette_colors()
 
     @staticmethod
     def _rgb(color: QColor) -> str:
@@ -444,7 +396,7 @@ class MultiplierWindow(QDockWidget):
         by_mode = "Mode" in per
         bands = _valid_bands(contest, self._current_band_mhz()) if by_band else ()
         band_lookup = {float(mhz): band_name for mhz, band_name in bands}
-        groups = _valid_mode_groups(contest) if by_mode else ()
+        groups = valid_mode_groups(contest) if by_mode else ()
         if by_mode and not groups:
             self._update_title(0)
             return

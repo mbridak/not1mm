@@ -55,13 +55,13 @@ CTY = {
 }
 
 
-
 def _mark(contest, contact):
     info = ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def make_parent(
     my_call,
@@ -93,6 +93,7 @@ def make_parent(
     fake.is_dupe = 1 if dupe else 0
     fake.pref = {"contest": "1"}
     fake.callsign = FakeField(their_call)
+
     class Fields(SimpleNamespace):
         def __iter__(self):
             for name, column in (

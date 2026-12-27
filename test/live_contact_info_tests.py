@@ -88,9 +88,7 @@ def _main(exchange):
         contact={},
     )
     main.contest = load_contest("cq_ww_cw", main)
-    main._entry_contact_snapshot = MethodType(
-        MainWindow._entry_contact_snapshot, main
-    )
+    main._entry_contact_snapshot = MethodType(MainWindow._entry_contact_snapshot, main)
     main._live_contact_info = MethodType(MainWindow._live_contact_info, main)
     return main
 
@@ -145,9 +143,7 @@ def test_leaving_an_exchange_field_reapplies_prefill():
     exchange = object()
     main = _focus_main({exchange})
     main.entry_focus_out(exchange)
-    assert main.fields.applied == [
-        ({"SentNr": "001"}, frozenset({"SentNr"}))
-    ]
+    assert main.fields.applied == [({"SentNr": "001"}, frozenset({"SentNr"}))]
     assert main.refreshed == [True]
 
 

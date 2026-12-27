@@ -30,13 +30,13 @@ class Field:
 REPO = Path(__file__).resolve().parents[1]
 
 
-
 def _mark(contest, contact):
     info = ContactInfo(
         call=contact.get("Call", ""),
         mults=contest.contact_mults(contact),
     )
     contest.mark_multipliers(contact, info)
+
 
 def _database():
     from not1mm.lib.database import DataBase

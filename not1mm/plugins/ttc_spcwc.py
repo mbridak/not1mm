@@ -66,9 +66,7 @@ through the round, and a station may be worked again on each band in each
 
     def set_contact_vars(self, contact, fields):
         """Note which stage the contact was made in, then log it normally."""
-        contact["MiscText"] = period_key(
-            contact.get("TS", ""), self.PeriodMinutes
-        )
+        contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
         super().set_contact_vars(contact, fields)
 
     def show_qso(self):

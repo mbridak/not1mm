@@ -26,9 +26,7 @@ class Contest(FdSrrContest):
 
     def set_contact_vars(self, contact, fields):
         super().set_contact_vars(contact, fields)
-        contact["MiscText"] = period_key(
-            contact.get("TS", ""), self.PeriodMinutes
-        )
+        contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
 
     def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
         """True if the call was worked on this band in the same UTC hour."""
