@@ -67,6 +67,10 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 
 ## Recent Changes
 
+- [2026-12-26] Michael Bridak: Merge pull request #782 from df7cb/stats
+  - Christoph Berg: Run black formatter
+  - Christoph Berg: Revamp the statistics window around per-band totals
+  - Christoph Berg: Show qso and mult count and score in one place
 - [2026-12-22] Michael Bridak: Merge pull request #781 from df7cb/save_contact
   - Christoph Berg: Wait for complete exchange codes in live multipliers
   - Christoph Berg: Unify live and saved contact scoring through ContactInfo
