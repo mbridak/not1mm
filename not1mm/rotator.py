@@ -14,6 +14,7 @@ from PyQt6.QtGui import (
     QResizeEvent,
     QShowEvent,
 )
+from PyQt6 import QtWidgets
 from PyQt6.QtWidgets import (
     QDockWidget,
     QGraphicsPathItem,
@@ -23,6 +24,14 @@ from PyQt6.QtWidgets import (
 
 from not1mm import fsutils
 from not1mm.lib.i18n import load_ui
+from not1mm.lib.preferences import (
+    Preferences,
+    SECTION_ROTATORS,
+    get_entries,
+    resolve_rotator_key,
+    rotator_display_name,
+    rotator_entry,
+)
 from not1mm.lib.rot_interface import RotatorInterface
 
 logger = logging.getLogger(__name__)
@@ -37,17 +46,21 @@ class RotatorWindow(QDockWidget):
     antennaNeedle: QGraphicsPathItem | None = None
     rotatorwindow_closed = pyqtSignal()
 
-    def __init__(self, action, host: str = "127.0.0.1", port: int = 4533):
+    def __init__(self, action, pref=None, selected_key=None):
         super().__init__()
         self.action = action
-        self.host = host
-        self.port = port
+        self.pref = Preferences.data() if pref is None else pref
         self.active: bool = False
         self.compassScene: QGraphicsScene | None = None
         self.mygrid: str = "DM13at"
         self.requestedAzimuth: float | None = None
         self.requestedAzimuth_absolute: bool = True
         self.antennaAzimuth: float | None = None
+        self.selected_key = resolve_rotator_key(self.pref, selected_key)
+        entry = rotator_entry(self.pref, self.selected_key)
+        self.host = entry["host"]
+        self.port = int(entry["port"])
+        self.rotator_name = rotator_display_name(self.pref, self.selected_key)
         load_ui(self, fsutils.APP_DATA_PATH / "rotator.ui")
         self.north_button.clicked.connect(self.set_north_azimuth)
         self.south_button.clicked.connect(self.set_south_azimuth)
@@ -61,20 +74,92 @@ class RotatorWindow(QDockWidget):
             self.rotate_long_path
         )  # right-click
         self.stop_button.clicked.connect(self.stop)
-        self.park_button.clicked.connect(lambda x: self.rotator.send_command("K"))
+        self.park_button.clicked.connect(self.park)
         self.redrawMap()
-        self.rotator: RotatorInterface = RotatorInterface(self.host, self.port)
-        self.antennaAzimuth, _ = self.rotator.get_position()
-        self.set_antenna_azimuth(self.antennaAzimuth)
+        self._install_context_menu()
+        self.rotator: RotatorInterface = RotatorInterface(
+            self.host, self.port, connect=False
+        )
+        self._update_title()
         self.watch_timer: QTimer = QTimer()
         self.watch_timer.timeout.connect(self.check_rotator)
         self.watch_timer.start(1000)
 
-    def set_host_port(self, host: str, port: int) -> None:
-        """Sets the networking host and port."""
+    def _install_context_menu(self) -> None:
+        widgets = [self, *self.findChildren(QtWidgets.QWidget)]
+        for widget in widgets:
+            if widget is self.move_button:
+                continue
+            widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            widget.customContextMenuRequested.connect(self._context_menu_requested)
+
+    def _context_menu_requested(self, pos) -> None:
+        widget = self.sender()
+        if isinstance(widget, QtWidgets.QWidget):
+            global_pos = widget.mapToGlobal(pos)
+        else:
+            global_pos = self.mapToGlobal(pos)
+        self._show_rotator_menu(global_pos)
+
+    def _build_rotator_menu(self) -> QtWidgets.QMenu:
+        menu = QtWidgets.QMenu(self)
+        entries = get_entries(self.pref, SECTION_ROTATORS)
+        for key, entry in entries.items():
+            name = str(entry.get("name", "") or key)
+            action = menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(key == self.selected_key)
+            action.triggered.connect(
+                lambda _checked=False, rotator_key=key: self.select_rotator(rotator_key)
+            )
+        if not entries:
+            action = menu.addAction("No rotators configured")
+            action.setEnabled(False)
+        return menu
+
+    def _show_rotator_menu(self, global_pos) -> None:
+        menu = self._build_rotator_menu()
+        menu.exec(global_pos)
+        menu.deleteLater()
+
+    def _update_title(self) -> None:
+        if isinstance(self.antennaAzimuth, (int, float)):
+            self.setWindowTitle(
+                f"Rotator: {self.rotator_name}: {self.antennaAzimuth:.0f}°"
+            )
+        else:
+            self.setWindowTitle(f"Rotator: {self.rotator_name}")
+
+    def _apply_rotator_entry(self, key: str) -> None:
+        entry = rotator_entry(self.pref, key)
+        host = entry["host"]
+        port = int(entry["port"])
+        changed = key != self.selected_key or host != self.host or port != self.port
+        self.selected_key = key
         self.host = host
         self.port = port
-        self.rotator.set_host_port(self.host, self.port)
+        self.rotator_name = rotator_display_name(self.pref, key)
+        if changed:
+            self.rotator.set_host_port(host, port, connect=self.active)
+        self._update_title()
+
+    def select_rotator(self, key: str) -> bool:
+        """Select a configured rotator, reconnecting only while active."""
+        if key not in get_entries(self.pref, SECTION_ROTATORS):
+            return False
+        self._apply_rotator_entry(key)
+        return True
+
+    def refresh_config(self) -> None:
+        """Reload rotator configuration, falling back if the key disappeared."""
+        key = resolve_rotator_key(self.pref, self.selected_key)
+        self._apply_rotator_entry(key)
+
+    def set_host_port(self, host: str, port: int) -> None:
+        """Sets the networking host and port, connecting only when active."""
+        self.host = host
+        self.port = port
+        self.rotator.set_host_port(host, port, connect=self.active)
         self.redrawMap()
 
     def msg_from_main(self, msg: dict) -> None:
@@ -92,9 +177,14 @@ class RotatorWindow(QDockWidget):
             self.redrawMap()
 
     def setActive(self, active: bool) -> None:
-        """Sets a flag signaling the window is onscreen."""
+        """Track visibility and connect only while the window is active."""
         if isinstance(active, bool):
             self.active = active
+            if active:
+                if not self.rotator.connected:
+                    self.rotator.connect()
+            else:
+                self.rotator.disconnect()
 
     def set_requested_azimuth(self, azimuth: float, absolute: bool = True) -> None:
         """
@@ -120,12 +210,13 @@ class RotatorWindow(QDockWidget):
 
     def set_antenna_azimuth(self, azimuth: float) -> None:
         if isinstance(azimuth, float):
-            self.setWindowTitle(f"Rotator: {azimuth:.0f}°")
             self.antennaAzimuth = azimuth
+            self._update_title()
             self.antennaNeedle.setRotation(self.antennaAzimuth)
             self.antennaNeedle.show()
         else:
-            self.setWindowTitle("Rotator")
+            self.antennaAzimuth = None
+            self._update_title()
             self.antennaNeedle.hide()
 
     def set_north_azimuth(self) -> None:
@@ -172,9 +263,15 @@ class RotatorWindow(QDockWidget):
         if self.rotator.connected and self.requestedAzimuth is not None:
             self.rotator.set_position((self.requestedAzimuth + 180.0) % 360.0)
 
+    def park(self) -> None:
+        """Park the rotator when active and connected."""
+        if self.active and self.rotator.connected:
+            self.rotator.send_command("K")
+
     def stop(self) -> None:
         """Stop the rotator. Cancel any relative movement."""
-        self.rotator.send_command("S")
+        if self.active and self.rotator.connected:
+            self.rotator.send_command("S")
         if self.requestedAzimuth_absolute is False:
             self.set_requested_azimuth(None)
 

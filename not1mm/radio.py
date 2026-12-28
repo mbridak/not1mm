@@ -553,17 +553,23 @@ class Radio(QObject):
 
     def __init__(
         self,
-        interface: str,
-        host: str,
-        port: int,
+        entry: dict,
         *,
         cat_factory=make_cat,
     ) -> None:
         super().__init__()
+        interface = {
+            "rigctld": "rigctld",
+            "flrig": "flrig",
+            "tci": "tci",
+            "none": "fake",
+        }.get(str(entry.get("cat", "none")), "fake")
+        host = str(entry.get("host") or "localhost")
+        port = int(entry.get("port") or 0)
         self.interface = interface
         self.host = host
         self.port = port
-        self.delta = 500
+        self.delta = int(entry.get("poll_interval") or 500)
         self.online = False
         self.vfos: list[Vfo] = []
         self.active_vfo: Vfo | None = None

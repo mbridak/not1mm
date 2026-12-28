@@ -2,15 +2,274 @@
 
 import logging
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
+from not1mm import fsutils
 from not1mm.lib.i18n import available_languages, load_ui
-from not1mm.lib.preferences import Preferences
+from not1mm.lib.preferences import (
+    Preferences,
+    SECTION_CLUSTERS,
+    SECTION_RADIOS,
+    SECTION_ROTATORS,
+    default_cluster_entry,
+    default_radio_entry,
+    default_rotator_entry,
+    normalize_cluster_entry,
+    normalize_preferences,
+    normalize_radio_entry,
+    normalize_rotator_entry,
+    unique_key,
+)
 
 try:
     import sounddevice as sd
 except OSError:
     sd = None
+
+
+def _set_combo_text(combo: QtWidgets.QComboBox, value: str) -> None:
+    index = combo.findText(value)
+    if index == -1:
+        combo.addItem(value)
+        index = combo.count() - 1
+    combo.setCurrentIndex(index)
+
+
+def _parse_port(text: str, default: int) -> int:
+    try:
+        value = int(str(text).strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+class BaseInstancePage(QtWidgets.QGroupBox):
+    """Common name/remove header and group-box behavior for a config entry."""
+
+    remove_requested = QtCore.pyqtSignal(object)
+    name_changed = QtCore.pyqtSignal(str)
+
+    kind_label = "Entry"
+    ui_file = ""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.key = ""
+        load_ui(self, fsutils.APP_DATA_PATH / self.ui_file)
+        self.remove_button.clicked.connect(self._remove_clicked)
+        self.name_edit.textChanged.connect(self._update_title)
+
+    def _update_title(self, text: str) -> None:
+        self.setTitle(text.strip() or self.key or self.kind_label)
+        self.name_changed.emit(text)
+
+    def _remove_clicked(self) -> None:
+        self.remove_requested.emit(self)
+
+    def set_removable(self, removable: bool) -> None:
+        self.remove_button.setEnabled(bool(removable))
+
+    def set_key(self, key: str) -> None:
+        self.key = str(key)
+        self._update_title(self.name_edit.text())
+
+    def _set_name(self, name: str) -> None:
+        self.name_edit.blockSignals(True)
+        self.name_edit.setText(name)
+        self.name_edit.blockSignals(False)
+        self._update_title(name)
+
+    def display_name(self) -> str:
+        return self.name_edit.text().strip()
+
+    def focus_name(self) -> None:
+        self.name_edit.setFocus()
+        self.name_edit.selectAll()
+
+
+class RadioSettingsPage(BaseInstancePage):
+    """Settings for one radio: CAT, CW keying and sound devices."""
+
+    kind_label = "Radio"
+    ui_file = "radio_settings.ui"
+
+    def __init__(self, output_devices=None, input_devices=None, parent=None):
+        super().__init__(parent)
+        self._defaults = default_radio_entry()
+
+        self.sounddevice_tx.clear()
+        self.sounddevice_tx.addItems(self._device_options(output_devices))
+        self.sounddevice_rx.clear()
+        self.sounddevice_rx.addItems(self._device_options(input_devices))
+
+        self.cat_group = QtWidgets.QButtonGroup(self)
+        self.cat_group.setExclusive(True)
+        self._cat_buttons = {
+            "rigctld": self.userigctld_radioButton,
+            "flrig": self.useflrig_radioButton,
+            "tci": self.usetci_radioButton,
+            "none": self.radioButton,
+        }
+        for button in self._cat_buttons.values():
+            self.cat_group.addButton(button)
+
+        self.cw_group = QtWidgets.QButtonGroup(self)
+        self.cw_group.setExclusive(True)
+        self._cw_buttons = {
+            "none": self.usecwnone_radioButton,
+            "cat": self.usecwviacat_radioButton,
+            "cwdaemon": self.usecwdaemon_radioButton,
+            "winkeyer": self.usepywinkeyer_radioButton,
+        }
+        for button in self._cw_buttons.values():
+            self.cw_group.addButton(button)
+            button.toggled.connect(self._update_cw_fields)
+
+    @staticmethod
+    def _device_options(devices) -> list[str]:
+        options = ["default"]
+        for name in devices or ():
+            if name and name not in options:
+                options.append(name)
+        return options
+
+    def _checked_cat(self) -> str:
+        button = self.cat_group.checkedButton()
+        for cat, candidate in self._cat_buttons.items():
+            if candidate is button:
+                return cat
+        return "none"
+
+    def _set_checked_cat(self, value: str) -> None:
+        self._cat_buttons.get(value, self.radioButton).setChecked(True)
+
+    def _checked_cw_type(self) -> str:
+        button = self.cw_group.checkedButton()
+        for cw_type, candidate in self._cw_buttons.items():
+            if candidate is button:
+                return cw_type
+        return "none"
+
+    def _set_checked_cw_type(self, value: str) -> None:
+        self._cw_buttons.get(value, self.usecwnone_radioButton).setChecked(True)
+        self._update_cw_fields()
+
+    def _update_cw_fields(self) -> None:
+        cw_type = self._checked_cw_type()
+        if cw_type == "cwdaemon":
+            self.cwip_field.setEnabled(True)
+            self.cwport_field.setEnabled(True)
+            self.cwip_field.setPlaceholderText("localhost")
+            self.cwport_field.setPlaceholderText("6789")
+            tooltip = "Usually 6789 for cwdaemon."
+        elif cw_type == "winkeyer":
+            self.cwip_field.setEnabled(True)
+            self.cwport_field.setEnabled(True)
+            self.cwip_field.setPlaceholderText("localhost")
+            self.cwport_field.setPlaceholderText("8000")
+            tooltip = "Usually 8000 for Winkeyer."
+        elif cw_type == "cat":
+            self.cwip_field.setEnabled(False)
+            self.cwport_field.setEnabled(False)
+            self.cwip_field.setPlaceholderText("")
+            self.cwport_field.setPlaceholderText("")
+            tooltip = "CW keying goes through the CAT connection."
+        else:
+            self.cwip_field.setEnabled(False)
+            self.cwport_field.setEnabled(False)
+            self.cwip_field.setPlaceholderText("")
+            self.cwport_field.setPlaceholderText("")
+            tooltip = "CW keying is disabled for this radio."
+        self.cwport_field.setToolTip(tooltip)
+
+    def load(self, key: str, entry: object) -> None:
+        entry = normalize_radio_entry(str(key), entry)
+        self.set_key(str(key))
+        self._set_name(entry["name"])
+        self._set_checked_cat(entry["cat"])
+        self.rigcontrolip_field.setText(entry["host"])
+        self.rigcontrolport_field.setText(str(entry["port"]))
+        self.catpoll_field.setValue(entry["poll_interval"])
+        self._set_checked_cw_type(entry["cw_type"])
+        self.cwip_field.setText(entry["cw_host"])
+        self.cwport_field.setText(str(entry["cw_port"]))
+        _set_combo_text(self.sounddevice_tx, entry["sound_output"])
+        _set_combo_text(self.sounddevice_rx, entry["sound_input"])
+
+    def to_dict(self) -> dict:
+        defaults = self._defaults
+        return {
+            "name": self.display_name(),
+            "cat": self._checked_cat(),
+            "host": self.rigcontrolip_field.text().strip() or defaults["host"],
+            "port": _parse_port(self.rigcontrolport_field.text(), defaults["port"]),
+            "poll_interval": self.catpoll_field.value(),
+            "cw_type": self._checked_cw_type(),
+            "cw_host": self.cwip_field.text().strip() or defaults["cw_host"],
+            "cw_port": _parse_port(self.cwport_field.text(), defaults["cw_port"]),
+            "sound_output": self.sounddevice_tx.currentText() or "default",
+            "sound_input": self.sounddevice_rx.currentText() or "default",
+        }
+
+
+class RotatorSettingsPage(BaseInstancePage):
+    """Settings for one rotator."""
+
+    kind_label = "Rotator"
+    ui_file = "rotator_settings.ui"
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._defaults = default_rotator_entry()
+
+    def load(self, key: str, entry: object) -> None:
+        entry = normalize_rotator_entry(str(key), entry)
+        self.set_key(str(key))
+        self._set_name(entry["name"])
+        self.rotctld_address_2.setText(entry["host"])
+        self.rotctld_port_2.setText(str(entry["port"]))
+
+    def to_dict(self) -> dict:
+        defaults = self._defaults
+        return {
+            "name": self.display_name(),
+            "host": self.rotctld_address_2.text().strip() or defaults["host"],
+            "port": _parse_port(self.rotctld_port_2.text(), defaults["port"]),
+        }
+
+
+class ClusterSettingsPage(BaseInstancePage):
+    """Settings for one DX cluster."""
+
+    kind_label = "Cluster"
+    ui_file = "cluster_settings.ui"
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._defaults = default_cluster_entry()
+
+    def load(self, key: str, entry: object) -> None:
+        entry = normalize_cluster_entry(str(key), entry)
+        self.set_key(str(key))
+        self._set_name(entry["name"])
+        self.cluster_server_field.setText(entry["host"])
+        self.cluster_port_field.setText(str(entry["port"]))
+        self.cluster_login_field.setText(entry["login"])
+        self.cluster_password_field.setText(entry["password"])
+        self.cluster_filter.setText(entry["filter"])
+        _set_combo_text(self.cluster_mode, entry["mode"])
+
+    def to_dict(self) -> dict:
+        defaults = self._defaults
+        return {
+            "name": self.display_name(),
+            "host": self.cluster_server_field.text().strip() or defaults["host"],
+            "port": _parse_port(self.cluster_port_field.text(), defaults["port"]),
+            "login": self.cluster_login_field.text(),
+            "password": self.cluster_password_field.text(),
+            "filter": self.cluster_filter.text(),
+            "mode": self.cluster_mode.currentText() or "OPEN",
+        }
 
 
 class Settings(QtWidgets.QDialog):
@@ -23,21 +282,33 @@ class Settings(QtWidgets.QDialog):
         load_ui(self, app_data_path / "configuration.ui")
         # self.tabWidget.setTabVisible(5, False)
         # self.group_tab.hide()
-        self.buttonBox.accepted.connect(self.save_changes)
-        self.usecwdaemon_radioButton.clicked.connect(self.set_cwdaemon_port_hint)
-        self.usepywinkeyer_radioButton.clicked.connect(self.set_winkeyer_port_hint)
-        self.usecwviacat_radioButton.clicked.connect(self.set_catforcw_port_hint)
-        self.cwport_field.setToolTip(
-            "Usually 6789 for cwdaemon and 8000 for pywinkeyer."
-        )
-        self.rigcontrolport_field.setToolTip(
-            "Usually 4532 for rigctld, 12345 for flrig, and 50001 or 40001 for TCI."
-        )
+        self.buttonBox.accepted.connect(self._on_accept)
         self.preference = pref
+        normalize_preferences(self.preference)
         if sd:
-            self.devices = sd.query_devices()
+            try:
+                self.devices = sd.query_devices()
+            except Exception:  # noqa: BLE001 - unavailable audio backend
+                self.logger.debug("Unable to query sound devices", exc_info=True)
+                self.devices = []
         else:
             self.devices = []
+        self._output_devices = [
+            device.get("name")
+            for device in self.devices
+            if device.get("max_output_channels") and device.get("name")
+        ]
+        self._input_devices = [
+            device.get("name")
+            for device in self.devices
+            if device.get("max_input_channels") and device.get("name")
+        ]
+        self.radio_pages = []
+        self.rotator_pages = []
+        self.cluster_pages = []
+        self.add_radio_button.clicked.connect(self._add_radio)
+        self.add_rotator_button.clicked.connect(self._add_rotator)
+        self.add_cluster_button.clicked.connect(self._add_cluster)
         self.setup()
 
     def setup(self):
@@ -113,13 +384,6 @@ class Settings(QtWidgets.QDialog):
             bool(self.preference.get("esm_send_corrected_call", False))
         )
 
-        for device in self.devices:
-            if device.get("max_output_channels"):
-                self.sounddevice.addItem(device.get("name"))
-        value = self.preference.get("sounddevice", "default")
-        index = self.sounddevice.findText(value)
-        if index != -1:
-            self.sounddevice.setCurrentIndex(index)
         self.useqrz_radioButton.setChecked(bool(self.preference.get("useqrz")))
         self.usehamqth_radioButton.setChecked(bool(self.preference.get("usehamqth")))
         self.lookup_user_name_field.setText(
@@ -128,36 +392,6 @@ class Settings(QtWidgets.QDialog):
         self.lookup_password_field.setText(
             str(self.preference.get("lookuppassword", ""))
         )
-        self.rigcontrolip_field.setText(str(self.preference.get("CAT_ip", "")))
-        self.rigcontrolport_field.setText(str(self.preference.get("CAT_port", "")))
-        self.catpoll_field.setText(str(self.preference.get("CAT_polldelta", 500)))
-        self.userigctld_radioButton.setChecked(bool(self.preference.get("userigctld")))
-        self.useflrig_radioButton.setChecked(bool(self.preference.get("useflrig")))
-        self.usetci_radioButton.setChecked(bool(self.preference.get("usetci")))
-
-        self.rotctld_address.setText(str(self.preference.get("rotctld_address", "")))
-        self.rotctld_port.setText(str(self.preference.get("rotctld_port", "")))
-
-        self.cwip_field.setText(str(self.preference.get("cwip", "")))
-        if self.preference.get("cwport", ""):
-            self.cwport_field.setText(str(self.preference.get("cwport", "")))
-        else:
-            self.cwport_field.setText("")
-        self.usecwdaemon_radioButton.setChecked(
-            bool(self.preference.get("cwtype") == 1)
-        )
-        self.usepywinkeyer_radioButton.setChecked(
-            bool(self.preference.get("cwtype") == 2)
-        )
-        self.usecwviacat_radioButton.setChecked(
-            bool(self.preference.get("cwtype") == 3)
-        )
-        if self.preference.get("cwtype") == 1:
-            self.set_cwdaemon_port_hint()
-        elif self.preference.get("cwtype") == 2:
-            self.set_winkeyer_port_hint()
-        elif self.preference.get("cwtype") == 3:
-            self.set_catforcw_port_hint()
         self.cwpaddinglength_field.setValue(self.preference.get("cwpaddinglength", 3))
         self.cwstepping_field.setValue(self.preference.get("cwstepping", 1))
         self.cwsentrst_599.setChecked(self.preference.get("cwsentrst", "599") == "599")
@@ -204,20 +438,6 @@ class Settings(QtWidgets.QDialog):
         self.send_n1mm_lookup.setChecked(bool(self.preference.get("send_n1mm_lookup")))
         self.send_n1mm_score.setChecked(bool(self.preference.get("send_n1mm_score")))
 
-        self.cluster_server_field.setText(
-            str(self.preference.get("cluster_server", "dxc.nc7j.com"))
-        )
-        self.cluster_port_field.setText(str(self.preference.get("cluster_port", 7373)))
-        self.cluster_login_field.setText(str(self.preference.get("cluster_login", "")))
-        self.cluster_password_field.setText(
-            str(self.preference.get("cluster_password", ""))
-        )
-        self.cluster_filter.setText(self.preference.get("cluster_filter", ""))
-        value = self.preference.get("cluster_mode", "")
-        index = self.cluster_mode.findText(value)
-        if index != -1:
-            self.cluster_mode.setCurrentIndex(index)
-
         self.activate_160m.setChecked(bool("160m" in self.preference.get("bands", [])))
         self.activate_80m.setChecked(bool("80m" in self.preference.get("bands", [])))
         self.activate_60m.setChecked(bool("60m" in self.preference.get("bands", [])))
@@ -247,31 +467,169 @@ class Settings(QtWidgets.QDialog):
         if index != -1:
             self.language.setCurrentIndex(index)
 
-    def set_cwdaemon_port_hint(self):
-        """Sets placeholder hint for the CW interface."""
-        self.cwip_field.setEnabled(True)
-        self.cwport_field.setEnabled(True)
-        self.cwip_field.setPlaceholderText("Try 127.0.0.1")
-        self.cwport_field.setPlaceholderText("Try 6789")
+        self._load_instance_pages()
 
-    def set_winkeyer_port_hint(self):
-        """Sets placeholder hint for the CW interface."""
-        self.cwip_field.setEnabled(True)
-        self.cwport_field.setEnabled(True)
-        self.cwip_field.setPlaceholderText("Try 127.0.0.1")
-        self.cwport_field.setPlaceholderText("Try 8000")
+    def _load_instance_pages(self):
+        for key, entry in self.preference.get(SECTION_RADIOS, {}).items():
+            self._append_radio_page(key, entry)
+        for key, entry in self.preference.get(SECTION_ROTATORS, {}).items():
+            self._append_rotator_page(key, entry)
+        for key, entry in self.preference.get(SECTION_CLUSTERS, {}).items():
+            self._append_cluster_page(key, entry)
 
-    def set_catforcw_port_hint(self):
-        """Sets placeholder hint for the CW interface."""
-        self.cwip_field.setEnabled(False)
-        self.cwport_field.setEnabled(False)
-        self.cwip_field.setPlaceholderText("")
-        self.cwport_field.setPlaceholderText("")
+    def _refresh_remove_buttons(self, pages):
+        removable = len(pages) > 1
+        for page in pages:
+            page.set_removable(removable)
+
+    def _append_radio_page(self, key, entry, focus=False):
+        page = RadioSettingsPage(
+            self._output_devices,
+            self._input_devices,
+            parent=self.radio_list_widget,
+        )
+        page.load(key, entry)
+        page.remove_requested.connect(self._remove_radio_page)
+        self.radio_pages.append(page)
+        self.radio_list_layout.addWidget(page)
+        self._refresh_remove_buttons(self.radio_pages)
+        if focus:
+            page.focus_name()
+            self.radio_scrollarea.ensureWidgetVisible(page)
+        return page
+
+    def _append_rotator_page(self, key, entry, focus=False):
+        page = RotatorSettingsPage(parent=self.rotator_list_widget)
+        page.load(key, entry)
+        page.remove_requested.connect(self._remove_rotator_page)
+        self.rotator_pages.append(page)
+        self.rotator_list_layout.addWidget(page)
+        self._refresh_remove_buttons(self.rotator_pages)
+        if focus:
+            page.focus_name()
+            self.rotator_scrollarea.ensureWidgetVisible(page)
+        return page
+
+    def _append_cluster_page(self, key, entry, focus=False):
+        page = ClusterSettingsPage(parent=self.cluster_list_widget)
+        page.load(key, entry)
+        page.remove_requested.connect(self._remove_cluster_page)
+        self.cluster_pages.append(page)
+        self.cluster_list_layout.addWidget(page)
+        self._refresh_remove_buttons(self.cluster_pages)
+        if focus:
+            page.focus_name()
+            self.cluster_scrollarea.ensureWidgetVisible(page)
+        return page
+
+    @staticmethod
+    def _next_default_name(pages, prefix):
+        names = {page.display_name().casefold() for page in pages}
+        index = 1
+        while f"{prefix} {index}".casefold() in names:
+            index += 1
+        return f"{prefix} {index}"
+
+    def _add_radio(self):
+        name = self._next_default_name(self.radio_pages, "Radio")
+        keys = {page.key for page in self.radio_pages}
+        key = unique_key(keys, "radio")
+        self._append_radio_page(key, default_radio_entry(name), focus=True)
+
+    def _add_rotator(self):
+        name = self._next_default_name(self.rotator_pages, "Rotator")
+        keys = {page.key for page in self.rotator_pages}
+        key = unique_key(keys, "rotator")
+        self._append_rotator_page(key, default_rotator_entry(name), focus=True)
+
+    def _add_cluster(self):
+        name = self._next_default_name(self.cluster_pages, "Cluster")
+        keys = {page.key for page in self.cluster_pages}
+        key = unique_key(keys, "cluster")
+        self._append_cluster_page(key, default_cluster_entry(name), focus=True)
+
+    def _remove_page(self, pages, layout, page):
+        if len(pages) <= 1 or page not in pages:
+            return
+        pages.remove(page)
+        layout.removeWidget(page)
+        page.setParent(None)
+        page.deleteLater()
+        self._refresh_remove_buttons(pages)
+
+    def _remove_radio_page(self, page):
+        self._remove_page(self.radio_pages, self.radio_list_layout, page)
+
+    def _remove_rotator_page(self, page):
+        self._remove_page(self.rotator_pages, self.rotator_list_layout, page)
+
+    def _remove_cluster_page(self, page):
+        self._remove_page(self.cluster_pages, self.cluster_list_layout, page)
+
+    def _validation_error(self):
+        sections = (
+            (self.radio_pages, "Radio", self.radio_tab, self.radio_scrollarea),
+            (
+                self.rotator_pages,
+                "Rotator",
+                self.rotator_tab,
+                self.rotator_scrollarea,
+            ),
+            (
+                self.cluster_pages,
+                "Cluster",
+                self.cluster_tab,
+                self.cluster_scrollarea,
+            ),
+        )
+        for pages, label, tab, scroll_area in sections:
+            seen = set()
+            for page in pages:
+                name = page.display_name()
+                if not name:
+                    return (
+                        page,
+                        tab,
+                        scroll_area,
+                        f"{label} names must not be empty.",
+                    )
+                folded = name.casefold()
+                if folded in seen:
+                    return (
+                        page,
+                        tab,
+                        scroll_area,
+                        f"{label} names must be unique: {name!r}.",
+                    )
+                seen.add(folded)
+        return None
+
+    def _on_accept(self):
+        if self.save_changes():
+            self.accept()
 
     def save_changes(self):
         """
         Write preferences to json file.
         """
+        error = self._validation_error()
+        if error is not None:
+            page, tab, scroll_area, message = error
+            self.tabWidget.setCurrentWidget(tab)
+            scroll_area.ensureWidgetVisible(page)
+            page.focus_name()
+            QtWidgets.QMessageBox.warning(self, "Configuration Settings", message)
+            return False
+        self.preference[SECTION_RADIOS] = {
+            page.key: page.to_dict() for page in self.radio_pages
+        }
+        self.preference[SECTION_ROTATORS] = {
+            page.key: page.to_dict() for page in self.rotator_pages
+        }
+        self.preference[SECTION_CLUSTERS] = {
+            page.key: page.to_dict() for page in self.cluster_pages
+        }
+        normalize_preferences(self.preference)
         self.preference["useserver"] = self.connect_to_server.isChecked()
         self.preference["im_the_master"] = self.be_the_master.isChecked()
         self.preference["send_rtc_scores"] = self.send_rtc_scores.isChecked()
@@ -309,49 +667,17 @@ class Settings(QtWidgets.QDialog):
             self.esm_send_corrected_call.isChecked()
         )
 
-        self.preference["sounddevice"] = self.sounddevice.currentText()
         self.preference["useqrz"] = self.useqrz_radioButton.isChecked()
         # self.preference["usehamdb"] = self.usehamdb_radioButton.isChecked()
         self.preference["usehamqth"] = self.usehamqth_radioButton.isChecked()
         self.preference["lookupusername"] = self.lookup_user_name_field.text()
         self.preference["lookuppassword"] = self.lookup_password_field.text()
-        self.preference["CAT_ip"] = self.rigcontrolip_field.text()
-        try:
-            self.preference["CAT_port"] = int(self.rigcontrolport_field.text())
-        except ValueError:
-            ...
-        try:
-            self.preference["CAT_polldelta"] = int(self.catpoll_field.text())
-        except ValueError:
-            ...
-        self.preference["userigctld"] = self.userigctld_radioButton.isChecked()
-        self.preference["useflrig"] = self.useflrig_radioButton.isChecked()
-        self.preference["usetci"] = self.usetci_radioButton.isChecked()
-
-        self.preference["rotctld_address"] = self.rotctld_address.text()
-        try:
-            self.preference["rotctld_port"] = int(self.rotctld_port.text())
-        except ValueError:
-            self.preference["rotctld_port"] = 4533
-
-        self.preference["cwip"] = self.cwip_field.text()
-        try:
-            self.preference["cwport"] = int(self.cwport_field.text())
-        except ValueError:
-            self.preference["cwport"] = None
         cwpaddingchar_button = self.cwpaddingchar_group.checkedButton()
         self.preference["cwpaddingchar"] = (
             cwpaddingchar_button.text() if cwpaddingchar_button else "0"
         )
         self.preference["cwpaddinglength"] = self.cwpaddinglength_field.value()
         self.preference["cwstepping"] = self.cwstepping_field.value()
-        self.preference["cwtype"] = 0
-        if self.usecwdaemon_radioButton.isChecked():
-            self.preference["cwtype"] = 1
-        elif self.usepywinkeyer_radioButton.isChecked():
-            self.preference["cwtype"] = 2
-        elif self.usecwviacat_radioButton.isChecked():
-            self.preference["cwtype"] = 3
         cwsentrst_button = self.cwsentrst_group.checkedButton()
         self.preference["cwsentrst"] = (
             cwsentrst_button.text() if cwsentrst_button else "5NN"
@@ -389,15 +715,6 @@ class Settings(QtWidgets.QDialog):
         self.preference["n1mm_contactport"] = self.n1mm_contactport.text()
         self.preference["n1mm_lookupport"] = self.n1mm_lookupport.text()
         self.preference["n1mm_scoreport"] = self.n1mm_scoreport.text()
-        self.preference["cluster_server"] = self.cluster_server_field.text()
-        try:
-            self.preference["cluster_port"] = int(self.cluster_port_field.text())
-        except ValueError:
-            ...
-        self.preference["cluster_login"] = self.cluster_login_field.text()
-        self.preference["cluster_password"] = self.cluster_password_field.text()
-        self.preference["cluster_filter"] = self.cluster_filter.text()
-        self.preference["cluster_mode"] = self.cluster_mode.currentText()
         bandlist = []
         if self.activate_160m.isChecked():
             bandlist.append("160m")
@@ -440,3 +757,4 @@ class Settings(QtWidgets.QDialog):
         self.preference["bands"] = bandlist
         self.preference["language"] = self.language.currentData()
         Preferences.save()
+        return True

@@ -9,8 +9,20 @@ from PyQt6.QtWidgets import QApplication
 
 from not1mm.__main__ import MainWindow
 from not1mm.lib.cat_fake import FakeCAT
+from not1mm.lib.preferences import default_radio_entry
 from not1mm.lib.version import __version__
 from not1mm.radio import Radio
+
+
+def _fake_radio():
+    return Radio(
+        {
+            **default_radio_entry(),
+            "cat": "none",
+            "host": "127.0.0.1",
+            "port": 0,
+        }
+    )
 
 
 @pytest.fixture(scope="module")
@@ -65,11 +77,18 @@ class MainHarness:
     """Small harness borrowing MainWindow's VFO integration methods."""
 
     radio_state = MainWindow.radio_state
-    _vfo_memory_key = staticmethod(MainWindow._vfo_memory_key)
+    _vfo_memory_key = MainWindow._vfo_memory_key
 
     def __init__(self, radio):
         self.rig_control = radio
         self.vfo = radio.vfos
+        self.active_radio_key = None
+        self._radio_signature = None
+        self._cw_signature = None
+        self.vfo_window = None
+        self.cw = None
+        self.cw_speed = SimpleNamespace(values=[], setValue=lambda v: None)
+        self.voice_process = SimpleNamespace(sounddevice="default")
         self.pref = {
             "band_memory": {},
             "sandpqsy": False,
@@ -77,6 +96,8 @@ class MainHarness:
             "useserver": False,
             "current_op": "",
             "run_state": False,
+            "cw_speed": 20,
+            "radios": {"radio-1": default_radio_entry()},
         }
         self.contact = {}
         self.current_mode = ""
@@ -162,8 +183,21 @@ for _name in (
     "_on_active_vfo_bw_change",
     "_on_active_vfo_online",
     "_update_vfo_label",
+    "_radio_display_name",
     "_active_vfo",
     "_active_band_memory_key",
+    "_ensure_active_radio_key",
+    "_active_radio_entry",
+    "_radio_cw_type",
+    "_radio_sound_output",
+    "_stop_radio",
+    "_start_radio",
+    "_configure_cw",
+    "_apply_sound_output",
+    "_apply_active_radio",
+    "select_active_radio",
+    "select_active_vfo",
+    "_build_log_entry_menu",
     "update_band_memory",
     "get_band_memory",
 ):
@@ -171,7 +205,7 @@ for _name in (
 
 
 def _start_radio():
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.delta = 10
     harness = MainHarness(radio)
     radio.active_vfo_changed.connect(harness._on_active_vfo_changed)
@@ -187,7 +221,7 @@ def _start_radio():
 
 
 def test_radio_state_fallback_is_stable_until_a_vfo_is_selected(app):
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     harness = MainHarness(radio)
     first = harness.radio_state
     assert first is harness.radio_state
@@ -209,7 +243,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         harness.sandpfreq = 14000000
         titles = harness.titles
         harness.clears = 0
-        assert harness.vfo_label.text == "VFO A 14032.0 CW"
+        assert harness.vfo_label.text == "Radio 1 · VFO A · 14032.0 · CW"
 
         radio.set_vfo("21074000", "B")
         wait_until(lambda: b.freq == 21074000)
@@ -225,7 +259,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         assert harness.radio_state["vfoa"] == 21074000
         assert harness.contact["Band"] == b.logged_band == "21.0"
         assert harness.indicators[-1] == "15m"
-        assert harness.vfo_label.text == "VFO B 21074.0 LSB"
+        assert harness.vfo_label.text == "Radio 1 · VFO B · 21074.0 · LSB"
         assert harness.clears == 0
         assert titles + 1 == harness.titles
         assert "vfob" in harness.pref["band_memory"]
@@ -237,7 +271,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         assert harness.clears == 1
         assert harness.titles == titles + 1
         assert harness.contact["Band"] == "21.0"
-        assert harness.vfo_label.text == "VFO B 21200.0 LSB"
+        assert harness.vfo_label.text == "Radio 1 · VFO B · 21200.0 · LSB"
 
         harness._update_vfo_label(None)
         assert harness.vfo_label.text == ""
@@ -321,3 +355,177 @@ def test_window_title_falls_back_to_program_when_other_fields_are_empty():
     main = _title_main(contest="", station="", operator="", weather="")
     MainWindow.set_window_title(main)
     assert main.title == f"Not1MM v{__version__}"
+
+
+class FakeVfoWindow:
+    def __init__(self):
+        self.radios = []
+
+    def set_radio(self, radio):
+        self.radios.append(radio)
+
+
+def _start_two_radio_harness():
+    harness = MainHarness(_fake_radio())
+    harness.pref["radios"] = {
+        "radio-1": {
+            **default_radio_entry("Main Rig"),
+            "cat": "none",
+            "sound_output": "Speakers",
+            "cw_type": "cwdaemon",
+        },
+        "radio-2": {
+            **default_radio_entry("Backup Rig"),
+            "cat": "none",
+            "sound_output": "Headphones",
+            "cw_type": "none",
+        },
+    }
+    harness.vfo_window = FakeVfoWindow()
+    harness._apply_active_radio(force=True)
+    wait_until(
+        lambda: harness.rig_control is not None
+        and harness.rig_control.online
+        and len(harness.rig_control.vfos) == 2
+        and harness._bound_vfo is harness.rig_control.vfos[0]
+    )
+    return harness
+
+
+def test_switching_active_radio_rebinds_and_applies_per_radio_settings(app):
+    harness = _start_two_radio_harness()
+    try:
+        first_radio = harness.rig_control
+        assert harness.active_radio_key == "radio-1"
+        assert harness._radio_cw_type() == "cwdaemon"
+        assert harness.cw is not None and harness.cw.servertype == 1
+        assert harness._radio_sound_output() == "Speakers"
+        assert harness.voice_process.sounddevice == "Speakers"
+        assert harness.vfo_window.radios == [first_radio]
+
+        assert harness.select_active_radio("radio-2") is True
+        second_radio = harness.rig_control
+        assert second_radio is not first_radio
+        assert first_radio._thread is None
+        assert harness.active_radio_key == "radio-2"
+        assert harness._radio_cw_type() == "none"
+        assert harness.cw is None
+        assert harness._radio_sound_output() == "Headphones"
+        assert harness.voice_process.sounddevice == "Headphones"
+        assert harness.vfo_window.radios[-1] is second_radio
+        wait_until(
+            lambda: second_radio.online
+            and len(second_radio.vfos) == 2
+            and harness._bound_vfo is second_radio.vfos[0]
+        )
+        assert harness.radio_state is second_radio.vfos[0]
+        assert harness.vfo_label.text == "Backup Rig · VFO A · 14032.0 · CW"
+        harness.pref["radios"]["radio-2"]["name"] = "Renamed Backup"
+        harness._apply_active_radio()
+        assert harness.vfo_label.text == "Renamed Backup · VFO A · 14032.0 · CW"
+    finally:
+        harness._stop_radio()
+
+
+def test_band_memory_keys_are_radio_scoped_with_legacy_default(app):
+    harness = _start_two_radio_harness()
+    try:
+        radio_vfos = harness.rig_control.vfos
+        assert harness._vfo_memory_key(radio_vfos[0]) == "vfoa"
+        assert harness._vfo_memory_key(radio_vfos[1]) == "vfob"
+
+        harness.select_active_radio("radio-2")
+        wait_until(
+            lambda: harness.rig_control.online and len(harness.rig_control.vfos) == 2
+        )
+        second_vfos = harness.rig_control.vfos
+        assert harness._vfo_memory_key(second_vfos[0]) == "radio-2:vfoa"
+        assert harness._vfo_memory_key(second_vfos[1]) == "radio-2:vfob"
+    finally:
+        harness._stop_radio()
+
+
+def test_active_radio_reconciles_only_when_active_entry_changes(app):
+    harness = _start_two_radio_harness()
+    try:
+        first_radio = harness.rig_control
+        harness.pref["radios"]["radio-2"]["host"] = "other.example"
+        harness.pref["radios"]["radio-2"]["name"] = "Renamed Backup"
+        harness._apply_active_radio()
+        assert harness.rig_control is first_radio
+
+        harness.pref["radios"]["radio-1"]["name"] = "Renamed Main"
+        harness._apply_active_radio()
+        assert harness.rig_control is first_radio
+
+        harness.pref["radios"]["radio-1"]["sound_output"] = "USB Audio"
+        harness._apply_active_radio()
+        assert harness.rig_control is first_radio
+        assert harness.voice_process.sounddevice == "USB Audio"
+
+        harness.pref["radios"]["radio-1"]["port"] = 4599
+        harness._apply_active_radio()
+        assert harness.rig_control is not first_radio
+        wait_until(lambda: harness.rig_control.online)
+    finally:
+        harness._stop_radio()
+
+
+def test_removing_active_radio_falls_back_to_first_remaining(app):
+    harness = _start_two_radio_harness()
+    try:
+        del harness.pref["radios"]["radio-1"]
+        harness._apply_active_radio()
+        assert harness.active_radio_key == "radio-2"
+        assert harness.rig_control is not None
+        wait_until(lambda: harness.rig_control.online)
+        assert harness._radio_sound_output() == "Headphones"
+    finally:
+        harness._stop_radio()
+
+
+def test_log_entry_menu_selects_radio_and_vfo(app):
+    harness = _start_two_radio_harness()
+    try:
+        menu = harness._build_log_entry_menu()
+        radio_menu, vfo_menu = menu.actions()
+        assert radio_menu.text() == "Radio"
+        assert vfo_menu.text() == "VFO"
+        radio_actions = radio_menu.menu().actions()
+        assert [action.text() for action in radio_actions] == ["Main Rig", "Backup Rig"]
+        assert [action.isChecked() for action in radio_actions] == [True, False]
+
+        radio_actions[1].trigger()
+        wait_until(
+            lambda: harness.active_radio_key == "radio-2"
+            and harness.rig_control.online
+            and len(harness.rig_control.vfos) == 2
+        )
+        assert harness.rig_control.active_vfo.id == "A"
+
+        menu = harness._build_log_entry_menu()
+        radio_menu, vfo_menu = menu.actions()
+        assert [action.isChecked() for action in radio_menu.menu().actions()] == [
+            False,
+            True,
+        ]
+        vfo_actions = vfo_menu.menu().actions()
+        assert [action.text() for action in vfo_actions] == ["VFO A", "VFO B"]
+        assert [action.isChecked() for action in vfo_actions] == [True, False]
+
+        vfo_actions[1].trigger()
+        wait_until(lambda: harness.rig_control.active_vfo.id == "B")
+        assert harness._bound_vfo is harness.rig_control.vfos[1]
+    finally:
+        harness._stop_radio()
+
+
+def test_rediscovery_refreshes_vfo_label_without_frequency_change(app):
+    harness = _start_two_radio_harness()
+    try:
+        active = harness.rig_control.active_vfo
+        active.label = "Main"
+        harness._on_vfos_changed()
+        assert harness.vfo_label.text == "Main Rig · Main · 14032.0 · CW"
+    finally:
+        harness._stop_radio()

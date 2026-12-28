@@ -9,8 +9,21 @@ from PyQt6.QtCore import QThread
 from PyQt6.QtWidgets import QApplication
 
 from not1mm.lib.cat_fake import FakeCAT
+from not1mm.lib.preferences import default_radio_entry
 from not1mm.lib.vfo import VfoDescriptor
 from not1mm.radio import Radio
+
+
+def _fake_radio(*, cat_factory=None):
+    entry = {
+        **default_radio_entry(),
+        "cat": "none",
+        "host": "127.0.0.1",
+        "port": 0,
+    }
+    if cat_factory is not None:
+        return Radio(entry, cat_factory=cat_factory)
+    return Radio(entry)
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +60,7 @@ def running_radio(app, factory=None):
         created.append(cat)
         return cat
 
-    radio = Radio("fake", "127.0.0.1", 0, cat_factory=make_cat)
+    radio = _fake_radio(cat_factory=make_cat)
     radio.delta = 10
     radio.start()
     try:
@@ -59,7 +72,7 @@ def running_radio(app, factory=None):
 
 def test_discovery_populates_vfos_and_marks_them_online(app):
     changes = []
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     list_reference = radio.vfos
     radio.vfos_changed.connect(lambda: changes.append(True))
     radio.delta = 10
@@ -306,7 +319,7 @@ def test_rediscovery_retains_vfo_objects_and_connection(app):
 
 
 def test_stop_is_idempotent_and_ends_worker_thread(app):
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.delta = 10
     radio.start()
     wait_until(lambda: radio.online and len(radio.vfos) == 2)
@@ -330,7 +343,7 @@ def test_discovery_is_retried_while_cat_stays_online(app):
                 raise RuntimeError("radio still starting")
             return super().discover_vfos()
 
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.delta = 10
     created = []
     radio._cat_factory = (
@@ -356,7 +369,7 @@ def test_mode_list_failure_does_not_block_vfo_discovery(app):
         def get_mode_list(self):
             raise RuntimeError("mode query unavailable")
 
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.delta = 10
     radio._cat_factory = lambda _i, _h, _p: NoModesFake("127.0.0.1", 0)
     radio.start()
@@ -369,7 +382,7 @@ def test_mode_list_failure_does_not_block_vfo_discovery(app):
 
 
 def test_commands_before_active_vfo_are_applied_after_discovery(app):
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.delta = 10
     radio.set_vfo("21074000")
     radio.set_vfo("14200000")
@@ -389,7 +402,7 @@ def test_commands_before_active_vfo_are_applied_after_discovery(app):
 
 
 def test_stop_discards_pending_commands_when_worker_never_started(app):
-    radio = Radio("fake", "127.0.0.1", 0)
+    radio = _fake_radio()
     radio.set_vfo("14074000")
     radio.stop()
     radio.start()
@@ -553,3 +566,28 @@ def test_ptt_cache_tracks_commands_without_blocking(app):
         radio.ptt_off()
         assert radio.get_ptt() == "0"
         wait_until(lambda: created[0].fake_radio["ptt"] == "0")
+
+
+@pytest.mark.parametrize(
+    ("cat", "interface"),
+    [
+        ("rigctld", "rigctld"),
+        ("flrig", "flrig"),
+        ("tci", "tci"),
+        ("none", "fake"),
+        ("unknown", "fake"),
+    ],
+)
+def test_radio_init_maps_config_to_controller(cat, interface):
+    radio = Radio(
+        {
+            "cat": cat,
+            "host": "radio.local",
+            "port": 50001,
+            "poll_interval": 750,
+        }
+    )
+    assert radio.interface == interface
+    assert radio.host == "radio.local"
+    assert radio.port == 50001
+    assert radio.delta == 750

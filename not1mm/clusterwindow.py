@@ -19,7 +19,15 @@ from PyQt6.QtWidgets import QDockWidget, QMenu
 from not1mm import fsutils
 from not1mm.lib import theme
 from not1mm.lib.i18n import load_ui
-from not1mm.lib.preferences import Preferences
+from not1mm.lib.preferences import (
+    Preferences,
+    SECTION_CLUSTERS,
+    cluster_display_name,
+    cluster_entry,
+    default_cluster_entry,
+    get_entries,
+    resolve_cluster_key,
+)
 from not1mm.lib.spots import (
     SPOTS_LEVEL,
     SpotLineData,
@@ -55,7 +63,14 @@ class ClusterWindow(QDockWidget):
     message = pyqtSignal(dict)
     clusterwindow_closed = pyqtSignal()
 
-    def __init__(self, action, spots, dark: bool = False):
+    def __init__(
+        self,
+        action,
+        spots,
+        dark: bool = False,
+        pref=None,
+        selected_key=None,
+    ):
         super().__init__()
         self.action = action
         self.spots = spots
@@ -63,7 +78,10 @@ class ClusterWindow(QDockWidget):
         self.login_done = False
 
         self.clustertype = "unknown"
-        self.pref = Preferences.data()
+        self.pref = Preferences.data() if pref is None else pref
+        self.connected = False
+        self._connection_snapshot = None
+        self.selected_key = resolve_cluster_key(self.pref, selected_key)
         load_ui(self, fsutils.APP_DATA_PATH / "clusterwindow.ui")
         self.setObjectName("cluster-window")
         self.clusterOutput.document().setMaximumBlockCount(1000)
@@ -75,19 +93,73 @@ class ClusterWindow(QDockWidget):
         self.connectButton.clicked.connect(self.cluster_connect)
         self.fontSizeMinus.clicked.connect(lambda: self._change_font_size(-1))
         self.fontSizePlus.clicked.connect(lambda: self._change_font_size(+1))
+        self.selected_cluster.currentIndexChanged.connect(
+            self._selected_cluster_changed
+        )
+        self._rebuild_cluster_combo()
+        self._update_title()
 
         font = self.clusterOutput.font()
         font.setPointSize(self.pref.get("cluster_font_size", 10))
         self.clusterOutput.setFont(font)
 
         # wire up the socket
-        self.connected = False
         self.socket = QtNetwork.QTcpSocket()
         self.test_for_data = self.socket.bytesAvailable
         self.socket.readyRead.connect(self.cluster_receive)
         self.socket.connected.connect(self.cluster_maybeconnected)
         self.socket.disconnected.connect(self.cluster_disconnected)
         self.socket.errorOccurred.connect(self.cluster_socket_error)
+
+    def _cluster_entries(self) -> dict:
+        entries = get_entries(self.pref, SECTION_CLUSTERS)
+        if entries:
+            return entries
+        return {"cluster-1": default_cluster_entry()}
+
+    def _rebuild_cluster_combo(self) -> None:
+        entries = dict(self._cluster_entries())
+        if self.connected and self._connection_snapshot is not None:
+            name = self._connection_snapshot.get("name") or self.selected_key
+            entries[self.selected_key] = {
+                **entries.get(self.selected_key, {}),
+                **self._connection_snapshot,
+                "name": name,
+            }
+        elif self.selected_key not in entries:
+            self.selected_key = resolve_cluster_key(self.pref, self.selected_key)
+        self.selected_cluster.blockSignals(True)
+        self.selected_cluster.clear()
+        for key, entry in entries.items():
+            name = str(entry.get("name", "") or key)
+            self.selected_cluster.addItem(name, key)
+        index = self.selected_cluster.findData(self.selected_key)
+        if index != -1:
+            self.selected_cluster.setCurrentIndex(index)
+        self.selected_cluster.blockSignals(False)
+        self.selected_cluster.setEnabled(not self.connected)
+
+    def _selected_cluster_changed(self, index: int) -> None:
+        if self.connected:
+            return
+        key = self.selected_cluster.itemData(index)
+        if key in self._cluster_entries():
+            self.selected_key = key
+            self._update_title()
+
+    def _update_title(self) -> None:
+        if self.connected and self._connection_snapshot is not None:
+            name = str(self._connection_snapshot.get("name", "") or self.selected_key)
+        else:
+            name = cluster_display_name(self.pref, self.selected_key)
+        self.setWindowTitle(f"Cluster: {name}")
+
+    def refresh_config(self) -> None:
+        """Reload configured clusters, preserving the selected/connected key."""
+        if not self.connected:
+            self.selected_key = resolve_cluster_key(self.pref, self.selected_key)
+        self._rebuild_cluster_combo()
+        self._update_title()
 
     def append_message(
         self,
@@ -182,21 +254,24 @@ class ClusterWindow(QDockWidget):
         Preferences.save()
 
     def cluster_connect(self):
-        """Connect to the cluster."""
+        """Connect to the selected cluster."""
         if self.connected is True:
             self.close_cluster()
             return
-        server = self.pref.get("cluster_server", "dxc.nc7j.com")
-        port = self.pref.get("cluster_port", 7373)
+        entry = cluster_entry(self.pref, self.selected_key)
+        self._connection_snapshot = entry
+        server = entry["host"]
+        port = entry["port"]
         logger.info(f"connecting to dx cluster {server} {port}")
         self.socket.connectToHost(server, port)
         self.login_done = False
         self.test_for_data = self.socket.bytesAvailable
-        self.setWindowTitle(f"Cluster: {server}")
+        self.connected = True
+        self.selected_cluster.setEnabled(False)
+        self._update_title()
         time = datetime.now(UTC).strftime("%H:%M")
         self.append_message(f"[{time}] Connecting.")
         self.connectButton.setText("Connecting")
-        self.connected = True
 
     def cluster_maybeconnected(self) -> None:
         """Update visual state of the connect button."""
@@ -206,20 +281,24 @@ class ClusterWindow(QDockWidget):
         """Oopsie"""
         logger.warning(f"Socket error: {self.socket.errorString()}")
 
-    def cluster_disconnected(self) -> None:
-        """Called when socket is disconnected."""
+    def _set_disconnected(self) -> None:
         self.connected = False
         self.login_done = False
-        self.setWindowTitle("Cluster")
+        self._connection_snapshot = None
+        self.connectButton.setText("Connect")
+        self.refresh_config()
+
+    def cluster_disconnected(self) -> None:
+        """Called when socket is disconnected."""
+        self._set_disconnected()
         time = datetime.now(UTC).strftime("%H:%M")
         self.append_message(f"[{time}] Disconnected.")
-        self.connectButton.setText("Connect")
 
     def close_cluster(self) -> None:
         """Close socket connection"""
         if self.socket and self.socket.isOpen():
             self.socket.close()
-            self.connected = False
+        self._set_disconnected()
 
     def cluster_send(self, cmd: str) -> None:
         """Send a command to the cluster."""
@@ -263,25 +342,24 @@ class ClusterWindow(QDockWidget):
                 if "dxspider" in data.lower():
                     self.clustertype = "dxspider"
 
+                snapshot = self._connection_snapshot or cluster_entry(
+                    self.pref, self.selected_key
+                )
                 if data.lower().startswith(("login:", "call:", "callsign:")):
-                    login = self.pref.get("cluster_login", "") or self.pref.get(
-                        "current_op", ""
-                    )
+                    login = snapshot.get("login", "") or self.pref.get("current_op", "")
                     self.cluster_send(login)
 
                 if data.lower().startswith("password:"):
-                    self.cluster_send(self.pref.get("cluster_password", ""))
+                    self.cluster_send(snapshot.get("password", ""))
 
                 if data.lower().startswith("hello"):
                     self.test_for_data = self.socket.canReadLine
                     self.connectButton.setText("Connected")
-                    self.cluster_send(self.pref.get("cluster_filter", ""))
+                    self.cluster_send(snapshot.get("filter", ""))
 
                     if self.clustertype == "ar-cluster":
                         self.cluster_send("set dx extension Section")
-                        self.cluster_send(
-                            "set dx mode " + self.pref.get("cluster_mode", "OPEN")
-                        )
+                        self.cluster_send("set dx mode " + snapshot.get("mode", "OPEN"))
                         self.cluster_send("sh wwv 1")
                     else:
                         self.cluster_send("show/wwv 1")

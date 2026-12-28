@@ -114,7 +114,15 @@ from not1mm.lib.modes import adif_mode_pair, normalize_mode
 from not1mm.lib.multicast import Multicast
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.new_contest import NewContest
-from not1mm.lib.preferences import Preferences
+from not1mm.lib.preferences import (
+    Preferences,
+    SECTION_RADIOS,
+    get_entries,
+    radio_display_name,
+    radio_entry,
+    resolve_radio_key,
+    vfo_memory_key,
+)
 from not1mm.lib.select_contest import SelectContest
 from not1mm.lib.settings import Settings
 from not1mm.lib.spots import Spots
@@ -267,6 +275,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
     main_window_closing = False
     rig_control = None
+    active_radio_key = None
+    _radio_signature = None
+    _cw_signature = None
     log_window = None
     check_window = None
     bandmap_window = None
@@ -886,7 +897,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.radio_housekeeping_timer = QtCore.QTimer(self)
         self.radio_housekeeping_timer.timeout.connect(self._radio_housekeeping)
         self.radio_housekeeping_timer.start(
-            max(50, int(self.pref.get("CAT_polldelta", 555)))
+            max(50, int(self._active_radio_entry()["poll_interval"]))
         )
         self.apply_preferences()
 
@@ -903,7 +914,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.voice_process.ptt_on.connect(self.ptt_on)
         self.voice_process.ptt_off.connect(self.ptt_off)
         self.voice_process.data_path = fsutils.USER_DATA_PATH
-        self.voice_process.sounddevice = self.pref.get("sounddevice", "default")
+        self.voice_process.sounddevice = self._radio_sound_output()
         self.voice_thread.start()
 
         self.station = self.database.fetch_station()
@@ -1031,8 +1042,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.rotator_window = RotatorWindow(
             self.actionRotator,
-            host=self.pref.get("rotctld_address", "127.0.0.1"),
-            port=self.pref.get("rotctld_port", 4533),
+            self.pref,
         )
 
         self.rotator_window.setObjectName("rotator-window")
@@ -1062,7 +1072,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_window.logwindow_closed.connect(self.launch_log_window)
 
         self.cluster_window = ClusterWindow(
-            self.actionCluster, spots=self.spots, dark=theme.is_it_dark()
+            self.actionCluster,
+            spots=self.spots,
+            dark=theme.is_it_dark(),
+            pref=self.pref,
         )
         self.cluster_window.setObjectName("cluster-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -1764,7 +1777,7 @@ class MainWindow(QtWidgets.QMainWindow):
             # self.send_backspace()
             self.oldtext = newtext
             return
-        if self.pref.get("cwtype") == 3 and self.rig_control is not None:
+        if self._radio_cw_type() == "cat" and self.rig_control is not None:
             self.rig_control.sendcw(newtext[len(self.oldtext) :])
         elif self.cw is not None:
             self.cw.sendcw(newtext[len(self.oldtext) :])
@@ -1821,11 +1834,207 @@ class MainWindow(QtWidgets.QMainWindow):
             return None
         return getattr(radio, "active_vfo", None)
 
-    @staticmethod
-    def _vfo_memory_key(vfo) -> str:
-        if vfo is None:
-            return "vfoa"
-        return f"vfo{str(vfo.id).lower()}"
+    def _ensure_active_radio_key(self) -> str:
+        """Return the configured active radio key, falling back to the first."""
+        self.active_radio_key = resolve_radio_key(
+            self.pref, getattr(self, "active_radio_key", None)
+        )
+        return self.active_radio_key
+
+    def _active_radio_entry(self) -> dict:
+        """Return the normalized configuration entry of the active radio."""
+        key = self._ensure_active_radio_key()
+        return radio_entry(self.pref, key)
+
+    def _radio_cw_type(self) -> str:
+        """Return the active radio's CW keying method."""
+        return self._active_radio_entry().get("cw_type", "none")
+
+    def _radio_sound_output(self) -> str:
+        """Return the active radio's output sound device name."""
+        return self._active_radio_entry().get("sound_output", "default")
+
+    def _stop_radio(self) -> None:
+        """Unbind and stop the current active radio controller."""
+        self._unbind_active_vfo()
+        radio = self.rig_control
+        if radio is not None:
+            for signal, slot in (
+                (radio.active_vfo_changed, self._on_active_vfo_changed),
+                (radio.vfos_changed, self._on_vfos_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    ...
+            try:
+                radio.stop()
+            except (RuntimeError, AttributeError):
+                ...
+        self.rig_control = None
+        self.vfo = []
+        self._update_vfo_label(None)
+        self._active_vfo_band = None
+
+    def _start_radio(self, entry: dict) -> None:
+        """Create and start the active radio controller and CAT worker."""
+        self.rig_control = Radio(entry)
+        self.vfo = self.rig_control.vfos
+        self.rig_control.active_vfo_changed.connect(self._on_active_vfo_changed)
+        self.rig_control.vfos_changed.connect(self._on_vfos_changed)
+        timer = getattr(self, "radio_housekeeping_timer", None)
+        if timer is not None:
+            timer.setInterval(max(50, int(entry["poll_interval"])))
+        self.rig_control.start()
+        vfo_window = getattr(self, "vfo_window", None)
+        if vfo_window is not None:
+            vfo_window.set_radio(self.rig_control)
+
+    def _configure_cw(self, entry: dict) -> None:
+        """Create or replace the CW interface from a radio entry if changed."""
+        cw_type = entry.get("cw_type", "none")
+        cw_host = entry.get("cw_host", "localhost")
+        cw_port = int(entry.get("cw_port", 6789))
+        signature = (cw_type, cw_host, cw_port)
+        if signature == self._cw_signature:
+            return
+        speed = int(self.pref.get("cw_speed", 20))
+        if cw_type in ("cwdaemon", "winkeyer", "cat"):
+            self.cw = CW(entry, speed)
+            cw_speed = getattr(self, "cw_speed", None)
+            if cw_speed is not None:
+                cw_speed.setValue(speed)
+        else:
+            self.cw = None
+        self._cw_signature = signature
+
+    def _apply_sound_output(self, entry: dict) -> None:
+        """Apply the active radio's output sound device to voice keying."""
+        voice = getattr(self, "voice_process", None)
+        if voice is not None:
+            voice.sounddevice = entry.get("sound_output", "default")
+
+    def _apply_active_radio(self, force: bool = False) -> None:
+        """Start or reconfigure the active radio as needed."""
+        key = self._ensure_active_radio_key()
+        entry = self._active_radio_entry()
+        signature = (
+            key,
+            entry["cat"],
+            entry["host"],
+            entry["port"],
+            entry["poll_interval"],
+        )
+        if force or self.rig_control is None or signature != self._radio_signature:
+            self._stop_radio()
+            self._start_radio(entry)
+            self._radio_signature = signature
+        else:
+            timer = getattr(self, "radio_housekeeping_timer", None)
+            if timer is not None:
+                timer.setInterval(max(50, int(entry["poll_interval"])))
+        self._configure_cw(entry)
+        self._apply_sound_output(entry)
+        self._update_vfo_label(self._active_vfo())
+
+    def select_active_radio(self, key: str) -> bool:
+        """Switch the active radio to the configured radio with *key*."""
+        radios = get_entries(self.pref, SECTION_RADIOS)
+        if key not in radios:
+            return False
+        if key == getattr(self, "active_radio_key", None) and self.rig_control:
+            return True
+        self.active_radio_key = key
+        self._apply_active_radio(force=True)
+        return True
+
+    def select_active_vfo(self, vfo_id: str) -> bool:
+        """Select a discovered VFO on the active radio as the main input."""
+        radio = self.rig_control
+        if radio is None:
+            return False
+        if not any(vfo.id == vfo_id for vfo in radio.vfos):
+            return False
+        radio.select_vfo(vfo_id)
+        return True
+
+    def _build_log_entry_menu(self) -> QtWidgets.QMenu:
+        """Build the log-entry context menu for radio and VFO selection."""
+        parent = self if isinstance(self, QtWidgets.QWidget) else None
+        menu = QtWidgets.QMenu(parent)
+        radio_menu = menu.addMenu("Radio")
+        radios = get_entries(self.pref, SECTION_RADIOS)
+        active_key = self._ensure_active_radio_key()
+        for key, entry in radios.items():
+            name = str(entry.get("name", "") or key)
+            action = radio_menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(key == active_key)
+            action.triggered.connect(
+                lambda _checked=False, radio_key=key: self.select_active_radio(
+                    radio_key
+                )
+            )
+        if not radios:
+            action = radio_menu.addAction("No radios configured")
+            action.setEnabled(False)
+
+        vfo_menu = menu.addMenu("VFO")
+        vfos = list(getattr(self.rig_control, "vfos", ()) or ())
+        active_vfo = getattr(self.rig_control, "active_vfo", None)
+        for vfo in vfos:
+            action = vfo_menu.addAction(vfo.label)
+            action.setCheckable(True)
+            action.setChecked(vfo is active_vfo)
+            action.triggered.connect(
+                lambda _checked=False, vfo_id=vfo.id: self.select_active_vfo(vfo_id)
+            )
+        if not vfos:
+            action = vfo_menu.addAction("No VFOs discovered")
+            action.setEnabled(False)
+        return menu
+
+    def _show_log_entry_menu(self, global_pos) -> None:
+        menu = self._build_log_entry_menu()
+        menu.exec(global_pos)
+        menu.deleteLater()
+
+    def _log_entry_context_menu_requested(self, pos) -> None:
+        widget = self.sender()
+        if isinstance(widget, QtWidgets.QWidget):
+            global_pos = widget.mapToGlobal(pos)
+        else:
+            global_pos = self.mapToGlobal(pos)
+        self._show_log_entry_menu(global_pos)
+
+    def _install_log_entry_context_menu(self) -> None:
+        widgets = [
+            self,
+            getattr(self, "centralwidget", None),
+            getattr(self, "callsign", None),
+            *self.extra_edits(),
+        ]
+        for widget in widgets:
+            if widget is None:
+                continue
+            widget.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
+            try:
+                widget.customContextMenuRequested.disconnect(
+                    self._log_entry_context_menu_requested
+                )
+            except (TypeError, RuntimeError):
+                ...
+            widget.customContextMenuRequested.connect(
+                self._log_entry_context_menu_requested
+            )
+
+    def _vfo_memory_key(self, vfo) -> str:
+        """Return the band-memory key, scoped to the active radio."""
+        return vfo_memory_key(
+            self.pref,
+            getattr(self, "active_radio_key", None),
+            None if vfo is None else vfo.id,
+        )
 
     def _active_band_memory_key(self) -> str:
         return self._vfo_memory_key(self._active_vfo())
@@ -2062,11 +2271,11 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        self.configuration_dialog.save_changes()
+        # The dialog saved its configuration on accept.
         Preferences.save()
         # logger.debug("%s", f"{self.pref}")
         self.apply_preferences()
-        self.voice_process.sounddevice = self.pref.get("sounddevice", "default")
+        self.voice_process.sounddevice = self._radio_sound_output()
 
         if self.pref.get("language", "en_US") != self.previous_language:
             install_language(app, self.pref.get("language", "en_US"))
@@ -3057,7 +3266,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.cw.sendcw(f"\x1b2{self.cw.speed}")
         if self.cw.servertype == 2:
             self.cw.set_winkeyer_speed(self.cw.speed)
-        if self.rig_control and self.pref.get("cwtype") == 3:
+        if self.rig_control and self._radio_cw_type() == "cat":
             self.rig_control.set_cw_speed(self.cw.speed)
 
     def stop_cw(self) -> None:
@@ -3075,7 +3284,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if (
             self.rig_control
             and self.rig_control.online
-            and self.pref.get("cwtype") == 3
+            and self._radio_cw_type() == "cat"
         ):
             self.rig_control.stopcw()
 
@@ -3296,6 +3505,7 @@ class MainWindow(QtWidgets.QMainWindow):
             edit.cursorPositionChanged.connect(self.check_esm)
             edit.textEdited.connect(self.entry_field_changed)
             edit.installEventFilter(self)
+        self._install_log_entry_context_menu()
 
     def _sync_callsign_widgets(self) -> None:
         """Point the window and the .ui form at the callsign Fields built.
@@ -3391,18 +3601,27 @@ class MainWindow(QtWidgets.QMainWindow):
             self.no_focus_dock_tabs()
         return super().event(event)
 
+    def _radio_display_name(self) -> str:
+        """Return the display name of the active radio."""
+        key = self._ensure_active_radio_key()
+        return radio_display_name(self.pref, key)
+
     def _update_vfo_label(self, vfo) -> None:
-        """Show the active VFO's label, frequency in kHz and mode."""
+        """Show radio name, VFO label, frequency in kHz and mode."""
         label = getattr(self, "vfo_label", None)
         if label is None:
             return
         if vfo is None or vfo.freq <= 0:
             label.setText("")
             return
-        text = f"{vfo.label} {vfo.freq / 1000:.1f}"
+        parts = [
+            self._radio_display_name(),
+            str(vfo.label),
+            f"{vfo.freq / 1000:.1f}",
+        ]
         if vfo.mode:
-            text += f" {vfo.mode}"
-        label.setText(text)
+            parts.append(str(vfo.mode))
+        label.setText(" · ".join(parts))
 
     def set_window_title(self) -> None:
         """
@@ -4130,9 +4349,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if function_key is self.F1 and self.pref["run_state"]:
             self.mark_cq()
         if self._is_phone_mode():
-            self.voice_output_available = has_output_device(
-                self.pref.get("sounddevice", "default")
-            )
+            self.voice_output_available = has_output_device(self._radio_sound_output())
             if not self.voice_output_available:
                 self.show_CW_macros()
                 logger.warning("No available output sound device for voice keying.")
@@ -4162,11 +4379,11 @@ class MainWindow(QtWidgets.QMainWindow):
             macro_contests = self.process_macro(function_key.toolTip())
             if macro_contests == "":
                 return
-            if self.pref.get("cwtype") == 3 and self.rig_control is not None:
+            if self._radio_cw_type() == "cat" and self.rig_control is not None:
                 self.rig_control.sendcw(macro_contests + " ")
                 return
             self.cw.sendcw(macro_contests + " ")
-            if self.pref.get("cwtype") == 2:
+            if self._radio_cw_type() == "winkeyer":
                 # I put this back in 'cause no one will know to update winkeyerserial.
                 time.sleep(0.2)
 
@@ -4275,84 +4492,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.rtc_thread.start()
             self.rtc_service.rtc_callback.connect(self.rtc_response)
 
-        self._unbind_active_vfo()
-        try:
-            if self.rig_control is not None:
-                self.rig_control.stop()
-        except (RuntimeError, AttributeError):
-            ...
-
-        self._update_vfo_label(None)
-        self.rig_control = None
-        self._active_vfo_band = None
         self.fldigi_util = FlDigi_Comm()
-
-        if self.pref.get("useflrig", False) is True:
-            logger.debug(
-                "Using flrig: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "flrig",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 12345)),
-            )
-
-        elif self.pref.get("userigctld", False) is True:
-            logger.debug(
-                "Using rigctld: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "rigctld",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 4532)),
-            )
-
-        elif self.pref.get("usetci", False) is True:
-            logger.debug(
-                "Using TCI: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "tci",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 50001)),
-            )
-
-        else:
-            self.rig_control = Radio(
-                "fake",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 0000)),
-            )
-        self.rig_control.delta = int(self.pref.get("CAT_polldelta", 555))
-        self.vfo = self.rig_control.vfos
-        self.rig_control.active_vfo_changed.connect(self._on_active_vfo_changed)
-        self.rig_control.vfos_changed.connect(self._on_vfos_changed)
-        if hasattr(self, "radio_housekeeping_timer"):
-            self.radio_housekeeping_timer.setInterval(
-                max(50, int(self.pref.get("CAT_polldelta", 555)))
-            )
-        self.rig_control.start()
-        if self.vfo_window is not None:
-            self.vfo_window.set_radio(self.rig_control)
-
-        self.cw = None
-        if (
-            self.pref.get("cwport")
-            and self.pref.get("cwip")
-            and self.pref.get("cwtype")
-        ):
-            self.cw = CW(
-                int(self.pref.get("cwtype")),
-                self.pref.get("cwip"),
-                int(self.pref.get("cwport")),
-            )
-            self.cw_speed.setValue(int(self.pref.get("cw_speed", 20)))
-            self.cw.speed = int(self.pref.get("cw_speed", 20))
-            if self.cw.servertype == 2:
-                self.cw.set_winkeyer_speed(int(self.pref.get("cw_speed", 20)))
+        self._apply_active_radio()
 
         self.n1mm = None
         if self.pref.get("send_n1mm_packets", False):
@@ -4443,13 +4584,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.server_icon.hide()
 
         if isinstance(self.rotator_window, RotatorWindow):
-            self.rotator_window.set_host_port(
-                host=self.pref.get(
-                    "rotctld_address",
-                    "127.0.0.1",
-                ),
-                port=self.pref.get("rotctld_port", 4533),
-            )
+            self.rotator_window.refresh_config()
+        if isinstance(self.cluster_window, ClusterWindow):
+            self.cluster_window.refresh_config()
 
         # widgets outside the settings window
         sync_vfos = self.pref.get("synchronize_vfos", False)
@@ -4489,9 +4626,7 @@ class MainWindow(QtWidgets.QMainWindow):
         -------
         None
         """
-        self.voice_output_available = has_output_device(
-            self.pref.get("sounddevice", "default")
-        )
+        self.voice_output_available = has_output_device(self._radio_sound_output())
         is_phone_mode = self._is_phone_mode()
         hide_for_missing_audio = is_phone_mode and not self.voice_output_available
 
@@ -4765,7 +4900,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.rig_control:
                 if self.rig_control.online:
                     self.rig_control.set_mode(self.rig_control.last_cw_mode)
-                    if self.pref.get("cwtype") == 3 and self.rig_control is not None:
+                    if self._radio_cw_type() == "cat" and self.rig_control is not None:
                         self.cwspeed_spinbox_changed()
                         self.rig_control.set_cw_send(True)
             else:
@@ -5247,6 +5382,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _on_vfos_changed(self) -> None:
         if self.rig_control is not None:
             self.vfo = self.rig_control.vfos
+        self._update_vfo_label(self._active_vfo())
 
     def _on_active_vfo_changed(self, _old, new) -> None:
         self._unbind_active_vfo()
@@ -5309,6 +5445,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 vfo.mode,
                 vfo.bw,
             )
+            self._update_vfo_label(vfo)
             self.set_window_title()
             if self.n1mm:
                 freq = str(vfo.freq)
@@ -5394,6 +5531,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if vfo is None or vfo is not self._bound_vfo:
             return
         self._update_radio_icon(vfo)
+        self._update_vfo_label(vfo)
 
     def setup_language_menu(self) -> None:
         """Populate the Language menu with one checkable action per language."""
