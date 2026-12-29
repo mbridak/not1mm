@@ -85,29 +85,29 @@ class Contest(ContestBase):
             return None
         return super().mult_value(slot, contact)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the sent exchange and the station's last DOK."""
-        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill = super().prefill_contact(call, band, mode, fields, entry=entry)
         prefill["NR"] = str(fields.get("NR", "") or "")
         return prefill
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received DOK from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

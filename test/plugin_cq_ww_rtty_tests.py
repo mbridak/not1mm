@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases
+from contest_harness import ContestHarness, DummyProgress, EntryFacade, discover_cases
 
 from not1mm.lib import contact_info, plugin_common
 from not1mm.lib.contest import load_contest
@@ -139,8 +139,9 @@ def test_a_dx_contact_logs_no_qth():
         database=SimpleNamespace(mult_key_exists=lambda *a, **k: {"count": 1}),
         contest_settings={"SentExchange": "14"},
     )
-    contest.set_contact_vars(contest.parent.contact, contest.parent.fields)
-    contest.fill_fixed_sent_exchange(contest.parent.contact, contest.parent.fields)
+    entry = SimpleNamespace(fields=contest.parent.fields)
+    contest.set_contact_vars(contest.parent.contact, entry)
+    contest.fill_fixed_sent_exchange(contest.parent.contact, entry)
     assert contest.parent.contact["ZN"] == "15"
     assert contest.parent.contact["Exchange1"] == ""
     assert contest.parent.contact["SentNr"] == "14 DX"
@@ -159,8 +160,9 @@ def test_a_wve_contact_logs_its_qth():
         database=SimpleNamespace(mult_key_exists=lambda *a, **k: {"count": 1}),
         contest_settings={"SentExchange": "5 CA"},
     )
-    contest.set_contact_vars(contest.parent.contact, contest.parent.fields)
-    contest.fill_fixed_sent_exchange(contest.parent.contact, contest.parent.fields)
+    entry = SimpleNamespace(fields=contest.parent.fields)
+    contest.set_contact_vars(contest.parent.contact, entry)
+    contest.fill_fixed_sent_exchange(contest.parent.contact, entry)
     assert contest.parent.contact["Exchange1"] == "CT"
     assert contest.parent.contact["SentNr"] == "5 CA"
 
@@ -218,7 +220,7 @@ def test_set_contact_vars_marks_the_three_multipliers(k6gte):
     k6gte.fields.RCVText.setText("599")
     k6gte.fields.Exchange1Text.setText("4")
     k6gte.fields.SectText.setText("mn")
-    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.fields)
+    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.entry)
     _mark(k6gte.contest, k6gte.contact)
     assert k6gte.contact["Exchange1"] == "MN"
     assert [k6gte.contact[f"IsMultiplier{i}"] for i in (1, 2, 3)] == [1, 1, 1]
@@ -235,7 +237,7 @@ def test_outside_wve_only_the_zone_and_country_are_marked(k6gte):
     k6gte.fields.RCVText.setText("599")
     k6gte.fields.Exchange1Text.setText("14")
     k6gte.fields.SectText.setText("")
-    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.fields)
+    k6gte.contest.set_contact_vars(k6gte.contact, k6gte.entry)
     _mark(k6gte.contest, k6gte.contact)
     assert k6gte.contact["Exchange1"] == ""
     assert [k6gte.contact[f"IsMultiplier{i}"] for i in (1, 2, 3)] == [1, 1, 0]

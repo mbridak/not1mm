@@ -296,10 +296,10 @@ class Contest(ContestBase):
             "hq_station": hq_station,
         }
 
-    def bonus_count_before_me(self, contact=None) -> int:
+    def bonus_count_before_me(self, contact=None, entry=None) -> int:
         """Earlier contacts on this band that earned a Commonwealth bonus."""
         if contact is None:
-            contact = self.parent.contact
+            contact = entry.contact if entry is not None else {}
         band = float(contact.get("Band", 0))
         time_stamp = contact.get("TS", "")
         query = (
@@ -321,7 +321,7 @@ class Contest(ContestBase):
         else:
             contact["IsMultiplier2"] = 0
 
-    def prepare_contact(self, contact):
+    def prepare_contact(self, contact, entry):
         """Set the bonus flag before scoring so points() can count it."""
         self._mark_bonus(contact)
 

@@ -105,11 +105,11 @@ class Contest(ContestBase):
         """The station type sets the points."""
         return STATION_POINTS.get(str(contact.get("NR", "")).upper(), 0)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports and the station type; this contest marks no multipliers."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["NR"] = fields.Exchange1Text.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["NR"] = entry.fields.Exchange1Text.text()
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""
@@ -120,8 +120,8 @@ class Contest(ContestBase):
         points = int(result.get("Points") or 0) if result is not None else 0
         return points * (1 + self.show_mults())
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Not used: this contest has no call history entry."""
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Not used: this contest has no call history entry."""

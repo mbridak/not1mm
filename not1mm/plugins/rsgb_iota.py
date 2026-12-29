@@ -61,11 +61,11 @@ class Contest(ContestBase):
             return None
         return convert_iota_number(exchange[1])
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Store the exchange with the IOTA number in its Cabrillo form."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        their_exchange = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        their_exchange = entry.fields.RcvNrText.text()
         contact["NR"] = convert_iota_number(their_exchange)
         their_exchange = their_exchange.split()
         if len(their_exchange) == 2:
@@ -73,12 +73,12 @@ class Contest(ContestBase):
                 f"{their_exchange[0]} "
                 f"{convert_iota_number(their_exchange[1]).replace('-', '')}"
             )
-        contact["SentNr"] = fields.SntNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the setup's value, with `#` replaced by the serial."""
         exch = str(self.parent.contest_settings.get("SentExchange", 0))
-        return {"SentNr": exch.replace("#", self.sent_serial())}
+        return {"SentNr": exch.replace("#", self.sent_serial(entry))}
 
     def points(self, contact):
         """Island-to-island 15, island-to-world 5, world-to-island 15, rest 2."""
@@ -149,23 +149,23 @@ class Contest(ContestBase):
             f"{nr}"
         )
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Fill the history line from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Sect', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Populate the exchange field from past QSO information."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Sect', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Sect', '')}")

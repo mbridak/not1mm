@@ -271,11 +271,11 @@ input each county separated by a '/'.
             return 0
         return points_for_qso(contact.get("Mode", ""), False)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The serials and the exchange, then the multiplier."""
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
-        contact["Exchange1"] = normalize_exchange(fields.Exchange1Text.text())
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
+        contact["Exchange1"] = normalize_exchange(entry.fields.Exchange1Text.text())
 
     def is_new_mult(self, slot: int, contact) -> int:
         """Look up the mapped exchange key in the existing log."""
@@ -327,9 +327,9 @@ input each county separated by a '/'.
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def cabrillo_qso_lines(self, contact):
         """One line per county pair, for a contact on a county line."""
@@ -368,20 +368,20 @@ input each county separated by a '/'.
                 )
         return lines
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the exchange from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
-        if result and parent.fields.Exchange1Text.text() == "":
-            parent.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
+        result = parent.database.fetch_call_history(entry.callsign.text())
+        if result and entry.fields.Exchange1Text.text() == "":
+            entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")

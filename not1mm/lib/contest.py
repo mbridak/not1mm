@@ -339,7 +339,14 @@ RTC_MULT_TYPES = {
 
 
 def dupe_result(
-    database, dupe_type: int, call: str, band, mode: str, specific=None, contact=None
+    database,
+    dupe_type: int,
+    call: str,
+    band,
+    mode: str,
+    specific=None,
+    contact=None,
+    entry=None,
 ) -> bool:
     """Is *call* a dupe on *band*/*mode*, per UDC's ``DupeType``.
 
@@ -353,7 +360,7 @@ def dupe_result(
     elif dupe_type == 3:
         result = database.check_dupe_on_band_mode(call, band, mode)
     elif dupe_type == 5 and specific is not None:
-        result = specific(call, contact=contact)
+        result = specific(call, contact=contact, entry=entry)
     else:  # 4, and anything unknown
         return False
     return bool(result.get("isdupe", False))
@@ -384,7 +391,7 @@ def period_key(ts, period_minutes: int, anchor=(0, 0)) -> str:
 
 
 def period_dupe_check(
-    parent, call: str, period_minutes: int, contact=None, anchor=(0, 0)
+    parent, call: str, period_minutes: int, contact=None, anchor=(0, 0), entry=None
 ) -> dict:
     """Dupe check for a contest split into fixed UTC periods.
 
@@ -394,7 +401,7 @@ def period_dupe_check(
     a spot passes itself as *contact*, giving the rule its own band, mode and
     time.
     """
-    contact = contact or parent.contact
+    contact = contact or (entry.contact if entry is not None else {})
     band = contact.get("Band", "")
     mode = normalize_mode(contact.get("Mode") or parent.radio_state.get("mode", ""))
     ts = str(contact.get("TS", "") or "")
@@ -758,57 +765,55 @@ class ContestBase:
         """The box that finishes the contact: the declaration or the last one."""
         return self.ESMExchangeField or self.default_esm_exchange_field_name()
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window and the SPACE cycle for this contest."""
-        self.interface()
-        self.set_tab_next()
-        target = entry_edit(self.parent, self.next_field_name())
+        self.interface(entry)
+        self.set_tab_next(entry)
+        target = entry_edit(entry, self.next_field_name())
         if target is None:
-            fields = getattr(self.parent, "fields", None)
-            target = fields.last_edit() if fields is not None else self.parent.callsign
-        self.parent.next_field = target
+            fields = getattr(entry, "fields", None)
+            target = fields.last_edit() if fields is not None else entry.callsign
+        entry.next_field = target
 
-    def interface(self):
+    def interface(self, entry):
         """Show the boxes this contest uses, and (re)label them.
 
         ``Fields.configure`` only rebuilds the widgets when the set of boxes
         changes, so a language switch or a contest switch that keeps the same
         row preserves what the operator typed.
         """
-        parent = self.parent
-        fields = getattr(parent, "fields", None)
+        fields = getattr(entry, "fields", None)
         if fields is None:
             return
         if fields.configure(self.entry_boxes()):
-            after = getattr(parent, "after_fields_rebuilt", None)
+            after = getattr(entry, "after_fields_rebuilt", None)
             if after is not None:
                 after()
 
-    def visible_fields(self) -> tuple:
+    def visible_fields(self, entry) -> tuple:
         """The entry fields this contest shows, callsign first, in window order.
 
         The callsign is always shown; the rest are the contest's boxes, in the
         order it declared them.
         """
-        parent = self.parent
-        fields = getattr(parent, "fields", None)
+        fields = getattr(entry, "fields", None)
         if fields is not None and fields.all_names():
             return ("callsign",) + fields.names()
         return ("callsign",) + tuple(box.spec.name for box in self.entry_boxes())
 
-    def set_tab_next(self):
+    def set_tab_next(self, entry):
         """SPACE walks the entry fields in window order, then wraps.
 
         SPACE moves forward, so it does not wrap to the first field unless
         there is nothing after it.
         """
-        order = self.parent.fields.display_order()
-        self.parent.tab_next = {
+        order = entry.fields.display_order()
+        entry.tab_next = {
             edit: order[(index + 1) % len(order)] for index, edit in enumerate(order)
         }
 
     # -- logging ------------------------------------------------------------
-    def reset_label(self):
+    def reset_label(self, entry):
         """Called after a field is cleared.  Only a few contests need this."""
 
     def report_default(self) -> str:
@@ -845,15 +850,15 @@ class ContestBase:
 
         key = self.current_period_key(now)
         if self._current_period != key:
-            if hasattr(self.parent, "system_message"):
-                self.parent.system_message.setText(
-                    f"Contest period changed: {key[-5:]}"
+            if hasattr(self.parent, "statusbar"):
+                self.parent.statusbar.showMessage(
+                    f"Contest period changed: {key[-5:]}", 300_000
                 )
             self._current_period = key
             return True
         return False
 
-    def is_dupe(self, call: str, band, mode: str, contact=None) -> bool:
+    def is_dupe(self, call: str, band, mode: str, contact=None, entry=None) -> bool:
         """Is this call on this band+mode a dupe?  (UDC DupeType)
 
         The question the log, the bandmap and the call field all ask.  A
@@ -868,6 +873,7 @@ class ContestBase:
             normalize_mode(mode),
             self.specific_contest_check_dupe,
             contact=contact,
+            entry=entry,
         )
 
     def contact_is_invalid(
@@ -881,20 +887,21 @@ class ContestBase:
         """
         return False, ""
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """The DupeType-5 hook: a contest that dupe-checks its own way."""
         return {"isdupe": False}
 
     # -- what is known about a call -----------------------------------------
-    def sent_serial(self) -> str:
+    def sent_serial(self, entry=None) -> str:
         """The next serial for the sent exchange, zero-padded to three digits."""
-        serial = str(self.parent.current_sn).zfill(3)
+        serial = getattr(entry, "current_sn", None) if entry is not None else None
+        serial = str(serial).zfill(3)
         if serial in ("None", "REQUESTED"):
             return "001"
         return serial
 
     def prefill_contact(
-        self, call, band=None, mode=None, fields=None
+        self, call, band=None, mode=None, fields=None, entry=None
     ) -> dict[str, str]:
         """Return entry-box values to offer for *call*.
 
@@ -904,13 +911,12 @@ class ContestBase:
         column.  *fields* is the recalled contact row.  A contest returns the
         complete set of values it manages; an empty string clears a box.
         """
-        parent = self.parent
-        settings = getattr(parent, "contest_settings", {}) or {}
+        settings = self.contest_settings
         setting = str(settings.get("SentExchange", "") or "")
         macro = setting or self.DefaultContestExchange
         if not macro:
             return {}
-        process = getattr(parent, "process_macro", None)
+        process = getattr(entry, "process_macro", None)
         if not callable(process):
             return {}
         exchange = str(process(macro, cut=False) or "")
@@ -929,7 +935,7 @@ class ContestBase:
             for slot, name, key, per in self._mult_slots()
         )
 
-    def contact_info(self, call, band=None, mode=None, contact=None):
+    def contact_info(self, call, band=None, mode=None, contact=None, entry=None):
         """Everything known about *call*: where it is, and what it is worth.
 
         The call field, the rotator and (later) the bandmap all ask this.  A
@@ -937,7 +943,9 @@ class ContestBase:
         multiplier still answers, an exchange-derived one cannot until the
         exchange has been typed.
         """
-        return contact_info.build(self.parent, self, call, band, mode, contact)
+        return contact_info.build(
+            self.parent, self, call, band, mode, contact, entry=entry
+        )
 
     def points(self, contact):
         """Points for a logged *contact*.
@@ -959,14 +967,14 @@ class ContestBase:
             )
         return self.PointsPerContact
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Copy each declared box into the contact column it names.
 
         The base mapping is the N1MM one (SNTText -> SNT, RcvNrText -> NR, …);
         a contest whose exchange is parsed, normalised or derived overrides
         this.  Multipliers are marked after the columns are filled.
         """
-        for field in fields:
+        for field in entry.fields:
             if field.spec.column:
                 contact[field.spec.column] = field.edit.text()
 
@@ -1248,20 +1256,20 @@ class ContestBase:
         """The fixed sent-exchange text from the contest setup."""
         return str(self.contest_settings.get("SentExchange", "") or "").upper()
 
-    def fill_fixed_sent_exchange(self, contact, fields) -> None:
+    def fill_fixed_sent_exchange(self, contact, entry) -> None:
         """Fill SentNr from SentExchange when the window has no SentNr box."""
-        if getattr(fields, "SntNrText", None) is not None:
+        if getattr(entry.fields, "SntNrText", None) is not None:
             return
         if contact.get("SentNr") in (None, "", 0):
             contact["SentNr"] = self.sent_exchange(contact)
 
-    def prepare_contact(self, contact):
+    def prepare_contact(self, contact, entry):
         """Hook for contest-specific preparation before ContactInfo is built."""
 
-    def before_log_contact(self, contact):
+    def before_log_contact(self, contact, entry):
         """Hook for contest-specific checks before a contact is logged."""
 
-    def after_log_contact(self, contact):
+    def after_log_contact(self, contact, entry):
         """Hook for contest-specific work after a contact is logged."""
 
     # -- the score display --------------------------------------------------
@@ -1313,7 +1321,6 @@ class ContestBase:
             return
         seen = {slot: set() for slot, _, _, _ in slots}
         for contact in self.parent.database.fetch_all_contacts_asc():
-            self.parent.contact = contact
             for slot, _, _, per in slots:
                 value = self.mult_value(slot, contact)
                 key = (value,) + tuple(contact.get(column, "") for column in per)
@@ -1558,7 +1565,7 @@ class ContestBase:
         """The QsoErrorString rules that decide whether the exchange is here."""
         return parse_qso_error_string(self.QsoErrorString, self.esm_field_name())
 
-    def esm_exchange_edits(self) -> tuple:
+    def esm_exchange_edits(self, entry) -> tuple:
         """The line edits ESM acts on when the operator is in the exchange.
 
         The boxes named in ``QsoErrorString`` when it is declared; with ``""``
@@ -1567,18 +1574,18 @@ class ContestBase:
         ``ESMExchangeField``.
         """
         if self.QsoErrorString is None:
-            edit = entry_edit(self.parent, self.esm_field_name())
+            edit = entry_edit(entry, self.esm_field_name())
             return (edit,) if edit is not None else ()
         rules = self.qso_error_rules()
         if not rules:
             return tuple(
                 field.edit
-                for field in getattr(self.parent, "fields", ())
+                for field in getattr(entry, "fields", ())
                 if field.spec.column not in ("SNT", "RCV")
             )
         edits = []
         for rule in rules:
-            edit = entry_edit(self.parent, rule.box)
+            edit = entry_edit(entry, rule.box)
             if edit is None:
                 logger.warning(
                     "%s: QsoErrorString names %r, which is not declared",
@@ -1589,7 +1596,7 @@ class ContestBase:
             edits.append(edit)
         return tuple(edits)
 
-    def esm_exchange_ready(self) -> bool:
+    def esm_exchange_ready(self, entry) -> bool:
         """Do the QsoErrorString rules accept what is in the boxes?
 
         A hook as much as a check: a contest whose completeness depends on the
@@ -1598,14 +1605,14 @@ class ContestBase:
         -- AGN when it is not ready, the exchange/QRZ and LOGIT when it is.
         """
         for rule in self.qso_error_rules():
-            edit = entry_edit(self.parent, rule.box)
+            edit = entry_edit(entry, rule.box)
             if edit is None:
                 continue
             if not rule.accepts(edit.text()):
                 return False
         return True
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """Drive the Enter-Sends-Message state machine for this contact.
 
         The exchange counts as copied when the contest's QsoErrorString rules
@@ -1617,96 +1624,83 @@ class ContestBase:
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
-        exchange_edits = self.esm_exchange_edits()
+        exchange_edits = self.esm_exchange_edits(entry)
         buttons_to_send = []
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                    parent.esm_call_sent = ""
-                elif len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                    entry.esm_call_sent = ""
+                elif len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
             elif any(focused is edit for edit in exchange_edits):
-                if not self.esm_exchange_ready():
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                if not self.esm_exchange_ready(entry):
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 else:
                     # If the operator corrected a busted callsign after the
                     # exchange was already sent, resend the corrected call
                     # ahead of the QRZ/TU macro so the other station logs the
                     # right callsign before the QSO is wiped.
-                    self._resend_corrected_call(buttons_to_send)
-                    parent.make_button_green(parent.esm_dict["QRZ"])
-                    buttons_to_send.append(parent.esm_dict["QRZ"])
+                    self._resend_corrected_call(entry, buttons_to_send)
+                    entry.make_button_green(entry.esm_dict["QRZ"])
+                    buttons_to_send.append(entry.esm_dict["QRZ"])
                     buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
-                            parent.esm_call_sent = ""
+                            entry.save_contact()
+                            entry.esm_call_sent = ""
                             continue
-                        if button == parent.esm_dict.get("HISCALL"):
-                            parent.esm_call_sent = parent.callsign.text()
-                        parent.process_function_key(button)
+                        if button == entry.esm_dict.get("HISCALL"):
+                            entry.esm_call_sent = entry.callsign.text()
+                        entry.process_function_key(button)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
             elif any(focused is edit for edit in exchange_edits):
-                if not self.esm_exchange_ready():
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                if not self.esm_exchange_ready(entry):
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 else:
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
                     buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
-    def _resend_corrected_call(self, buttons_to_send):
+    def _resend_corrected_call(self, entry, buttons_to_send):
         """Queue HISCALL again when the callsign was fixed after the exchange."""
         parent = self.parent
         if (
             parent.pref.get("esm_send_corrected_call")
-            and parent.esm_call_sent
-            and parent.callsign.text() != parent.esm_call_sent
+            and entry.esm_call_sent
+            and entry.callsign.text() != entry.esm_call_sent
         ):
-            parent.make_button_green(parent.esm_dict["HISCALL"])
-            buttons_to_send.append(parent.esm_dict["HISCALL"])
+            entry.make_button_green(entry.esm_dict["HISCALL"])
+            buttons_to_send.append(entry.esm_dict["HISCALL"])
 
 
 def _import_optional(dotted_name: str):

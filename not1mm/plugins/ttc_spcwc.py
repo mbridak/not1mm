@@ -54,7 +54,7 @@ through the round, and a station may be worked again on each band in each
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """A call is a dupe only on its band inside the same 15-minute stage."""
         return period_dupe_check(
             self.parent,
@@ -62,12 +62,13 @@ through the round, and a station may be worked again on each band in each
             self.PeriodMinutes,
             contact=contact,
             anchor=self.PeriodAnchor,
+            entry=entry,
         )
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Note which stage the contact was made in, then log it normally."""
         contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
-        super().set_contact_vars(contact, fields)
+        super().set_contact_vars(contact, entry)
 
     def show_qso(self):
         """The valid contacts: a stage dupe is not one and is worth no points."""

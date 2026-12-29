@@ -68,7 +68,7 @@ class Contest(ContestBase):
     MultSqlString = "Sect"
     IsMult1Per = 3
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """A call per band and mode in each 30-minute period of the 2 hours."""
         return period_dupe_check(
             self.parent,
@@ -76,6 +76,7 @@ class Contest(ContestBase):
             self.PeriodMinutes,
             contact=contact,
             anchor=self.PeriodAnchor,
+            entry=entry,
         )
 
     def mult_value(self, slot, contact):
@@ -100,12 +101,12 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports and the serial-with-region exchange; nothing is marked."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
         contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
 
     def mark_multipliers(self, contact, info):
@@ -115,13 +116,13 @@ class Contest(ContestBase):
         contact["IsMultiplier2"] = 0
         contact["IsMultiplier3"] = 0
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial followed by the operator's region."""
         parent = self.parent
         setting = str(parent.contest_settings.get("SentExchange", "") or "").strip()
         if not setting:
             return {}
-        process = getattr(parent, "process_macro", None)
+        process = getattr(entry, "process_macro", None)
         if not callable(process):
             return {}
         exchange = process(setting, cut=False)

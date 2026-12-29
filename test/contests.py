@@ -638,7 +638,7 @@ def test_contests(app, qtbot):
         # Enter each field and tab keystroke to exercise plugin hooks
         for entry in CONTEST_DATA[contest]:
             if "callsign" in entry:
-                app.callsign.setText(entry["callsign"])
+                app.log_entry.callsign.setText(entry["callsign"])
                 qtbot.keyClick(app, QtCore.Qt.Key.Key_Tab, delay=WAIT_TIME)
 
             if "sent" in entry:
@@ -657,4 +657,4 @@ def test_contests(app, qtbot):
                 app.other_2.setText(entry["other_2"])
 
             qtbot.wait(WAIT_TIME)
-            qtbot.keyClick(app.callsign, QtCore.Qt.Key.Key_Return)
+            qtbot.keyClick(app.log_entry.callsign, QtCore.Qt.Key.Key_Return)

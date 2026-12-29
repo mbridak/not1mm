@@ -330,7 +330,10 @@ def test_the_base_prefill_is_empty_without_an_exchange(headless, monkeypatch):
     harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = ""
     harness.contest.DefaultContestExchange = ""
-    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {}
+    assert (
+        harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}, entry=harness.entry)
+        == {}
+    )
 
 
 def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch):
@@ -344,9 +347,9 @@ def test_the_base_prefill_expands_the_configured_exchange(headless, monkeypatch)
         return "5NN 001"
 
     monkeypatch.setattr(harness, "process_macro", process_macro)
-    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {
-        "SentNr": "5NN 001"
-    }
+    assert harness.contest.prefill_contact(
+        "K5ABC", 14.0, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "5NN 001"}
     assert seen == {"macro": "5NN #", "cut": False}
 
 
@@ -355,7 +358,9 @@ def test_the_base_prefill_uses_the_contest_default(headless, monkeypatch):
     harness.contest_settings["SentExchange"] = ""
     harness.contest.DefaultContestExchange = "599"
     monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
-    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "599"}
+    assert harness.contest.prefill_contact(
+        "K5ABC", 14.0, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "599"}
 
 
 def test_the_base_prefill_expands_the_next_serial(headless, monkeypatch):
@@ -366,16 +371,22 @@ def test_the_base_prefill_expands_the_next_serial(headless, monkeypatch):
     monkeypatch.setattr(
         harness,
         "process_macro",
-        lambda macro, cut=True: macro.replace("#", harness.contest.sent_serial()),
+        lambda macro, cut=True: macro.replace(
+            "#", harness.contest.sent_serial(harness.entry)
+        ),
     )
-    assert harness.contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "007"}
+    assert harness.contest.prefill_contact(
+        "K5ABC", 14.0, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "007"}
 
 
 def test_a_fixed_exchange_is_offered_unchanged(headless, monkeypatch):
     """A fixed exchange (CQ 160's state) needs no serial handling."""
     harness = loaded("cq_160_cw/K6GTE", headless, monkeypatch)
     monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: macro)
-    assert harness.contest.prefill_contact("K5ABC", 1.8, "CW", {}) == {"SentNr": "TX"}
+    assert harness.contest.prefill_contact(
+        "K5ABC", 1.8, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "TX"}
 
 
 def test_build_collects_the_base_prefill(headless, monkeypatch):
@@ -383,7 +394,9 @@ def test_build_collects_the_base_prefill(headless, monkeypatch):
     harness = loaded("ok1wc/K6GTE", headless, monkeypatch)
     harness.contest_settings["SentExchange"] = "5NN #"
     monkeypatch.setattr(harness, "process_macro", lambda macro, cut=True: "5NN 001")
-    info = harness.contest.contact_info("K5ABC", band=14.0, mode="CW")
+    info = harness.contest.contact_info(
+        "K5ABC", band=14.0, mode="CW", entry=harness.entry
+    )
     assert info.prefill == {"SentNr": "5NN 001"}
 
 
@@ -393,8 +406,9 @@ def test_build_runs_prefill_then_validity(headless, monkeypatch):
     contest = harness.contest
     seen = {}
 
-    def prefill(call, band, mode, fields):
+    def prefill(call, band, mode, fields, entry=None):
         seen["prefix"] = fields.get("CountryPrefix")
+        seen["entry"] = entry
         return {"SNT": "599"}
 
     def validity(call, band, mode, fields, is_dupe=False):
@@ -404,8 +418,9 @@ def test_build_runs_prefill_then_validity(headless, monkeypatch):
 
     monkeypatch.setattr(contest, "prefill_contact", prefill)
     monkeypatch.setattr(contest, "contact_is_invalid", validity)
-    info = contest.contact_info("K5ABC", band=14.0, mode="CW")
+    info = contest.contact_info("K5ABC", band=14.0, mode="CW", entry=harness.entry)
     assert seen["prefix"] == "K"
+    assert seen["entry"] is harness.entry
     assert seen["snt"] == "599"
     assert seen["is_dupe"] is False
     assert info.prefill == {"SNT": "599"}
@@ -469,7 +484,9 @@ def test_mults_are_computed_after_the_prefill(headless, monkeypatch):
     contest = harness.contest
     seen = {}
 
-    monkeypatch.setattr(contest, "prefill_contact", lambda *args: {"NR": "ABC"})
+    monkeypatch.setattr(
+        contest, "prefill_contact", lambda *args, **kwargs: {"NR": "ABC"}
+    )
 
     def contact_mults(fields, is_invalid=False):
         seen["nr"] = fields.get("NR")
@@ -512,11 +529,17 @@ def test_a_multi_op_serial_restarts_on_each_band(case_id, headless, monkeypatch)
         )
 
     harness.contact = {"Band": 3.5}
-    assert harness.contest.prefill_contact("K1ABC", 3.5, "CW", {}) == {"SentNr": "003"}
+    assert harness.contest.prefill_contact(
+        "K1ABC", 3.5, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "003"}
     harness.contact = {"Band": 7.0}
-    assert harness.contest.prefill_contact("K1ABC", 7.0, "CW", {}) == {"SentNr": "002"}
+    assert harness.contest.prefill_contact(
+        "K1ABC", 7.0, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "002"}
     harness.contact = {"Band": 14.0}
-    assert harness.contest.prefill_contact("K1ABC", 14.0, "CW", {}) == {"SentNr": "001"}
+    assert harness.contest.prefill_contact(
+        "K1ABC", 14.0, "CW", {}, entry=harness.entry
+    ) == {"SentNr": "001"}
 
 
 def test_build_fills_country_facts_on_a_supplied_contact(headless, monkeypatch):

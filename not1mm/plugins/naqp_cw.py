@@ -85,13 +85,13 @@ class Contest(ContestBase):
             contact.get("CountryPrefix", ""),
         )
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The received exchange, and the multiplier it is worth."""
         report = self.report_default()
         contact["SNT"] = report
         contact["RCV"] = report
-        contact["Name"] = fields.NameText.text().upper()
-        contact["Sect"] = fields.SectText.text()
+        contact["Name"] = entry.fields.NameText.text().upper()
+        contact["Sect"] = entry.fields.SectText.text()
         contact["Exchange1"] = self._multiplier_key(contact)
 
     def recalculate_mults(self):
@@ -138,7 +138,7 @@ class Contest(ContestBase):
             f"{str(contact.get('Sect', '')).ljust(5)}"
         )
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine.
 
         A North American station sends a name *and* a location, so both fields
@@ -147,129 +147,116 @@ class Contest(ContestBase):
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
         buttons_to_send = []
 
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                    parent.esm_call_sent = ""
-                elif len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                    entry.esm_call_sent = ""
+                elif len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
-            elif focused in (parent.fields.NameText, parent.fields.SectText):
-                continent = parent.contact.get("Continent")
-                if parent.fields.NameText.text() == "" or (
-                    parent.fields.SectText.text() == "" and continent == "NA"
+            elif focused in (entry.fields.NameText, entry.fields.SectText):
+                continent = entry.contact.get("Continent")
+                if entry.fields.NameText.text() == "" or (
+                    entry.fields.SectText.text() == "" and continent == "NA"
                 ):
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 elif (
-                    parent.fields.NameText.text().isalpha()
-                    and parent.fields.SectText.text().isalpha()
+                    entry.fields.NameText.text().isalpha()
+                    and entry.fields.SectText.text().isalpha()
                     and continent == "NA"
                 ):
-                    self._resend_corrected_call(buttons_to_send)
-                    parent.make_button_green(parent.esm_dict["QRZ"])
-                    buttons_to_send.append(parent.esm_dict["QRZ"])
+                    self._resend_corrected_call(entry, buttons_to_send)
+                    entry.make_button_green(entry.esm_dict["QRZ"])
+                    buttons_to_send.append(entry.esm_dict["QRZ"])
                     buttons_to_send.append("LOGIT")
-                elif parent.fields.NameText.text().isalpha() and continent != "NA":
-                    parent.make_button_green(parent.esm_dict["QRZ"])
-                    buttons_to_send.append(parent.esm_dict["QRZ"])
+                elif entry.fields.NameText.text().isalpha() and continent != "NA":
+                    entry.make_button_green(entry.esm_dict["QRZ"])
+                    buttons_to_send.append(entry.esm_dict["QRZ"])
                     buttons_to_send.append("LOGIT")
                 else:
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
-                            parent.esm_call_sent = ""
+                            entry.save_contact()
+                            entry.esm_call_sent = ""
                             continue
-                        if button == parent.esm_dict.get("HISCALL"):
-                            parent.esm_call_sent = parent.callsign.text()
-                        parent.process_function_key(button)
+                        if button == entry.esm_dict.get("HISCALL"):
+                            entry.esm_call_sent = entry.callsign.text()
+                        entry.process_function_key(button)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
-            elif focused in (parent.fields.NameText, parent.fields.SectText):
-                continent = parent.contact.get("Continent")
-                if parent.fields.NameText.text() == "" or (
-                    parent.fields.SectText.text() == "" and continent == "NA"
+            elif focused in (entry.fields.NameText, entry.fields.SectText):
+                continent = entry.contact.get("Continent")
+                if entry.fields.NameText.text() == "" or (
+                    entry.fields.SectText.text() == "" and continent == "NA"
                 ):
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 elif (
-                    parent.fields.NameText.text().isalpha()
-                    and parent.fields.SectText.text().isalpha()
+                    entry.fields.NameText.text().isalpha()
+                    and entry.fields.SectText.text().isalpha()
                     and continent == "NA"
                 ):
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
                     buttons_to_send.append("LOGIT")
-                elif parent.fields.NameText.text().isalpha() and continent != "NA":
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                elif entry.fields.NameText.text().isalpha() and continent != "NA":
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
                     buttons_to_send.append("LOGIT")
                 else:
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('State', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the name and location from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.NameText.text() == "":
-                parent.fields.NameText.setText(f"{result.get('Name', '')}")
-            if parent.fields.SectText.text() == "":
-                parent.fields.SectText.setText(f"{result.get('State', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.NameText.text() == "":
+                entry.fields.NameText.setText(f"{result.get('Name', '')}")
+            if entry.fields.SectText.text() == "":
+                entry.fields.SectText.setText(f"{result.get('State', '')}")

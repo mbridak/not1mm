@@ -127,7 +127,7 @@ class Contest(ContestBase):
         """The worked station's prefix, as the log stores it."""
         return str(contact.get("CountryPrefix", "") or "")
 
-    def my_sent_exchange(self) -> str:
+    def my_sent_exchange(self, entry=None) -> str:
         """The exchange this station transmits.
 
         Russian stations send their fixed RDA district code, configured in the
@@ -139,23 +139,22 @@ class Contest(ContestBase):
             rda = str(parent.contest_settings.get("SentExchange", "")).strip()
             if rda:
                 return rda.upper()
-        serial_nr = str(parent.current_sn).zfill(3)
-        if serial_nr == "None":
-            serial_nr = "001"
-        return serial_nr
+        return self.sent_serial(entry)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer our half of the exchange: a district code or the next serial."""
-        return {"SentNr": self.my_sent_exchange()}
+        return {"SentNr": self.my_sent_exchange(entry)}
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports, our exchange, and the received district or serial."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
         # The operator may have edited the sent box after prefill; fall back
         # to the computed exchange when it is empty.
-        contact["SentNr"] = fields.SntNrText.text() or self.my_sent_exchange()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text() or self.my_sent_exchange(
+            entry
+        )
+        contact["NR"] = entry.fields.RcvNrText.text()
 
     def is_new_mult(self, slot: int, contact) -> int:
         """A duplicate scores nothing, so it is never a new multiplier."""
@@ -224,23 +223,23 @@ class Contest(ContestBase):
             return 10  # QSO with Russian station
         return 0
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show what call history knows about the station."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received district from call history."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

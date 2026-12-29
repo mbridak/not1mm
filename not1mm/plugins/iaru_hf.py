@@ -87,13 +87,13 @@ class Contest(ContestBase):
         """The score page's two rows, under the names this contest used."""
         return {"state": self._mult_count(2), "zone": self._mult_count(1)}
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Contest Specific"""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["ZN"] = fields.Exchange1Text.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["ZN"] = entry.fields.Exchange1Text.text()
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the recalled zone in the received-exchange box."""
         zone = fields.get("ZN")
         return {"Exchange1": str(zone) if zone else ""}
@@ -135,23 +135,23 @@ class Contest(ContestBase):
         :attr:`LogInfo`.  The base would otherwise start marking rows.
         """
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show what call history knows about the station."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Sect', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received ITU zone from call history."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('Sect', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('Sect', '')}")

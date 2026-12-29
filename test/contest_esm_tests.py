@@ -15,6 +15,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest, parse_qso_error_string
 from not1mm.lib.contest import PLUGIN_PATH
+from contest_harness import EntryFacade
 
 TWO_BOX = [
     "canada_day",
@@ -156,8 +157,11 @@ class FakeWindow:
             name: FakeEdit(name)
             for name in ("CQ", "HISCALL", "EXCH", "AGN", "QRZ", "MYCALL", "QSOB4")
         }
+        self.fkey_widgets = {}
         for index in range(1, 13):
-            setattr(self, f"F{index}", FakeEdit(f"F{index}"))
+            button = FakeEdit(f"F{index}")
+            setattr(self, f"F{index}", button)
+            self.fkey_widgets[f"F{index}"] = button
         self.contact = {"Continent": "NA"}
         self.is_dupe = 0
         self.current_widget_object = None
@@ -165,6 +169,7 @@ class FakeWindow:
         self.esm_call_sent = ""
         self.saved = 0
         self.sent_buttons = []
+        self.entry = EntryFacade(self)
 
     def restore_button_color(self, button): ...
 
@@ -245,13 +250,13 @@ def test_each_two_box_rule_gates_the_contact(plugin):
         for edit in edits:
             edit.setText("X")
         missing.setText("")
-        contest.process_esm(new_focused_widget=edits[0], with_enter=True)
+        contest.process_esm(window.entry, new_focused_widget=edits[0], with_enter=True)
         assert window.esm_dict["AGN"] in window.sent_buttons
         assert window.saved == 0
 
     for edit in edits:
         edit.setText("X")
-    contest.process_esm(new_focused_widget=edits[0], with_enter=True)
+    contest.process_esm(window.entry, new_focused_widget=edits[0], with_enter=True)
     assert window.saved == 1
 
 
@@ -303,7 +308,9 @@ def test_one_empty_box_asks_for_a_repeat(plugin):
     window.fields.edit("SntNrText").setText("001")
     window.fields.edit("RcvNrText").setText("")
     contest.process_esm(
-        new_focused_widget=window.fields.edit("SntNrText"), with_enter=True
+        window.entry,
+        new_focused_widget=window.fields.edit("SntNrText"),
+        with_enter=True,
     )
     assert window.saved == 0
     assert window.esm_dict["AGN"] in window.sent_buttons
@@ -315,7 +322,9 @@ def test_both_boxes_finish_the_contact_from_either(plugin):
         contest, window = _window_for(plugin)
         window.fields.edit("SntNrText").setText("001")
         window.fields.edit("RcvNrText").setText("JO89")
-        contest.process_esm(new_focused_widget=window.fields.edit(box), with_enter=True)
+        contest.process_esm(
+            window.entry, new_focused_widget=window.fields.edit(box), with_enter=True
+        )
         assert window.saved == 1, (plugin, box)
         assert window.esm_dict["QRZ"] in window.sent_buttons
 
@@ -326,7 +335,9 @@ def test_search_and_pounce_sends_the_exchange_and_logs():
     window.fields.edit("SntNrText").setText("001")
     window.fields.edit("RcvNrText").setText("JO89")
     contest.process_esm(
-        new_focused_widget=window.fields.edit("RcvNrText"), with_enter=True
+        window.entry,
+        new_focused_widget=window.fields.edit("RcvNrText"),
+        with_enter=True,
     )
     assert window.sent_buttons == [window.esm_dict["EXCH"]]
     assert window.saved == 1
@@ -337,12 +348,12 @@ def test_arrl_160_is_station_dependent():
     assert "process_esm" not in type(contest).__dict__
     window.contact = {"CountryPrefix": "K"}
     window.fields.edit("Exchange1Text").setText("")
-    assert contest.esm_exchange_ready() is False
+    assert contest.esm_exchange_ready(window.entry) is False
     window.fields.edit("Exchange1Text").setText("ORG")
-    assert contest.esm_exchange_ready() is True
+    assert contest.esm_exchange_ready(window.entry) is True
     window.contact = {"CountryPrefix": "DL"}
     window.fields.edit("Exchange1Text").setText("")
-    assert contest.esm_exchange_ready() is True
+    assert contest.esm_exchange_ready(window.entry) is True
 
 
 @pytest.mark.parametrize("run_state", [True, False])
@@ -369,14 +380,14 @@ def test_cq_ww_rtty_only_wve_stations_send_a_qth(prefix, state, expected, run_st
     window.fields.edit("Exchange1Text").setText("5")
     window.fields.edit("SectText").setText(state)
     contest.process_esm(
-        new_focused_widget=window.fields.edit("SectText"), with_enter=True
+        window.entry, new_focused_widget=window.fields.edit("SectText"), with_enter=True
     )
     assert window.saved == expected, (prefix, state, run_state)
 
 
 def test_an_explicit_empty_qso_error_string_has_no_rules():
-    contest, _ = _window_for("wag")
+    contest, window = _window_for("wag")
     contest.QsoErrorString = ""
     assert contest.qso_error_rules() == ()
-    assert contest.esm_exchange_ready() is True
-    assert contest.esm_exchange_edits()  # every non-report box is a trigger
+    assert contest.esm_exchange_ready(window.entry) is True
+    assert contest.esm_exchange_edits(window.entry)  # every non-report box is a trigger

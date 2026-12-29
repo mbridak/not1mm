@@ -180,7 +180,7 @@ def test_reinitialising_wag_picks_up_a_station_change(headless, monkeypatch):
     assert contest.is_german is False
 
     harness.station = {"Call": "DL1ABC", "Country": "Fed. Rep. Of Germany"}
-    contest.init_contest()
+    contest.init_contest(harness.entry)
     assert contest.is_german is True
 
 
@@ -332,21 +332,27 @@ def test_prefill_sent_exchange(headless, monkeypatch):
     harness.process_macro = fake_macro
 
     harness.contest_settings["SentExchange"] = "MIKE CA"
-    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "MIKE CA"}
+    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}, entry=harness.entry) == {
+        "SentNr": "MIKE CA"
+    }
 
     harness.contest_settings["SentExchange"] = ""
-    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}) == {"SentNr": "007"}
+    assert contest.prefill_contact("K5ABC", 14.0, "CW", {}, entry=harness.entry) == {
+        "SentNr": "007"
+    }
     assert seen["cut"] is False, "the prefill asks for the logged form"
 
 
 def test_fixed_sent_exchange_is_uppercase_unless_a_serial_box_exists():
     contest = ContestBase(SimpleNamespace(contest_settings={"SentExchange": "mike ca"}))
     contact = {}
-    contest.fill_fixed_sent_exchange(contact, SimpleNamespace())
+    contest.fill_fixed_sent_exchange(contact, SimpleNamespace(fields=SimpleNamespace()))
     assert contact["SentNr"] == "MIKE CA"
 
     serial = {"SentNr": "007"}
-    contest.fill_fixed_sent_exchange(serial, SimpleNamespace(SntNrText=object()))
+    contest.fill_fixed_sent_exchange(
+        serial, SimpleNamespace(fields=SimpleNamespace(SntNrText=object()))
+    )
     assert serial["SentNr"] == "007"
 
 

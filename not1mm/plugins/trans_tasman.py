@@ -105,17 +105,20 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 1
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial; multi-op restarts at 001 on each band."""
         parent = self.parent
         operator_category = parent.contest_settings.get("OperatorCategory", "")
         if operator_category == "SINGLE-OP":
-            serial_nr = self.sent_serial()
+            serial_nr = self.sent_serial(entry)
         else:
             result = parent.database.exec_sql(
                 "select max(SentNR) + 1 as serial_nr from DXLOG "
                 "where ContestNR = ? and Band = ?;",
-                (parent.pref.get("contest", "1"), _band_from_contact(parent.contact)),
+                (
+                    parent.pref.get("contest", "1"),
+                    _band_from_contact(entry.contact if entry is not None else fields),
+                ),
             )
             serial_nr = str(result.get("serial_nr", "1")).zfill(3)
             if serial_nr == "None":
@@ -134,12 +137,12 @@ class Contest(ContestBase):
             return 0
         return 1
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports, the two serials and the block; then the multiplier."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
 
         # stash the 2-hour block so a replay does not have to reparse the time.
         contact["MiscText"] = period_key(
@@ -172,11 +175,11 @@ class Contest(ContestBase):
             return f"{wpx}:{self._period_of(contact)}"
         return super().mult_value(slot, contact)
 
-    def specific_contest_check_dupe(self, call, contact=None):
+    def specific_contest_check_dupe(self, call, contact=None, entry=None):
         """Return dict with isdupe True if the call was worked on this band and
         mode-group in the same 2-hour block."""
         parent = self.parent
-        contact = contact or parent.contact
+        contact = contact or (entry.contact if entry is not None else {})
         mode_group = _mode_group(
             contact.get("Mode") or parent.radio_state.get("mode", "")
         )

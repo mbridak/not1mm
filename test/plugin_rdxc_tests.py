@@ -9,7 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
+from contest_harness import (
+    ContestHarness,
+    DummyProgress,
+    EntryFacade,
+    discover_cases,
+    points_of,
+)
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -58,7 +64,7 @@ def _make_ctx(contact=None, is_dupe=0, station_call="K6GTE"):
             "CountryPrefix": item.get("primary_pfx", ""),
             **contact,
         }
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         contact=contact,
         is_dupe=is_dupe,
         station={"Call": station_call},
@@ -66,6 +72,8 @@ def _make_ctx(contact=None, is_dupe=0, station_call="K6GTE"):
         pref={"contest": "1"},
         cty_lookup=_fake_cty,
     )
+    ctx.entry = EntryFacade(ctx)
+    return ctx
 
 
 class FakeLineEdit:
@@ -214,7 +222,7 @@ def test_points(his_call, my_call, expected):
 
 def test_set_contact_vars_captures_exchange():
     ctx = _make_entry_ctx()
-    load_contest("rdxc", ctx).set_contact_vars(ctx.contact, ctx.fields)
+    load_contest("rdxc", ctx).set_contact_vars(ctx.contact, ctx.entry)
     assert ctx.contact["SNT"] == "599"
     assert ctx.contact["RCV"] == "599"
     assert ctx.contact["SentNr"] == "001"
@@ -224,7 +232,7 @@ def test_set_contact_vars_captures_exchange():
 def test_set_contact_vars_dupe_does_not_mark_mult():
     ctx = _make_entry_ctx(is_dupe=1)
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
     assert ctx.contact["IsMultiplier2"] == 0
@@ -234,7 +242,7 @@ def test_set_contact_vars_dupe_does_not_mark_mult():
 def test_set_contact_vars_marks_new_oblast_mult():
     ctx = _make_entry_ctx(contact={"CountryPrefix": "UA", "Band": 20, "Call": "UA3ABC"})
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 1
 
@@ -245,7 +253,7 @@ def test_set_contact_vars_skips_known_oblast():
         seen=[("MOS", 20)],
     )
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
 
@@ -253,7 +261,7 @@ def test_set_contact_vars_skips_known_oblast():
 def test_set_contact_vars_marks_new_country_mult():
     ctx = _make_entry_ctx(contact={"CountryPrefix": "DL", "Band": 20, "Call": "DL1ABC"})
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier2"] == 1
 
@@ -265,7 +273,7 @@ def test_set_contact_vars_ua_and_ua9_are_separate_country_mults():
         seen=[("UA9", 20)],
     )
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier2"] == 1
 
@@ -276,7 +284,7 @@ def test_set_contact_vars_mm_skipped_for_country_mult():
         contact={"CountryPrefix": "K", "Band": 20, "Call": "K6GTE/MM"}
     )
     contest = load_contest("rdxc", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
     _mark(contest, ctx.contact)
     assert ctx.contact["IsMultiplier1"] == 0
     assert ctx.contact["IsMultiplier2"] == 0
@@ -383,17 +391,17 @@ def test_calc_score_multiplies_points_by_mults(k6gte):
 def test_prefill_offers_zero_padded_serial():
     ctx = _make_ctx()
     ctx.current_sn = 12
-    assert load_contest("rdxc", ctx).prefill_contact("K1ABC", 14.0, "CW", {}) == {
-        "SentNr": "012"
-    }
+    assert load_contest("rdxc", ctx).prefill_contact(
+        "K1ABC", 14.0, "CW", {}, entry=ctx.entry
+    ) == {"SentNr": "012"}
 
 
 def test_prefill_offers_001_when_there_is_no_serial():
     ctx = _make_ctx()
     ctx.current_sn = None
-    assert load_contest("rdxc", ctx).prefill_contact("K1ABC", 14.0, "CW", {}) == {
-        "SentNr": "001"
-    }
+    assert load_contest("rdxc", ctx).prefill_contact(
+        "K1ABC", 14.0, "CW", {}, entry=ctx.entry
+    ) == {"SentNr": "001"}
 
 
 def test_qso_line_format():

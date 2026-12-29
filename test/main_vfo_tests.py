@@ -11,6 +11,7 @@ from not1mm.__main__ import MainWindow
 from not1mm.lib.cat_fake import FakeCAT
 from not1mm.lib.preferences import default_radio_entry
 from not1mm.lib.version import __version__
+from not1mm.logentry import EntryView, LogEntry
 from not1mm.radio import Radio
 
 
@@ -124,6 +125,10 @@ class MainHarness:
         self.indicators = []
         self.modes = []
         self.icons = []
+        self.log_entry = LogEntry(self)
+        self.log_entry.bind_view(EntryView(self))
+        self.log_entry.clearinputs = self.clearinputs
+        self.log_entry.set_band_indicator = self.set_band_indicator
 
     def clearinputs(self):
         self.clears += 1
@@ -240,7 +245,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         a, b = radio.vfos
         harness.pref["sandpqsy"] = True
         harness.radioButton_sp.checked = True
-        harness.sandpfreq = 14000000
+        harness.log_entry.sandpfreq = 14000000
         titles = harness.titles
         harness.clears = 0
         assert harness.vfo_label.text == "Radio 1 · VFO A · 14032.0 · CW"
@@ -249,7 +254,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         wait_until(lambda: b.freq == 21074000)
         assert harness._bound_vfo is a
         assert harness.clears == 0
-        assert harness.contact["Band"] == a.logged_band == "14.0"
+        assert harness.log_entry.contact["Band"] == a.logged_band == "14.0"
         assert harness.radio_state is a
         assert harness.titles == titles
 
@@ -257,7 +262,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         assert harness._bound_vfo is b
         assert harness.radio_state is b
         assert harness.radio_state["vfoa"] == 21074000
-        assert harness.contact["Band"] == b.logged_band == "21.0"
+        assert harness.log_entry.contact["Band"] == b.logged_band == "21.0"
         assert harness.indicators[-1] == "15m"
         assert harness.vfo_label.text == "Radio 1 · VFO B · 21074.0 · LSB"
         assert harness.clears == 0
@@ -270,7 +275,7 @@ def test_main_binds_only_selected_vfo_and_alias_follows_selection(app):
         wait_until(lambda: b.freq == 21200000)
         assert harness.clears == 1
         assert harness.titles == titles + 1
-        assert harness.contact["Band"] == "21.0"
+        assert harness.log_entry.contact["Band"] == "21.0"
         assert harness.vfo_label.text == "Radio 1 · VFO B · 21200.0 · LSB"
 
         harness._update_vfo_label(None)

@@ -50,20 +50,20 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The sent serial and the split name/number; this contest marks no mults."""
         contact["SNT"] = "599"
         contact["RCV"] = "599"
-        contact["SentNr"] = fields.SntNrText.text()
-        exchange = fields.Exchange1Text.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        exchange = entry.fields.Exchange1Text.text()
         if " " in exchange:
             contact["Name"], contact["NR"] = exchange.split(" ")
         else:
             contact["Name"] = exchange
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""
@@ -85,14 +85,13 @@ class Contest(ContestBase):
             f"{str(contact.get('NR', '')).ljust(6)}"
         )
 
-    def ft8_handler(self, the_packet: dict):
+    def ft8_handler(self, entry, the_packet: dict):
         """Process a logged QSO packet from WSJT-X or FlDigi."""
-        parent = self.parent
         their_name = the_packet.get("NAME", "").upper()
         their_nr = (
             the_packet.get("SRX_STRING", "") or the_packet.get("SRX", "")
         ).upper()
-        our_nr = the_packet.get("STX", "") or parent.fields.SntNrText.text()
+        our_nr = the_packet.get("STX", "") or entry.fields.SntNrText.text()
         # Some loggers put the whole received exchange into SRX_STRING.
         if " " in their_nr:
             exchange = their_nr.split()[:2]
@@ -104,44 +103,42 @@ class Contest(ContestBase):
         # NR, and treats a lone word as the Name, so hand it "name number"
         # when both were copied, just the name when only that was, and nothing
         # when only the number was (NR set below then survives).
-        parent.callsign.setText(the_packet.get("CALL", ""))
-        parent.fields.SntNrText.setText(our_nr)
-        parent.fields.Exchange1Text.setText(
+        entry.callsign.setText(the_packet.get("CALL", ""))
+        entry.fields.SntNrText.setText(our_nr)
+        entry.fields.Exchange1Text.setText(
             f"{their_name} {their_nr}" if their_name and their_nr else their_name
         )
-        parent.contact["Call"] = the_packet.get("CALL", "")
-        parent.contact["SNT"] = "599"
-        parent.contact["RCV"] = "599"
-        parent.contact["SentNr"] = our_nr
-        parent.contact["Name"] = their_name
-        parent.contact["NR"] = their_nr
-        parent.contact["Mode"] = the_packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(
-            float(the_packet.get("FREQ", "0.0")) * 1000, 2
-        )
-        parent.contact["Band"] = get_logged_band(
+        entry.contact["Call"] = the_packet.get("CALL", "")
+        entry.contact["SNT"] = "599"
+        entry.contact["RCV"] = "599"
+        entry.contact["SentNr"] = our_nr
+        entry.contact["Name"] = their_name
+        entry.contact["NR"] = their_nr
+        entry.contact["Mode"] = the_packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.save_contact()
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the received name/number field from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('Name', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('Name', '')}")

@@ -48,7 +48,7 @@ class Contest(ContestBase):
     MultSqlString = "WPXPrefix"
     IsMult1Per = 3
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """A call per band and mode in each 60-minute period of the 4 hours."""
         return period_dupe_check(
             self.parent,
@@ -56,6 +56,7 @@ class Contest(ContestBase):
             self.PeriodMinutes,
             contact=contact,
             anchor=self.PeriodAnchor,
+            entry=entry,
         )
 
     def _is_es(self, prefix: str) -> bool:
@@ -98,12 +99,12 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports and the exchange; this contest marks no multipliers."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
         contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
 
     def mark_multipliers(self, contact, info):

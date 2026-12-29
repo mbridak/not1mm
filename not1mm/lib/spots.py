@@ -240,9 +240,9 @@ class Spots(QObject):
 
     def notify_my_spots(self, spot) -> None:
         """Notify the operator that we got spotted."""
-        if hasattr(self.main_window, "system_message"):
-            self.main_window.system_message.setText(
-                f"Spotted by {spot.get('spotter')} on {spot.get('freq')}"
+        if hasattr(self.main_window, "statusbar"):
+            self.main_window.statusbar.showMessage(
+                f"Spotted by {spot.get('spotter')} on {spot.get('freq')}", 60_000
             )
 
     def ingest(self, spot: dict) -> tuple[dict, contact_info.ContactInfo]:

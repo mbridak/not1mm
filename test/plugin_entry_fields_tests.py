@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_lookup
+from contest_harness import EntryFacade, cty_lookup
 from not1mm.lib.contest import (
     MULT_KEYS,
     ContestBase,
@@ -155,9 +155,10 @@ def _run_fields(plugin, values, mode="CW", station=None):
         show_message_box=lambda *_args, **_kwargs: None,
         log_window=None,
     )
+    parent.entry = EntryFacade(parent)
     contest.parent = parent
-    contest.set_contact_vars(parent.contact, parent.fields)
-    contest.fill_fixed_sent_exchange(parent.contact, parent.fields)
+    contest.set_contact_vars(parent.contact, parent.entry)
+    contest.fill_fixed_sent_exchange(parent.contact, parent.entry)
     return parent.contact, fields
 
 

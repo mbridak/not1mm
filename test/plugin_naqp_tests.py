@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import cty_facts, cty_lookup, points_of
+from contest_harness import EntryFacade, cty_facts, cty_lookup, points_of
 
 from not1mm.lib.contest import load_contest
 from not1mm.lib.contact_info import ContactInfo
@@ -93,7 +93,7 @@ def _entry_ctx(his_call, sect, band="7.0", seen=()):
         NameText = FakeLineEdit("DAVE")
         SectText = FakeLineEdit(sect)
 
-    return SimpleNamespace(
+    ctx = SimpleNamespace(
         contact={"Call": his_call, "Band": band, **cty_facts(his_call)},
         fields=Fields(),
         station={"Call": "K6GTE"},
@@ -101,6 +101,8 @@ def _entry_ctx(his_call, sect, band="7.0", seen=()):
         contest_settings={"SentExchange": "MIKE CA"},
         database=FakeDatabase(seen=seen),
     )
+    ctx.entry = EntryFacade(ctx)
+    return ctx
 
 
 @pytest.mark.parametrize("plugin", PLUGINS)
@@ -124,7 +126,7 @@ def _entry_ctx(his_call, sect, band="7.0", seen=()):
 )
 def test_naqp_multiplier_key(plugin, his_call, sect, expected):
     parent = _entry_ctx(his_call, sect)
-    load_contest(plugin, parent).set_contact_vars(parent.contact, parent.fields)
+    load_contest(plugin, parent).set_contact_vars(parent.contact, parent.entry)
     assert parent.contact["Exchange1"] == expected
 
 
@@ -132,7 +134,7 @@ def test_naqp_multiplier_key(plugin, his_call, sect, expected):
 def test_naqp_new_multiplier_is_marked(plugin):
     parent = _entry_ctx("W1AW", "TX")
     contest = load_contest(plugin, parent)
-    contest.set_contact_vars(parent.contact, parent.fields)
+    contest.set_contact_vars(parent.contact, parent.entry)
     _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 1
 
@@ -141,7 +143,7 @@ def test_naqp_new_multiplier_is_marked(plugin):
 def test_naqp_repeated_multiplier_is_not_marked(plugin):
     parent = _entry_ctx("W1AW", "TX", seen=[("TX", "7.0")])
     contest = load_contest(plugin, parent)
-    contest.set_contact_vars(parent.contact, parent.fields)
+    contest.set_contact_vars(parent.contact, parent.entry)
     _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 0
 
@@ -150,6 +152,6 @@ def test_naqp_repeated_multiplier_is_not_marked(plugin):
 def test_naqp_non_multiplier_is_not_marked(plugin):
     parent = _entry_ctx("DL1AA", "DX")
     contest = load_contest(plugin, parent)
-    contest.set_contact_vars(parent.contact, parent.fields)
+    contest.set_contact_vars(parent.contact, parent.entry)
     _mark(contest, parent.contact)
     assert parent.contact["IsMultiplier1"] == 0

@@ -52,64 +52,63 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The member's name and number; the sent exchange is a setting."""
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["Name"] = fields.NameText.text().upper()
-        contact["NR"] = fields.NameText.text().upper() + " " + fields.RcvNrText.text()
+        contact["Name"] = entry.fields.NameText.text().upper()
+        contact["NR"] = (
+            entry.fields.NameText.text().upper() + " " + entry.fields.RcvNrText.text()
+        )
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Recall the name and number from an earlier CWT QSO."""
         parts = str(fields.get("NR", "") or "").upper().split()
         if len(parts) != 2:
             return {"Name": "", "NR": ""}
         return {"Name": parts[0], "NR": parts[1]}
 
-    def ft8_handler(self, the_packet: dict):
+    def ft8_handler(self, entry, the_packet: dict):
         """Process a logged QSO packet from WSJT-X or FlDigi."""
-        parent = self.parent
         their_name = the_packet.get("NAME", "").upper()
         their_nr = (
             the_packet.get("SRX_STRING", "") or the_packet.get("SRX", "")
         ).upper()
-        parent.callsign.setText(the_packet.get("CALL", ""))
-        parent.fields.NameText.setText(their_name)
-        parent.fields.RcvNrText.setText(their_nr)
-        parent.contact["Call"] = the_packet.get("CALL", "")
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Name"] = their_name
-        parent.contact["NR"] = f"{their_name} {their_nr}"
-        parent.contact["Mode"] = the_packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(
-            float(the_packet.get("FREQ", "0.0")) * 1000, 2
-        )
-        parent.contact["Band"] = get_logged_band(
+        entry.callsign.setText(the_packet.get("CALL", ""))
+        entry.fields.NameText.setText(their_name)
+        entry.fields.RcvNrText.setText(their_nr)
+        entry.contact["Call"] = the_packet.get("CALL", "")
+        entry.contact["SNT"] = self.report_default()
+        entry.contact["RCV"] = self.report_default()
+        entry.contact["Name"] = their_name
+        entry.contact["NR"] = f"{their_name} {their_nr}"
+        entry.contact["Mode"] = the_packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.save_contact()
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the exchange from the call history file, if it has one."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.NameText.text() == "":
-                parent.fields.NameText.setText(f"{result.get('Name', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.NameText.text() == "":
+                entry.fields.NameText.setText(f"{result.get('Name', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

@@ -119,15 +119,15 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §27)."""
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The sent and received grids; the RSTs are not used."""
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
         # The Grid multiplier reads GridSquare; use the received grid rather
         # than whatever the call lookup guessed.
         contact["GridSquare"] = contact["NR"]
-        contact["SentNr"] = fields.SntNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
 
     def cabrillo_qso_line(self, contact):
         """The VHF line: frequency to the MHz, and no RST.
@@ -160,47 +160,46 @@ class Contest(ContestBase):
             return "DG"
         return super().cabrillo_mode(mode)
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""
-        parent = self.parent
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = self.report_default()
+        entry.contact["RCV"] = self.report_default()
         my_grid = packet.get("MY_GRIDSQUARE", "")
         if my_grid:
             my_grid = my_grid[:4]
         their_grid = packet.get("GRIDSQUARE", "")
         if their_grid:
             their_grid = their_grid[:4]
-        parent.contact["NR"] = their_grid
-        parent.contact["Mode"] = packet.get("SUBMODE") or packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+        entry.contact["NR"] = their_grid
+        entry.contact["Mode"] = packet.get("SUBMODE") or packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.fields.SntNrText.setText(my_grid)
-        parent.fields.RcvNrText.setText(their_grid)
-        parent.save_contact()
+        entry.fields.SntNrText.setText(my_grid)
+        entry.fields.RcvNrText.setText(their_grid)
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Loc1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received grid from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")

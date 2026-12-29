@@ -148,8 +148,8 @@ def setDarkMode(self, setdarkmode=False) -> None:
     self.menuOther.setPalette(self.current_palette)
     self.menuView.setPalette(self.current_palette)
     self.menuWindow.setPalette(self.current_palette)
-    self.fields.apply_palette(self.current_palette)
-    self.cw_entry.setPalette(self.current_palette)
+    self.log_entry.fields.apply_palette(self.current_palette)
+    self.log_entry.cw_entry.setPalette(self.current_palette)
 
     edit_dialog = getattr(self.log_window, "edit_contact_dialog", None)
     if edit_dialog is not None:

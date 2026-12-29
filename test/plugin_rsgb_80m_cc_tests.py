@@ -118,7 +118,9 @@ class Harness:
     def is_dupe(self, call, mode):
         self.radio_state = {"mode": mode}
         self.contact = {"Call": call, "Mode": mode}
-        return self.contest.specific_contest_check_dupe(call)["isdupe"]
+        return self.contest.specific_contest_check_dupe(call, contact=self.contact)[
+            "isdupe"
+        ]
 
 
 @pytest.fixture

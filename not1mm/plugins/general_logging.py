@@ -50,14 +50,14 @@ class Contest(ContestBase):
         "Comment",
     ]
 
-    def interface(self):
+    def interface(self, entry):
         """Label the fields."""
-        super().interface()
+        super().interface(entry)
 
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine.
 
         The contact is finished as soon as one of the exchange fields has been
@@ -66,116 +66,102 @@ class Contest(ContestBase):
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
         buttons_to_send = []
 
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                    parent.esm_call_sent = ""
-                elif len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                    entry.esm_call_sent = ""
+                elif len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
-            elif focused in (parent.fields.NameText, parent.fields.CommentText):
+            elif focused in (entry.fields.NameText, entry.fields.CommentText):
                 # If the operator corrected a busted callsign after the
                 # exchange was already sent, resend the corrected call ahead of
                 # the QRZ/TU macro so the other station logs the right
                 # callsign before the QSO is wiped.
-                self._resend_corrected_call(buttons_to_send)
-                parent.make_button_green(parent.esm_dict["QRZ"])
-                buttons_to_send.append(parent.esm_dict["QRZ"])
+                self._resend_corrected_call(entry, buttons_to_send)
+                entry.make_button_green(entry.esm_dict["QRZ"])
+                buttons_to_send.append(entry.esm_dict["QRZ"])
                 buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
-                            parent.esm_call_sent = ""
+                            entry.save_contact()
+                            entry.esm_call_sent = ""
                             continue
-                        if button == parent.esm_dict.get("HISCALL"):
-                            parent.esm_call_sent = parent.callsign.text()
-                        parent.process_function_key(button)
+                        if button == entry.esm_dict.get("HISCALL"):
+                            entry.esm_call_sent = entry.callsign.text()
+                        entry.process_function_key(button)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
-            elif focused in (parent.fields.NameText, parent.fields.CommentText):
-                parent.make_button_green(parent.esm_dict["QRZ"])
-                buttons_to_send.append(parent.esm_dict["QRZ"])
+            elif focused in (entry.fields.NameText, entry.fields.CommentText):
+                entry.make_button_green(entry.esm_dict["QRZ"])
+                buttons_to_send.append(entry.esm_dict["QRZ"])
                 buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""
-        parent = self.parent
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = packet.get("RST_SENT", "59")
-        parent.contact["RCV"] = packet.get("RST_RCVD", "59")
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = packet.get("RST_SENT", "59")
+        entry.contact["RCV"] = packet.get("RST_RCVD", "59")
         their_grid = packet.get("GRIDSQUARE", "")
         if their_grid:
-            parent.contact["GridSquare"] = their_grid
+            entry.contact["GridSquare"] = their_grid
         if packet.get("SUBMODE"):
-            parent.contact["Mode"] = packet.get("SUBMODE", "ERR")
+            entry.contact["Mode"] = packet.get("SUBMODE", "ERR")
         else:
-            parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+            entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.save_contact()
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call, name and user text for the typed callsign."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the name from the call history file when it is empty."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.NameText.text() == "":
-                parent.fields.NameText.setText(f"{result.get('Name', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.NameText.text() == "":
+                entry.fields.NameText.setText(f"{result.get('Name', '')}")

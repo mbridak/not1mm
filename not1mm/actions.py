@@ -1,7 +1,7 @@
 """
 Functions called from key events
 
-Parameters: self (MainWindow)
+Parameters: self (MainWindow), entry (LogEntry)
 
 All UPPER CASE functions from this file (except when prefixed with _) appear in
 the Action dropdown list, in the order they are defined in this file.
@@ -50,46 +50,46 @@ default_key_bindings = {
 # pylint: disable=invalid-name
 
 
-def NO_ACTION(self) -> None:  # pylint: disable=unused-argument
+def NO_ACTION(self, entry) -> None:  # pylint: disable=unused-argument
     """Select key combination and action to bind"""
 
 
-def TOGGLE_RUN(self) -> None:
+def TOGGLE_RUN(self, entry) -> None:
     """Toggle between RUN and S&P"""
-    self.set_running(not self.pref["run_state"])
+    entry.toggle_run_sp()
 
 
-def LOG_NOW(self) -> None:
+def LOG_NOW(self, entry) -> None:
     """Log the current contact"""
-    self.save_contact()
+    entry.save_contact()
 
 
-def TOGGLE_CW_INPUT(self) -> None:
+def TOGGLE_CW_INPUT(self, entry) -> None:
     """Toggle CW text entry field"""
-    self.toggle_cw_entry()
+    entry.toggle_cw_entry()
 
 
-def PREV_SPOT(self) -> None:
+def PREV_SPOT(self, entry) -> None:
     """Jump to the previous spot in the bandmap. Skip the dupes."""
     cmd = {}
     cmd["cmd"] = "PREVSPOT"
-    cmd["call"] = self.callsign.text()
+    cmd["call"] = entry.callsign.text()
     if self.bandmap_window:
         self.bandmap_window.msg_from_main(cmd)
 
 
-def NEXT_SPOT(self) -> None:
+def NEXT_SPOT(self, entry) -> None:
     """Jump to the next spot in the bandmap. Skip the dupes."""
     cmd = {}
     cmd["cmd"] = "NEXTSPOT"
-    cmd["call"] = self.callsign.text()
+    cmd["call"] = entry.callsign.text()
     if self.bandmap_window:
         self.bandmap_window.msg_from_main(cmd)
 
 
-def FIND_DX(self) -> None:
+def FIND_DX(self, entry) -> None:
     """Tune to a spot matching the partial callsign"""
-    dx = self.callsign.text()
+    dx = entry.callsign.text()
     if dx:
         cmd = {}
         cmd["cmd"] = "FINDDX"
@@ -98,32 +98,32 @@ def FIND_DX(self) -> None:
             self.bandmap_window.msg_from_main(cmd)
 
 
-def SPOT_DX(self) -> None:
+def SPOT_DX(self, entry) -> None:
     """Spot the callsign to the cluster"""
     self.spot_dx()
 
 
-def ADD_SPOT(self) -> None:
+def ADD_SPOT(self, entry) -> None:
     """Add callsign to local bandmap"""
     self.mark_spot(comment=self.current_mode, marked=False)
 
 
-def MARK_SPOT(self) -> None:
+def MARK_SPOT(self, entry) -> None:
     """Mark callsign to work later"""
     self.mark_spot(comment=self.current_mode, marked=True)
 
 
-def JUMP_TO_CQ(self) -> None:
+def JUMP_TO_CQ(self, entry) -> None:
     """Jump to the last CQ frequency"""
     if self.cq_freq:
         self.radio_state["vfoa"] = self.cq_freq
         if self.rig_control:
             self.rig_control.set_vfo(self.cq_freq)
-        self.set_running(True)
-        self.clearinputs()
+        entry.set_running(True)
+        entry.clearinputs()
 
 
-def VFO_DOWN(self) -> None:
+def VFO_DOWN(self, entry) -> None:
     """Step the VFO frequency down"""
     freq = self.radio_state.get("vfoa")
     selected_mode = self.radio_state.get("mode")
@@ -138,7 +138,7 @@ def VFO_DOWN(self) -> None:
         self.rig_control.set_vfo(vfo)
 
 
-def VFO_UP(self) -> None:
+def VFO_UP(self, entry) -> None:
     """Step the VFO frequency up"""
     freq = self.radio_state.get("vfoa")
     selected_mode = self.radio_state.get("mode")
@@ -163,17 +163,17 @@ def _select_vfo_at(self, index: int) -> None:
     radio.select_vfo(vfos[index])
 
 
-def VFO_A(self) -> None:
+def VFO_A(self, entry) -> None:
     """Select VFO A as the active input"""
     _select_vfo_at(self, 0)
 
 
-def VFO_B(self) -> None:
+def VFO_B(self, entry) -> None:
     """Select VFO B as the active input"""
     _select_vfo_at(self, 1)
 
 
-def VFO_TOGGLE(self) -> None:
+def VFO_TOGGLE(self, entry) -> None:
     """Toggle the active input between VFO A and VFO B"""
     radio = getattr(self, "rig_control", None)
     if radio is None:
@@ -187,39 +187,39 @@ def VFO_TOGGLE(self) -> None:
         radio.select_vfo(vfos[0])
 
 
-def TOGGLE_VFO_SYNC(self) -> None:
+def TOGGLE_VFO_SYNC(self, entry) -> None:
     """Toggle the Synchronize VFOs mode"""
     self.actionSynchronize_VFOs.setChecked(not self.actionSynchronize_VFOs.isChecked())
     self.synchronize_vfos_triggered()
 
 
-def CW_SPEED_UP(self) -> None:
+def CW_SPEED_UP(self, entry) -> None:
     """Increase CW sending speed"""
     if self.cw is not None:
         self.cw.speed += self.pref.get("cwstepping", 1)
-        self.cw_speed.setValue(self.cw.speed)
+        entry.cw_speed.setValue(self.cw.speed)
         if self.cw.servertype == 1:
             self.cw.sendcw(f"\x1b2{self.cw.speed}")
         if self.cw.servertype == 2:
-            self.cw.set_winkeyer_speed(self.cw_speed.value())
+            self.cw.set_winkeyer_speed(entry.cw_speed.value())
 
 
-def CW_SPEED_DOWN(self) -> None:
+def CW_SPEED_DOWN(self, entry) -> None:
     """Decrease CW sending speed"""
     if self.cw is not None:
         self.cw.speed -= self.pref.get("cwstepping", 1)
-        self.cw_speed.setValue(self.cw.speed)
+        entry.cw_speed.setValue(self.cw.speed)
         if self.cw.servertype == 1:
             self.cw.sendcw(f"\x1b2{self.cw.speed}")
         if self.cw.servertype == 2:
-            self.cw.set_winkeyer_speed(self.cw_speed.value())
+            self.cw.set_winkeyer_speed(entry.cw_speed.value())
 
 
-def RST_INCR(self, increment=1) -> None:
+def RST_INCR(self, entry, increment=1) -> None:
     """Increment report in RST field"""
     # Use the focused report; otherwise the received one (so the action also
     # works from elsewhere).  A contest may show neither or only one.
-    reports = self.fields.report_edits()
+    reports = entry.fields.report_edits()
     if not reports:
         return
     widget = next((edit for edit in reports if edit.hasFocus()), reports[-1])
@@ -233,16 +233,16 @@ def RST_INCR(self, increment=1) -> None:
             widget.setCursorPosition(position)
 
 
-def RST_DECR(self) -> None:
+def RST_DECR(self, entry) -> None:
     """Decrement report in RST field"""
-    RST_INCR(self, increment=-1)
+    RST_INCR(self, entry, increment=-1)
 
 
-def EXCH_INCR(self, increment=1) -> None:
+def EXCH_INCR(self, entry, increment=1) -> None:
     """Increment number in exchange field"""
     # Use the focused exchange box; otherwise the last one (so the action also
     # works from elsewhere).  The boxes come from the contest's declaration.
-    extras = self.extra_edits()
+    extras = entry.extra_edits()
     if not extras:
         return
     widget = next((edit for edit in extras if edit.hasFocus()), extras[-1])
@@ -262,47 +262,47 @@ def EXCH_INCR(self, increment=1) -> None:
             widget.setCursorPosition(position)
 
 
-def EXCH_DECR(self) -> None:
+def EXCH_DECR(self, entry) -> None:
     """Decrement number in exchange field"""
-    EXCH_INCR(self, increment=-1)
+    EXCH_INCR(self, entry, increment=-1)
 
 
-def ROTATE(self) -> None:
+def ROTATE(self, entry) -> None:
     """Rotate antenna towards current contact"""
     self.rotator_window.the_eye_of_sauron()
 
 
-def ROTATE_LP(self) -> None:
+def ROTATE_LP(self, entry) -> None:
     """Rotate antenna to long-path bearing of contact"""
     self.rotator_window.rotate_long_path()
 
 
-def ROTATE_LEFT(self) -> None:
+def ROTATE_LEFT(self, entry) -> None:
     """Rotate antenna 30° left (counter-clockwise)"""
     self.rotator_window.rotate_left()
 
 
-def ROTATE_RIGHT(self) -> None:
+def ROTATE_RIGHT(self, entry) -> None:
     """Rotate antenna 30° right (clockwise)"""
     self.rotator_window.rotate_right()
 
 
-def CLEAR_INPUTS(self) -> None:
+def CLEAR_INPUTS(self, entry) -> None:
     """Clear the input fields
 
     Additionally, this also clears the system message. Normal clearinputs() is
     called very often; clear the message only on user request.
     """
-    self.clearinputs()
-    self.system_message.setText("")
+    entry.clearinputs()
+    self.statusbar.clearMessage()
 
 
-def STOP_ALL(self) -> None:
+def STOP_ALL(self, entry) -> None:
     """Stop CW sending and antenna rotation"""
     self.stop_all()
 
 
-def OPON(self) -> None:
+def OPON(self, entry) -> None:
     """
     Ctrl+O Open the OPON dialog.
     """
@@ -313,13 +313,13 @@ def OPON(self) -> None:
     self.opon_dialog.open()
 
 
-def ADD_TEST_DATA(self) -> None:
+def ADD_TEST_DATA(self, entry) -> None:
     """Add test data to the log"""
     if hasattr(self.contest, "add_test_data"):
         self.contest.add_test_data(self)
 
 
-def EDIT_KEYS(self) -> None:
+def EDIT_KEYS(self, entry) -> None:
     """Open the Edit Keys dialog"""
 
     def finished():
@@ -335,11 +335,11 @@ def EDIT_KEYS(self) -> None:
         self.edit_keys_dialog.show()
 
 
-def SHOW_HOTKEYS(self) -> None:
+def SHOW_HOTKEYS(self, entry) -> None:
     """Show the hotkeys help window"""
     hotkey_window(self, default_key_bindings)
 
 
-def DEBUG_DUMP_SPOTS(self) -> None:
+def DEBUG_DUMP_SPOTS(self, entry) -> None:
     """Dump the Spots database for debugging"""
     self.spots.dump()

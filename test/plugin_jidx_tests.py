@@ -18,6 +18,7 @@ from contest_harness import (
     cty_facts,
     ContestHarness,
     DummyProgress,
+    EntryFacade,
     cty_lookup,
     discover_cases,
     points_of,
@@ -169,8 +170,9 @@ def test_a_contact_that_scores_carries_the_multiplier(plugin):
         cty_lookup=cty_lookup,
         database=Database(),
     )
+    app.entry = EntryFacade(app)
     c = load_contest(plugin, app)
-    c.set_contact_vars(app.contact, app.fields)
+    c.set_contact_vars(app.contact, app.entry)
     _mark(c, app.contact)
     assert app.contact["NR"] == "1"
     assert app.contact["SentNr"] == "3"
@@ -200,8 +202,9 @@ def test_a_dx_dx_contact_carries_no_multiplier(plugin):
         ),
         cty_lookup=cty_lookup,
     )
+    app.entry = EntryFacade(app)
     c = load_contest(plugin, app)
-    c.set_contact_vars(app.contact, app.fields)
+    c.set_contact_vars(app.contact, app.entry)
     _mark(c, app.contact)
     assert app.contact["IsMultiplier1"] == 0
 

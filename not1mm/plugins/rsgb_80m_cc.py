@@ -95,14 +95,14 @@ class Contest(ContestBase):
         """Return True if the prefix is UK, a Crown Dependency or NI."""
         return prefix in UKCD_PREFIXES
 
-    def specific_contest_check_dupe(self, call, contact=None):
+    def specific_contest_check_dupe(self, call, contact=None, entry=None):
         """Rule 6: a station may be worked once per mode in this session.
 
         The sessions are single-band, so "once per session" is once per mode.
         A duplicate still has to be logged - it just scores nothing.
         """
         parent = self.parent
-        contact = contact or parent.contact
+        contact = contact or (entry.contact if entry is not None else {})
         state = getattr(parent, "radio_state", None) or {}
         want = _dupe_mode(contact.get("Mode") or state.get("mode", ""))
         for logged in parent.database.fetch_all_contacts_asc():

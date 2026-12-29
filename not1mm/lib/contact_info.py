@@ -327,7 +327,7 @@ def current_band_mode(parent, band=None, mode=None):
     return band, mode
 
 
-def recall_prefill(parent, contest, call, band=None, mode=None):
+def recall_prefill(parent, contest, call, band=None, mode=None, entry=None):
     """The prefill map and disputed columns for *call*, without scoring."""
     zone_type = "CQ" if contest is None else contest.ZoneType
     if parent is None or getattr(parent, "database", None) is None:
@@ -346,7 +346,7 @@ def recall_prefill(parent, contest, call, band=None, mode=None):
     fields["Mode"] = mode
     prefill = {}
     if contest is not None:
-        prefill = contest.prefill_contact(call, band, mode, fields) or {}
+        prefill = contest.prefill_contact(call, band, mode, fields, entry=entry) or {}
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
     return prefill, mismatched
@@ -366,7 +366,7 @@ def fill_country_facts(parent, call, contact, zone_type: str = "CQ") -> None:
 
 
 def build(
-    parent, contest, call, band=None, mode=None, contact=None, context=None
+    parent, contest, call, band=None, mode=None, contact=None, context=None, entry=None
 ) -> ContactInfo:
     """Assemble a :class:`ContactInfo` for *call*.
 
@@ -411,7 +411,7 @@ def build(
     fields["Mode"] = mode
     prefill = {}
     if contest is not None and contact is None:
-        prefill = contest.prefill_contact(call, band, mode, fields) or {}
+        prefill = contest.prefill_contact(call, band, mode, fields, entry=entry) or {}
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
 
@@ -419,7 +419,7 @@ def build(
     if contest is None:
         is_dupe, is_invalid, reason = False, False, ""
     else:
-        is_dupe = contest.is_dupe(call, band, mode, contact=fields)
+        is_dupe = contest.is_dupe(call, band, mode, contact=fields, entry=entry)
         is_invalid, reason = contest.contact_is_invalid(
             call, band, mode, fields, is_dupe=is_dupe
         )

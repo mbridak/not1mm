@@ -63,12 +63,12 @@ class Contest(ContestBase):
             return None
         return sect
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange, and the section multiplier."""
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["Name"] = fields.NameText.text().upper()
-        contact["Sect"] = fields.SectText.text()
+        contact["Name"] = entry.fields.NameText.text().upper()
+        contact["Sect"] = entry.fields.SectText.text()
 
     def points(self, contact):
         """One point, but only when one end of the contact is in North America."""

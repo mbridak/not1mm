@@ -113,11 +113,11 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §28)."""
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange; the received section is stored in ``Exchange1``."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["Exchange1"] = fields.Exchange1Text.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["Exchange1"] = entry.fields.Exchange1Text.text()
 
     def cabrillo_qso_line(self, contact):
         """The base's line, but the received exchange is ``Exchange1``.
@@ -142,29 +142,29 @@ class Contest(ContestBase):
             f"{str(exchange).ljust(6)}"
         )
 
-    def esm_exchange_ready(self):
+    def esm_exchange_ready(self, entry):
         """A DX station sends no section; only a W/VE one has one to copy."""
-        if self.parent.contact.get("CountryPrefix", "") not in ("K", "VE"):
+        if entry.contact.get("CountryPrefix", "") not in ("K", "VE"):
             return True
-        return super().esm_exchange_ready()
+        return super().esm_exchange_ready(entry)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received section from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
