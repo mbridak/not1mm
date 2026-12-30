@@ -194,6 +194,21 @@ def band2banddef(band_name: str, unknown_band=False) -> BandDef | None:
     return None
 
 
+def band_name_for_mhz(freq_mhz) -> str:
+    """Convert a frequency in MHz to its canonical ADIF band name.
+
+    Returns "" when the value is not a valid frequency or is out of band.
+    """
+    try:
+        mhz = Decimal(str(freq_mhz))
+    except (ValueError, TypeError, ArithmeticError):
+        return ""
+    if not mhz.is_finite() or mhz <= 0:
+        return ""
+    band = khz2banddef(mhz * 1000)
+    return band.name if band else ""
+
+
 def getband(freq_hz: str) -> str:
     """Convert a (string) frequency in Hz into a band name.
 

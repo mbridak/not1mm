@@ -166,12 +166,12 @@ class Contest(ContestBase):
             return None
         return f"{prefix}:{group}:{self._period_of(contact)}"
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange, the block the contact belongs to, and its multiplier."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
         # Record the three-hour block on the contact; the log editor shows it.
         contact["MiscText"] = period_key(
             contact.get("TS", ""),
@@ -179,7 +179,7 @@ class Contest(ContestBase):
             self.PeriodAnchor,
         )
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial, per band for multi-op."""
         parent = self.parent
         operator_category = parent.contest_settings.get("OperatorCategory", "")
@@ -187,13 +187,16 @@ class Contest(ContestBase):
             result = parent.database.exec_sql(
                 "select max(SentNR) + 1 as serial_nr from DXLOG "
                 "where ContestNR = ? and Band = ?;",
-                (parent.pref.get("contest", "1"), _band_from_contact(parent.contact)),
+                (
+                    parent.pref.get("contest", "1"),
+                    _band_from_contact(entry.contact if entry is not None else fields),
+                ),
             )
             serial_nr = str(result.get("serial_nr", "1")).zfill(3)
             if serial_nr == "None":
                 serial_nr = "001"
         else:
-            serial_nr = self.sent_serial()
+            serial_nr = self.sent_serial(entry)
         return {"SentNr": serial_nr}
 
     def points(self, contact):
@@ -251,10 +254,10 @@ class Contest(ContestBase):
                 contact["IsMultiplier1"] = 0
             database.change_contact(contact)
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """A call is a dupe on this band and mode group inside the same block."""
         parent = self.parent
-        contact = contact or parent.contact
+        contact = contact or (entry.contact if entry is not None else {})
         mode_group = _mode_group(
             contact.get("Mode") or parent.radio_state.get("mode", "")
         )

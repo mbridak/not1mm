@@ -47,9 +47,9 @@ class Contest(ContestBase):
     my_continent = ""
     my_country = ""
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window, then work out which side we are on."""
-        super().init_contest()
+        super().init_contest(entry)
         self.my_country = self.station_info.get("CountryPrefix", "")
         self.my_continent = self.station_info.get("Continent", "")
 

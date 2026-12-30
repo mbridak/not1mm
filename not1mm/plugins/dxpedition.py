@@ -38,20 +38,20 @@ class Contest(ContestBase):
     # A callsign lookup leaves the focus on the received report, not on an
     # exchange field.
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Start in run mode, with no call remembered yet."""
-        self.parent.set_running(True)
+        entry.set_running(True)
         self.prev_call = ""
-        super().init_contest()
+        super().init_contest(entry)
 
-    def reset_label(self):
+    def reset_label(self, entry):
         """Forget the remembered call when the callsign field is cleared."""
         self.prev_call = ""
 
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the mode has no sponsor log format."""
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine.
 
         A general-logging contact is over as soon as the call has been copied
@@ -61,86 +61,72 @@ class Contest(ContestBase):
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
         buttons_to_send = []
 
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                elif len(parent.callsign.text()) > 2:
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                elif len(entry.callsign.text()) > 2:
                     if self.prev_call == "":
-                        parent.make_button_green(parent.esm_dict["HISCALL"])
-                        parent.make_button_green(parent.esm_dict["EXCH"])
-                        buttons_to_send.append(parent.esm_dict["HISCALL"])
-                        buttons_to_send.append(parent.esm_dict["EXCH"])
-                    elif self.prev_call != parent.callsign.text():
-                        parent.make_button_green(parent.esm_dict["HISCALL"])
-                        parent.make_button_green(parent.esm_dict["QRZ"])
-                        buttons_to_send.append(parent.esm_dict["HISCALL"])
-                        buttons_to_send.append(parent.esm_dict["QRZ"])
+                        entry.make_button_green(entry.esm_dict["HISCALL"])
+                        entry.make_button_green(entry.esm_dict["EXCH"])
+                        buttons_to_send.append(entry.esm_dict["HISCALL"])
+                        buttons_to_send.append(entry.esm_dict["EXCH"])
+                    elif self.prev_call != entry.callsign.text():
+                        entry.make_button_green(entry.esm_dict["HISCALL"])
+                        entry.make_button_green(entry.esm_dict["QRZ"])
+                        buttons_to_send.append(entry.esm_dict["HISCALL"])
+                        buttons_to_send.append(entry.esm_dict["QRZ"])
                         buttons_to_send.append("LOGIT")
-                    elif self.prev_call == parent.callsign.text():
-                        parent.make_button_green(parent.esm_dict["QRZ"])
-                        buttons_to_send.append(parent.esm_dict["QRZ"])
+                    elif self.prev_call == entry.callsign.text():
+                        entry.make_button_green(entry.esm_dict["QRZ"])
+                        buttons_to_send.append(entry.esm_dict["QRZ"])
                         buttons_to_send.append("LOGIT")
 
                     if with_enter is True:
                         if self.prev_call == "":
-                            self.prev_call = parent.callsign.text()
-                            parent.restore_button_color(parent.esm_dict["HISCALL"])
-                            parent.restore_button_color(parent.esm_dict["EXCH"])
-                            parent.make_button_green(parent.esm_dict["QRZ"])
+                            self.prev_call = entry.callsign.text()
+                            entry.restore_button_color(entry.esm_dict["HISCALL"])
+                            entry.restore_button_color(entry.esm_dict["EXCH"])
+                            entry.make_button_green(entry.esm_dict["QRZ"])
 
-            elif focused in (parent.fields.SNTText, parent.fields.RCVText):
-                parent.make_button_green(parent.esm_dict["QRZ"])
-                buttons_to_send.append(parent.esm_dict["QRZ"])
+            elif focused in (entry.fields.SNTText, entry.fields.RCVText):
+                entry.make_button_green(entry.esm_dict["QRZ"])
+                buttons_to_send.append(entry.esm_dict["QRZ"])
                 buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""
-        parent = self.parent
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = packet.get("RST_SENT", "59")
-        parent.contact["RCV"] = packet.get("RST_RCVD", "59")
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = packet.get("RST_SENT", "59")
+        entry.contact["RCV"] = packet.get("RST_RCVD", "59")
         their_grid = packet.get("GRIDSQUARE", "")
         if their_grid:
-            parent.contact["GridSquare"] = their_grid
+            entry.contact["GridSquare"] = their_grid
         if packet.get("SUBMODE"):
-            parent.contact["Mode"] = packet.get("SUBMODE", "ERR")
+            entry.contact["Mode"] = packet.get("SUBMODE", "ERR")
         else:
-            parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+            entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.save_contact()
+        entry.save_contact()

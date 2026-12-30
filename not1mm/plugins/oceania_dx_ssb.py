@@ -69,9 +69,9 @@ class Contest(ContestBase):
     # Which side of the contest we are on, worked out in init_contest.
     my_continent = ""
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window, then work out where the operator is."""
-        super().init_contest()
+        super().init_contest(entry)
         self.my_continent = self.station_info.get("Continent", "")
 
     def _in_oceania(self, contact) -> bool:

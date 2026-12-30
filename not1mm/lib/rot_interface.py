@@ -12,19 +12,23 @@ class RotatorInterface:
     A class to interface with a rotator control program (like rotctld).
     """
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 4533):
+    def __init__(
+        self, host: str = "127.0.0.1", port: int = 4533, *, connect: bool = True
+    ):
         self.host: str = host
         self.port: int = port
         self.socket: socket.socket | None = None
         self.connected: bool = False
-        self.connect()
+        if connect:
+            self.connect()
 
-    def set_host_port(self, host: str, port: int) -> None:
-        """Set the host and port of the rotator control program."""
+    def set_host_port(self, host: str, port: int, *, connect: bool = True) -> None:
+        """Set the host and port, reconnecting only when requested."""
         self.host = host
         self.port = port
         self.disconnect()
-        self.connect()
+        if connect:
+            self.connect()
 
     def connect(self) -> None:
         """Connect to the rotator control program."""

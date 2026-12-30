@@ -24,11 +24,13 @@ import socket
 import xmlrpc.client
 
 from not1mm.lib.cat_interface import CAT
+from not1mm.lib.vfo import VfoDescriptor
 
 if __name__ == "__main__":
     print("I'm not the program you are looking for.")
 
 logger = logging.getLogger(__name__)
+_MISSING = object()
 
 
 class FlrigCAT(CAT):
@@ -52,6 +54,10 @@ class FlrigCAT(CAT):
         super().__init__(host, port)
         self.server = None
         self.interface = "flrig"
+        self._vfo_descriptors: list[VfoDescriptor] = []
+        self._vfo_ids: set[str] = set()
+        self._two_vfo = False
+        self._can_select_vfo = False
 
         target = f"http://{self.host}:{self.port}"
         logger.debug("%s", target)
@@ -68,6 +74,117 @@ class FlrigCAT(CAT):
             OSError,
         ):
             self.online = False
+
+    def _probe_rig(self, name: str, *args):
+        """Call an optional XML-RPC method without changing online state."""
+        try:
+            return getattr(self.server.rig, name)(*args)
+        except Exception as exception:  # noqa: BLE001 - capability probe
+            logger.debug("flrig probe %s failed: %s", name, exception)
+            return _MISSING
+
+    def _rig_call(self, name: str, *args):
+        """Call a required XML-RPC method, updating online on transport errors."""
+        try:
+            self.online = True
+            return getattr(self.server.rig, name)(*args)
+        except (
+            ConnectionRefusedError,
+            xmlrpc.client.Fault,
+            http.client.BadStatusLine,
+            http.client.CannotSendRequest,
+            http.client.ResponseNotReady,
+            AttributeError,
+            ValueError,
+            TimeoutError,
+            OSError,
+        ) as exception:
+            self.online = False
+            logger.debug("%s: %s", name, exception)
+            return _MISSING
+
+    def discover_vfos(self) -> list[VfoDescriptor]:
+        """Probe flrig's per-VFO XML-RPC methods and active VFO indicator."""
+        active = self._probe_rig("get_AB")
+        probe_a = self._probe_rig("get_vfoA")
+        probe_b = None if probe_a is _MISSING else self._probe_rig("get_vfoB")
+        logger.debug(
+            "flrig VFO discovery get_AB=%r get_vfoA=%r get_vfoB=%r",
+            active,
+            probe_a,
+            probe_b,
+        )
+        can_select = isinstance(active, str) and active.strip().upper() in ("A", "B")
+        if probe_a is _MISSING:
+            descriptors = [
+                VfoDescriptor(
+                    "A",
+                    "VFO A",
+                    can_read_inactive=False,
+                    can_write_inactive=False,
+                    can_select=False,
+                )
+            ]
+            self._two_vfo = False
+        else:
+            has_b = probe_b is not _MISSING
+            descriptors = [
+                VfoDescriptor(
+                    "A",
+                    "VFO A",
+                    can_read_inactive=True,
+                    can_write_inactive=True,
+                    can_select=can_select and has_b,
+                )
+            ]
+            if has_b:
+                descriptors.append(
+                    VfoDescriptor(
+                        "B",
+                        "VFO B",
+                        can_read_inactive=True,
+                        can_write_inactive=True,
+                        can_select=can_select,
+                    )
+                )
+            self._two_vfo = has_b
+        self._can_select_vfo = can_select and self._two_vfo
+        self._vfo_descriptors = descriptors
+        self._vfo_ids = {descriptor.id for descriptor in descriptors}
+        logger.debug(
+            "flrig VFO discovery descriptors=%r can_select=%r",
+            [(descriptor.id, descriptor.label) for descriptor in descriptors],
+            can_select and self._two_vfo,
+        )
+        return descriptors
+
+    def _resolve_vfo(self, vfo_id: str | None = None) -> str:
+        if not self._vfo_descriptors:
+            self.discover_vfos()
+        if vfo_id is None:
+            return self.get_active_vfo()
+        if vfo_id not in self._vfo_ids:
+            raise KeyError(f"unsupported VFO {vfo_id!r}")
+        return vfo_id
+
+    def _validate_target(self, vfo_id: str | None = None) -> str:
+        return self._resolve_vfo(vfo_id)
+
+    def get_active_vfo(self) -> str:
+        if not self._vfo_ids:
+            self.discover_vfos()
+        if self._two_vfo:
+            active = self._probe_rig("get_AB")
+            if isinstance(active, str) and active.strip().upper() in ("A", "B"):
+                return active.strip().upper()
+        return "A"
+
+    def set_active_vfo(self, vfo_id: str) -> bool:
+        self._resolve_vfo(vfo_id)
+        if not self._can_select_vfo or vfo_id not in ("A", "B"):
+            return False
+        result = self._rig_call("set_AB", vfo_id)
+        return result is not _MISSING and result is not False
 
     def sendcw(self, texttosend):
         """..."""
@@ -134,70 +251,36 @@ class FlrigCAT(CAT):
             self.online = False
             logger.debug("%s", f"{exception}")
 
-    def get_vfo(self) -> str:
-        """Poll the radio for current vfo using the interface"""
-        try:
-            self.online = True
-            vfo_value = self.server.rig.get_vfo()
-            logger.debug(f"{vfo_value=}")
-            return vfo_value
-        except (
-            ConnectionRefusedError,
-            xmlrpc.client.Fault,
-            http.client.BadStatusLine,
-            http.client.CannotSendRequest,
-            http.client.ResponseNotReady,
-            AttributeError,
-            TimeoutError,
-            OSError,
-        ) as exception:
-            self.online = False
-            logger.debug(f"{exception=}")
-        return ""
-
-    def get_mode(self) -> str:
-        """Returns the current mode filter width of the radio"""
-        # QMX ['CW-U', 'CW-L', 'DIGI-U', 'DIGI-L']
-        # 7300 ['LSB', 'USB', 'AM', 'FM', 'CW', 'CW-R', 'RTTY', 'RTTY-R', 'LSB-D', 'USB-D', 'AM-D', 'FM-D']
-        try:
-            self.online = True
-            mode_value = self.server.rig.get_mode()
-            logger.debug(f"{mode_value=}")
-            return mode_value
-        except (
-            ConnectionRefusedError,
-            xmlrpc.client.Fault,
-            http.client.BadStatusLine,
-            http.client.CannotSendRequest,
-            http.client.ResponseNotReady,
-            AttributeError,
-            TimeoutError,
-            OSError,
-        ) as exception:
-            self.online = False
-            logger.debug("%s", f"{exception}")
-        return ""
-
-    def get_bw(self):
-        """Get current vfo bandwidth"""
-        try:
-            self.online = True
-            bandwidth = self.server.rig.get_bw()
-            logger.debug(f"{bandwidth=}")
-            return bandwidth[0]
-        except (
-            ConnectionRefusedError,
-            xmlrpc.client.Fault,
-            http.client.BadStatusLine,
-            http.client.CannotSendRequest,
-            http.client.ResponseNotReady,
-            AttributeError,
-            TimeoutError,
-            OSError,
-        ) as exception:
-            self.online = False
-            logger.debug("getbw_flrig: %s", f"{exception}")
+    def get_vfo(self, vfo_id: str | None = None) -> str:
+        """Poll the selected or targeted VFO frequency."""
+        target = self._resolve_vfo(vfo_id)
+        method = f"get_vfo{target}" if self._two_vfo else "get_vfo"
+        value = self._rig_call(method)
+        if value is _MISSING:
             return ""
+        logger.debug("%s=%r", method, value)
+        return value
+
+    def get_mode(self, vfo_id: str | None = None) -> str:
+        """Return the selected or targeted VFO mode."""
+        target = self._resolve_vfo(vfo_id)
+        method = f"get_mode{target}" if self._two_vfo else "get_mode"
+        value = self._rig_call(method)
+        if value is _MISSING:
+            return ""
+        logger.debug("%s=%r", method, value)
+        return value
+
+    def get_bw(self, vfo_id: str | None = None):
+        """Get the selected or targeted VFO bandwidth."""
+        target = self._resolve_vfo(vfo_id)
+        method = f"get_bw{target}" if self._two_vfo else "get_bw"
+        bandwidth = self._rig_call(method)
+        if bandwidth is _MISSING:
+            return ""
+        if isinstance(bandwidth, (list, tuple)):
+            return bandwidth[0] if bandwidth else ""
+        return bandwidth
 
     def get_power(self):
         """Get power level from rig"""
@@ -256,8 +339,17 @@ class FlrigCAT(CAT):
             logger.debug("%s", f"{exception}")
         return ""
 
-    def set_vfo(self, freq: str) -> bool:
-        """Sets the radios vfo"""
+    def set_vfo(self, freq: str, vfo_id: str | None = None) -> bool:
+        """Set the selected or targeted VFO without changing the active one."""
+        target = self._resolve_vfo(vfo_id)
+        if self._two_vfo:
+            try:
+                result = self._rig_call(f"set_vfo{target}", float(freq))
+            except ValueError:
+                return False
+            if result is _MISSING:
+                return False
+            return result if isinstance(result, bool) else True
         try:
             return self.__setvfo_flrig(freq)
         except ValueError:
@@ -283,27 +375,14 @@ class FlrigCAT(CAT):
             logger.debug("setvfo_flrig: %s", f"{exception}")
         return False
 
-    def set_mode(self, mode: str) -> bool:
-        """Sets the radios mode"""
-        try:
-            self.online = True
-            logger.debug(f"{mode=}")
-            set_mode_result = self.server.rig.set_mode(mode)
-            logger.debug(f"self.server.rig.setmode(mode) = {set_mode_result}")
-            return set_mode_result
-        except (
-            ConnectionRefusedError,
-            xmlrpc.client.Fault,
-            http.client.BadStatusLine,
-            http.client.CannotSendRequest,
-            http.client.ResponseNotReady,
-            AttributeError,
-            TimeoutError,
-            OSError,
-        ) as exception:
-            self.online = False
-            logger.debug(f"{exception=}")
-        return False
+    def set_mode(self, mode: str, vfo_id: str | None = None) -> bool:
+        """Set the selected or targeted VFO mode."""
+        target = self._resolve_vfo(vfo_id)
+        method = f"set_mode{target}" if self._two_vfo else "set_mode"
+        result = self._rig_call(method, mode)
+        if result is _MISSING:
+            return False
+        return result if isinstance(result, bool) else True
 
     def set_power(self, power):
         """Sets the radios power"""

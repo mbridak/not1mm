@@ -138,61 +138,60 @@ class Contest(ContestBase):
             )
         return super().mult_sql(slot)
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP.
 
         WSJT-X sends ``STX_STRING``/``STATE`` and fldigi ``STX``/``SRX``; both
         end up in the usual fields and the contact is saved without the
         operator touching anything.
         """
-        parent = self.parent
         logger.debug("%s", f"{packet=}")
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = packet.get("RST_SENT", "599")
-        parent.contact["RCV"] = packet.get("RST_RCVD", "599")
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = packet.get("RST_SENT", "599")
+        entry.contact["RCV"] = packet.get("RST_RCVD", "599")
 
         sent_string = packet.get("STX_STRING", "")
         if sent_string != "":
-            parent.contact["SentNr"] = sent_string
-            parent.fields.SntNrText.setText(str(sent_string))
+            entry.contact["SentNr"] = sent_string
+            entry.fields.SntNrText.setText(str(sent_string))
         else:
-            parent.contact["SentNr"] = packet.get("STX", "000")
-            parent.fields.SntNrText.setText(str(packet.get("STX", "000")))
+            entry.contact["SentNr"] = packet.get("STX", "000")
+            entry.fields.SntNrText.setText(str(packet.get("STX", "000")))
 
         rx_string = packet.get("STATE", "")
         if rx_string != "":
-            parent.contact["NR"] = rx_string
-            parent.fields.RcvNrText.setText(str(rx_string))
+            entry.contact["NR"] = rx_string
+            entry.fields.RcvNrText.setText(str(rx_string))
         else:
-            parent.contact["NR"] = packet.get("SRX", "000")
-            parent.fields.RcvNrText.setText(str(packet.get("SRX", "000")))
+            entry.contact["NR"] = packet.get("SRX", "000")
+            entry.fields.RcvNrText.setText(str(packet.get("SRX", "000")))
 
-        parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+        entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        logger.debug("%s", f"{parent.contact=}")
-        parent.save_contact()
+        logger.debug("%s", f"{entry.contact=}")
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Sect', '')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received exchange from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Sect', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Sect', '')}")

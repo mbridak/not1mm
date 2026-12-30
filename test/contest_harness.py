@@ -20,11 +20,13 @@ several logs logged under different callsigns.
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
 import sys
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,6 +51,156 @@ CONTEST_DIR = Path(not1mm.__file__).parent / "contest"
 VERSION_PIN = "0.0.0-test"
 
 CTY = json.loads((DATA_DIR / "cty.json").read_text(encoding="utf-8"))
+
+PLUGIN_DIR = Path(not1mm.__file__).parent / "plugins"
+
+# Entry-owned names that plugins currently reach through ``self.parent``.
+# Global services (database, station, contest_settings, radio_state, ...)
+# are deliberately not in this set: they stay on the main window.
+ENTRY_PROXY_NAMES = frozenset(
+    {
+        "contact",
+        "previous_contact",
+        "clearinputs",
+        "save_contact",
+        "run_state",
+        "cw_entry_visible",
+        "last_focus",
+        "oldtext",
+        "esm_dict",
+        "esm_call_sent",
+        "sandpfreq",
+        "current_sn",
+        "current_widget_object",
+        "_contact_info",
+        "_entry_prefill",
+        "is_dupe",
+        "fields",
+        "callsign",
+        "extra_edits",
+        "exch_label",
+        "set_rst",
+        "entry_focus_in",
+        "settle_tab_focus",
+        "highlight_599",
+        "entry_focus_out",
+        "space_in_entry",
+        "get_sn",
+        "check_esm_with_enter",
+        "check_esm",
+        "entry_field_changed",
+        "callsign_changed",
+        "callsign_command",
+        "callsign_commit",
+        "grab_spot",
+        "set_dupe_indicator",
+        "check_callsign",
+        "set_running",
+        "toggle_run_sp",
+        "run_sp_buttons_clicked",
+        "toggle_cw_entry",
+        "handle_text_change",
+        "cwspeed_spinbox_changed",
+        "apply_cw_preferences",
+        "hide_cw_indicators",
+        "set_cw_speed",
+        "start_auto_cq",
+        "stop_auto_cq",
+        "radio_housekeeping",
+        "bind_band_mode_selector",
+        "change_to_band_and_mode",
+        "set_band_indicator",
+        "apply_band_preferences",
+        "configure_band_modes",
+        "fkey_widgets",
+        "bind_macro_buttons",
+        "bind_command_buttons",
+        "show_CW_macros",
+        "show_command_buttons",
+        "make_button_blue",
+        "make_button_green",
+        "restore_button_color",
+        "next_field",
+        "tab_next",
+        "process_macro",
+        "process_function_key",
+        "cw_speed",
+        "cw_entry",
+        "radioButton_run",
+        "radioButton_sp",
+        "leftdot",
+        "cwprogressBar",
+        "rightdot",
+        "radio_icon",
+        "server_icon",
+        "dupe_indicator",
+        "history_info",
+        "heading_distance",
+        "dx_entity",
+        "Button_Row1",
+        "Button_Row2",
+        "Command_Buttons",
+        "log_it",
+        "wipe",
+        "esc_stop",
+        "mark",
+        "spot_it",
+        "edit",
+        "store",
+        "qrz",
+        *(f"F{index}" for index in range(1, 13)),
+    }
+)
+
+
+class EntryFacade:
+    """Explicit entry argument paired with a fake main window.
+
+    Reads and writes forward to the fake host, so the entry keeps sharing the
+    same fields, contact and history widgets that existing tests already
+    assert against while plugins migrate to an explicit ``entry`` argument.
+    """
+
+    def __init__(self, host):
+        object.__setattr__(self, "_host", host)
+
+    def __getattr__(self, name):
+        return getattr(self.__dict__["_host"], name)
+
+    def __setattr__(self, name, value):
+        setattr(self.__dict__["_host"], name, value)
+
+
+def count_entry_proxy_references(source: str) -> dict[str, int]:
+    """Count entry-owned ``parent.<name>`` / ``self.parent.<name>`` references."""
+    counts: Counter[str] = Counter()
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute) or node.attr not in ENTRY_PROXY_NAMES:
+            continue
+        value = node.value
+        is_parent = isinstance(value, ast.Name) and value.id == "parent"
+        is_self_parent = (
+            isinstance(value, ast.Attribute)
+            and value.attr == "parent"
+            and isinstance(value.value, ast.Name)
+            and value.value.id == "self"
+        )
+        if is_parent or is_self_parent:
+            counts[node.attr] += 1
+    return dict(sorted(counts.items()))
+
+
+def entry_proxy_references(root: Path = PLUGIN_DIR) -> dict[str, dict[str, int]]:
+    """Map each contest plugin to its remaining entry-owned proxy references."""
+    references = {}
+    for path in sorted(root.glob("*.py")):
+        if path.stem in {"__init__", "base"}:
+            continue
+        counts = count_entry_proxy_references(path.read_text(encoding="utf-8"))
+        if counts:
+            references[path.stem] = counts
+    return references
 
 
 def cty_facts(call):
@@ -400,6 +552,7 @@ class ContestHarness:
         self.mults = Stub()
         self.progress_dialog = None
         self._ready = True
+        self.entry = EntryFacade(self)
 
         self.contest = load_contest(contest_name, self)
 
@@ -413,7 +566,7 @@ class ContestHarness:
 
         # The app runs init_contest() when a contest is loaded, and some plugins
         # park scoring state there (wag's is_german, for one).
-        self.contest.init_contest()
+        self.contest.init_contest(self.entry)
 
     def __getattr__(self, name):
         """Permissive stand-in for the widgets init_contest()/interface() touch."""
@@ -429,6 +582,8 @@ class ContestHarness:
             contact.get("Call", ""),
             contact.get("Band"),
             contact.get("Mode", ""),
+            contact=contact,
+            entry=self.entry,
         )
 
     def score_log(self) -> None:

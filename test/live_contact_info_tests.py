@@ -1,9 +1,9 @@
 """Live ContactInfo from the currently filled entry boxes."""
 
-from types import MethodType, SimpleNamespace
+from types import SimpleNamespace
 
-from not1mm.__main__ import MainWindow
 from not1mm.lib.contest import load_contest
+from not1mm.logentry import LogEntry
 
 
 class Edit:
@@ -88,8 +88,11 @@ def _main(exchange):
         contact={},
     )
     main.contest = load_contest("cq_ww_cw", main)
-    main._entry_contact_snapshot = MethodType(MainWindow._entry_contact_snapshot, main)
-    main._live_contact_info = MethodType(MainWindow._live_contact_info, main)
+    entry = LogEntry(main)
+    entry.bind_view(main)
+    main.log_entry = entry
+    main._entry_contact_snapshot = entry._entry_contact_snapshot
+    main._live_contact_info = entry._live_contact_info
     return main
 
 
@@ -133,46 +136,44 @@ def _focus_main(entries):
         _entry_prefill=({"SentNr": "001"}, frozenset({"SentNr"})),
     )
     main.refreshed = []
-    main._refresh_live_contact_status = lambda: main.refreshed.append(True)
-    main._reapply_prefill = MethodType(MainWindow._reapply_prefill, main)
-    main.entry_focus_out = MethodType(MainWindow.entry_focus_out, main)
-    return main
+    entry = LogEntry(main)
+    entry.bind_view(main)
+    entry._entry_prefill = main._entry_prefill
+    entry._refresh_live_contact_status = lambda: main.refreshed.append(True)
+    return entry, main
 
 
 def test_leaving_an_exchange_field_reapplies_prefill():
     exchange = object()
-    main = _focus_main({exchange})
-    main.entry_focus_out(exchange)
+    entry, main = _focus_main({exchange})
+    entry.entry_focus_out(exchange)
     assert main.fields.applied == [({"SentNr": "001"}, frozenset({"SentNr"}))]
     assert main.refreshed == [True]
 
 
 def test_leaving_the_callsign_reapplies_before_commit():
-    main = _focus_main(set())
+    entry, main = _focus_main(set())
     order = []
-    main.callsign_commit = lambda: order.append(("commit", len(main.fields.applied)))
-    main.entry_focus_out(main.callsign)
+    entry.callsign_commit = lambda: order.append(("commit", len(main.fields.applied)))
+    entry.entry_focus_out(entry.callsign)
     assert main.fields.applied
     assert order == [("commit", 1)]
 
 
 def test_leaving_an_unrelated_widget_does_not_reapply():
-    main = _focus_main(set())
-    main.entry_focus_out(object())
+    entry, main = _focus_main(set())
+    entry.entry_focus_out(object())
     assert main.fields.applied == []
     assert main.refreshed == []
 
 
 def test_empty_callsign_forgets_cached_prefill():
-    main = SimpleNamespace(
-        callsign=Edit(""),
-        _entry_prefill=({"SentNr": "001"}, frozenset({"SentNr"})),
-    )
+    main = SimpleNamespace(callsign=Edit(""))
+    entry = LogEntry(main)
+    entry.bind_view(main)
+    entry._entry_prefill = ({"SentNr": "001"}, frozenset({"SentNr"}))
     statuses = []
-    main._show_contact_status = statuses.append
-    main._refresh_live_contact_status = MethodType(
-        MainWindow._refresh_live_contact_status, main
-    )
-    main._refresh_live_contact_status()
-    assert main._entry_prefill == ({}, frozenset())
+    entry._show_contact_status = statuses.append
+    entry._refresh_live_contact_status()
+    assert entry._entry_prefill == ({}, frozenset())
     assert statuses == [None]

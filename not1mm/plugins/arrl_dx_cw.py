@@ -54,9 +54,9 @@ class Contest(ContestBase):
     IsMult1Per = 1
     my_country = ""
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window, then work out which side we are on."""
-        super().init_contest()
+        super().init_contest(entry)
         self.my_country = self.station_info.get("CountryPrefix", "")
 
     @property
@@ -95,33 +95,33 @@ class Contest(ContestBase):
             return {"country": count, "state": 0}
         return {"country": 0, "state": count}
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange, and the multiplier the contact is worth."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["NR"] = fields.Exchange1Text.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["NR"] = entry.fields.Exchange1Text.text()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('State', '')}, {result.get('Power', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received exchange from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
                 if result.get("State", ""):
-                    parent.fields.Exchange1Text.setText(f"{result.get('State', '')}")
+                    entry.fields.Exchange1Text.setText(f"{result.get('State', '')}")
                 if result.get("Power", ""):
-                    parent.fields.Exchange1Text.setText(f"{result.get('Power', '')}")
+                    entry.fields.Exchange1Text.setText(f"{result.get('Power', '')}")

@@ -73,23 +73,22 @@ See the Contest Specific Notes section of the manual for more info.
     MultSqlString = "Sect"
     IsMult1Per = 4
 
-    def reset_label(self):
+    def reset_label(self, entry):
         """Put the exchange label back after parse_exchange() replaced it."""
-        self.parent.exch_label.setText(
+        entry.exch_label.setText(
             QtWidgets.QApplication.translate("ContestPlugin", "sn prec ck sec")
         )
 
-    def parse_exchange(self):
+    def parse_exchange(self, entry):
         """Split the received "sn prec ck sec" into its parts.
 
         The check and the section can arrive glued to the serial and the
         precedence ("12A78CT"), so a token with letters is split at the first
         letter.
         """
-        parent = self.parent
-        exchange = parent.fields.Exchange1Text.text()
+        exchange = entry.fields.Exchange1Text.text()
         sn = prec = ck = sec = ""
-        call = parent.callsign.text()
+        call = entry.callsign.text()
 
         for tokens in exchange.split():
             if tokens.isdigit():
@@ -120,7 +119,7 @@ See the Contest Specific Notes section of the manual for more info.
                 else:
                     sec = text
                     ck = numb
-        parent.exch_label.setText(f"sn:{sn} p:{prec} cl:{call} ck:{ck} sec:{sec}")
+        entry.exch_label.setText(f"sn:{sn} p:{prec} cl:{call} ck:{ck} sec:{sec}")
         return (sn, prec, ck, sec, call)
 
     def _sections(self):
@@ -147,21 +146,21 @@ See the Contest Specific Notes section of the manual for more info.
         codes = ",".join(f"'{sect}'" for sect in sorted(sections))
         return f"CASE WHEN upper(Sect) IN ({codes}) THEN Sect END"
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange, parsed into its parts, and the multiplier."""
-        sn, prec, ck, sec, call = self.parse_exchange()
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
+        sn, prec, ck, sec, call = self.parse_exchange(entry)
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
         contact["NR"] = sn
         contact["Prec"] = prec
         contact["CK"] = ck
         contact["Sect"] = sec
         contact["Call"] = call
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def cabrillo_qso_line(self, contact):
         """The Sweepstakes line: the operator's own exchange, then the received.

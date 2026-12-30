@@ -100,13 +100,12 @@ class Contest(ContestBase):
         """The score page files a grid-square count under `gridsquare`."""
         return {"gridsquare": self.show_mults()}
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""
-        parent = self.parent
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = packet.get("RST_SENT", "59")
-        parent.contact["RCV"] = packet.get("RST_RCVD", "59")
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = packet.get("RST_SENT", "59")
+        entry.contact["RCV"] = packet.get("RST_RCVD", "59")
 
         my_grid = packet.get("MY_GRIDSQUARE", "")
         if len(my_grid) > 4:
@@ -115,37 +114,37 @@ class Contest(ContestBase):
         if len(their_grid) > 4:
             their_grid = their_grid[:4]
 
-        parent.contact["NR"] = their_grid
+        entry.contact["NR"] = their_grid
         if packet.get("SUBMODE"):
-            parent.contact["Mode"] = packet.get("SUBMODE", "ERR")
+            entry.contact["Mode"] = packet.get("SUBMODE", "ERR")
         else:
-            parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+            entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.fields.SntNrText.setText(my_grid)
-        parent.fields.RcvNrText.setText(their_grid)
-        parent.save_contact()
+        entry.fields.SntNrText.setText(my_grid)
+        entry.fields.RcvNrText.setText(their_grid)
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history file's entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Loc1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the received grid from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")

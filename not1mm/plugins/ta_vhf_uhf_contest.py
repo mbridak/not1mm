@@ -47,18 +47,17 @@ class Contest(ContestBase):
     FrameText = ("SNT", "RCV", "SNTNR", "RCV NR + GRID")
     AccessibleNames = ("", "", "", "")
 
-    def interface(self):
+    def interface(self, entry):
         """The reports are fixed at 59 and cannot be typed."""
-        super().interface()
-        parent = self.parent
-        parent.fields.SNTText.setText("59")
-        parent.fields.RCVText.setText("59")
-        parent.fields.SNTText.setReadOnly(True)
-        parent.fields.RCVText.setReadOnly(True)
+        super().interface(entry)
+        entry.fields.SNTText.setText("59")
+        entry.fields.RCVText.setText("59")
+        entry.fields.SNTText.setReadOnly(True)
+        entry.fields.RCVText.setReadOnly(True)
 
-    def parse_exchange(self):
+    def parse_exchange(self, entry):
         """Split the typed exchange into the serial and the 6-character grid."""
-        exchange = self.parent.fields.RcvNrText.text().split()
+        exchange = entry.fields.RcvNrText.text().split()
         sn = ""
         grid = ""
         for token in exchange:
@@ -68,27 +67,26 @@ class Contest(ContestBase):
                 grid = token
         return sn, grid
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The typed "# grid" is split, and the sent serial advances."""
-        sn, grid = self.parse_exchange()
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
+        sn, grid = self.parse_exchange(entry)
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
         contact["NR"] = sn
         contact["Exchange1"] = grid
-        contact["SentNr"] = fields.SntNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
 
-    def after_log_contact(self, contact):
+    def after_log_contact(self, contact, entry):
         """Advance the sent serial box after logging."""
-        parent = self.parent
         try:
-            next_sn = int(parent.current_sn) + 1
-            parent.fields.SntNrText.setText(str(next_sn).zfill(3))
+            next_sn = int(entry.current_sn) + 1
+            entry.fields.SntNrText.setText(str(next_sn).zfill(3))
         except (TypeError, ValueError):
             ...
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def points(self, contact):
         """The distance in kilometres times the band and mode multipliers.

@@ -71,5 +71,7 @@ def test_rst_prefill_needs_a_mode():
 
 def test_sn_prefill_offers_the_serial():
     ctx = SimpleNamespace(current_sn=7)
-    prefill = load_contest("qso_party_sn", ctx).prefill_contact("", None, None, {})
+    prefill = load_contest("qso_party_sn", ctx).prefill_contact(
+        "", None, None, {}, entry=ctx
+    )
     assert prefill == {"SentNr": "007"}

@@ -146,7 +146,7 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         """The score page wants the (always zero) multiplier count."""
         return {"state": self.show_mults()}
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """Rule 9.3a: the same call within three hours, per band and mode group.
 
         FM and SSB count as one mode and CW and RTTY as another, so a station
@@ -154,7 +154,7 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
         window.
         """
         parent = self.parent
-        contact = contact or parent.contact
+        contact = contact or (entry.contact if entry is not None else {})
         mode_group = _dupe_mode(
             contact.get("Mode") or parent.radio_state.get("mode", "")
         )
@@ -210,14 +210,14 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
             f"{str(contact.get('NR', '')).rjust(3, '0').ljust(6)}"
         )
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the history info for the typed call."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")

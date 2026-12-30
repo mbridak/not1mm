@@ -32,9 +32,9 @@ class Contest(ContestBase):
         "Name 10 10 # SPC",
     )
 
-    def validate(self):
+    def validate(self, entry):
         """The exchange is a name, a 10-10 number and an SPC."""
-        exchange = self.parent.fields.Exchange1Text.text().split()
+        exchange = entry.fields.Exchange1Text.text().split()
         return (
             len(exchange) == 3
             and exchange[0].isalpha()
@@ -42,18 +42,18 @@ class Contest(ContestBase):
             and exchange[2].isalpha()
         )
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The whole exchange in NR, the name split out, and a validity check."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["NR"] = fields.Exchange1Text.text()
-        exchange = fields.Exchange1Text.text().split()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["NR"] = entry.fields.Exchange1Text.text()
+        exchange = entry.fields.Exchange1Text.text().split()
         if len(exchange) == 3:
             contact["Name"] = exchange[0]
             contact["Comment"] = self.DisplayName
 
-    def before_log_contact(self, contact):
-        if not self.validate():
+    def before_log_contact(self, contact, entry):
+        if not self.validate(entry):
             self.parent.show_message_box("The exchange was invalid.")
 
     def points(self, contact):

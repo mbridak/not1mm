@@ -72,15 +72,15 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
     MultSqlString = "Misc"
     IsMult1Per = 1
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange, and the member the contact is worth."""
         parent = self.parent
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text() + (
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text() + (
             parent.contest_settings.get("SentExchange", "xxx xxx").strip("#")
         )
-        contact["NR"] = fields.RcvNrText.text().replace(" ", "/")
+        contact["NR"] = entry.fields.RcvNrText.text().replace(" ", "/")
         # The module's multiplier is the member inside NR; MiscText is the
         # column the base query can count it from.
         member = received_fields(contact["NR"])[2]
@@ -171,23 +171,23 @@ For the Run exchange macro I’d put ’{SNT} # {EXCH}’"""
         line = super().cabrillo_qso_line(contact)
         return f"{line[: -len(number)]}{number.replace('/', ' ')}"
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received exchange from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

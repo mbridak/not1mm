@@ -7,7 +7,7 @@ derived order is pinned here.
 
 from __future__ import annotations
 
-from contest_harness import FakeFields
+from contest_harness import EntryFacade, FakeFields
 from not1mm.lib.contest import load_contest
 
 
@@ -37,24 +37,27 @@ class Parent:
         self.set_running = lambda _running: None
         self.station = {}
         self.tab_next = {}
+        self.entry = EntryFacade(self)
 
 
 def started(plugin: str) -> Parent:
     """Load *plugin* and run the app's entry-window setup; return its parent."""
     parent = Parent()
-    load_contest(plugin, parent).init_contest()
+    load_contest(plugin, parent).init_contest(parent.entry)
     return parent
 
 
 def test_visible_fields_follow_the_declaration():
-    contest = load_contest("ari_40_80", Parent())
-    assert contest.visible_fields() == (
+    parent = Parent()
+    contest = load_contest("ari_40_80", parent)
+    assert contest.visible_fields(parent.entry) == (
         "callsign",
         "SNTText",
         "RCVText",
         "Exchange1Text",
     )
-    assert load_contest("ari_dx", Parent()).visible_fields() == (
+    parent = Parent()
+    assert load_contest("ari_dx", parent).visible_fields(parent.entry) == (
         "callsign",
         "SNTText",
         "RCVText",

@@ -53,9 +53,9 @@ class Contest(ContestBase):
     IsMult1Per = 3
     is_german = False
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window, then work out which side of WAG we are on."""
-        super().init_contest()
+        super().init_contest(entry)
         self.is_german = self.station_info.get("CountryPrefix", "") == "DL"
         logger.debug("Contest station is DL: %s", self.is_german)
 
@@ -143,9 +143,9 @@ class Contest(ContestBase):
             return True, "DL stations only!"
         return super().contact_is_invalid(call, band, mode, fields, is_dupe)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the sent exchange and the station's last DOK."""
-        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill = super().prefill_contact(call, band, mode, fields, entry=entry)
         prefill["NR"] = str(fields.get("NR", "") or "")
         return prefill
 
@@ -155,27 +155,27 @@ class Contest(ContestBase):
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received exchange from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
                 # Strip leading whitespace for the case that historyfile is not
                 # well formatted, f.e. CA0LL, DOK instead of CA0LL,DOK
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '').lstrip()}")
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '').lstrip()}")
 
 
 def get_district(dok):

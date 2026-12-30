@@ -82,13 +82,13 @@ class Contest(ContestBase):
         """One point a contact, more for district T/Z30 and the clubs."""
         return get_points_for_contact(contact.get("Call", ""), contact.get("NR", ""))
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The sent DOK/serial and the received DOK plus VHF locator."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
 
-        sent_text = fields.SntNrText.text().strip()
-        rcvd_text = fields.RcvNrText.text().strip()
+        sent_text = entry.fields.SntNrText.text().strip()
+        rcvd_text = entry.fields.RcvNrText.text().strip()
 
         rcvd_dok, rcvd_grid = parse_exchange(rcvd_text)
 
@@ -97,9 +97,9 @@ class Contest(ContestBase):
         if rcvd_grid:
             contact["Exchange1"] = rcvd_grid
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the sent exchange and the station's last DOK."""
-        prefill = super().prefill_contact(call, band, mode, fields)
+        prefill = super().prefill_contact(call, band, mode, fields, entry=entry)
         prefill["NR"] = str(fields.get("NR", "") or "")
         return prefill
 
@@ -150,23 +150,23 @@ class Contest(ContestBase):
             worked.add(key)
             parent.database.change_contact(contact)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the received DOK from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.RcvNrText.text() == "":
-                parent.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.RcvNrText.text() == "":
+                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

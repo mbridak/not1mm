@@ -86,9 +86,9 @@ class Contest(ContestBase):
             return "NULLIF(CountryPrefix, '')"
         return super().mult_sql(slot)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def points(self, contact):
         """Calc point

@@ -304,39 +304,37 @@ S&P  F5:      {MYCALL}
     # it in a module global.
     _qsy_anchor_khz = None
 
-    def init_contest(self):
+    def init_contest(self, entry):
         """Set up the entry window and clear the QSY state."""
         self._qsy_anchor_khz = None
-        super().init_contest()
+        super().init_contest(entry)
 
-    def reset_label(self):
+    def reset_label(self, entry):
         """Put the exchange label back after a field is cleared."""
-        self.parent.exch_label.setText(
+        entry.exch_label.setText(
             QtWidgets.QApplication.translate("ContestPlugin", "NR Name Loc")
         )
 
     # -- the exchange --------------------------------------------------------
-    def parse_exchange(self):
+    def parse_exchange(self, entry):
         """Parse the received exchange field and show what was understood."""
         parent = self.parent
-        call = parent.callsign.text().upper()
+        call = entry.callsign.text().upper()
         pfx = (
-            parent.contact.get("CountryPrefix", "")
-            if hasattr(parent, "contact")
-            else ""
+            entry.contact.get("CountryPrefix", "") if hasattr(parent, "contact") else ""
         )
         nr, name_tok, loc, call_out = split_exchange(
-            parent, parent.fields.Exchange1Text.text(), call, pfx
+            parent, entry.fields.Exchange1Text.text(), call, pfx
         )
         label = f"nr:{nr} name:{name_tok} loc:{loc}"
         if call_out != call:
             label = f"call:{call_out} " + label
         if hasattr(parent, "exch_label"):
-            parent.exch_label.setText(label)
+            entry.exch_label.setText(label)
         return (nr, name_tok, loc, call_out)
 
-    def _exchange_complete(self) -> bool:
-        nr, name_tok, loc, _ = self.parse_exchange()
+    def _exchange_complete(self, entry) -> bool:
+        nr, name_tok, loc, _ = self.parse_exchange(entry)
         return bool(nr and name_tok and loc)
 
     # -- the QSY rule --------------------------------------------------------
@@ -357,29 +355,28 @@ S&P  F5:      {MYCALL}
             return False
         return abs(vfo - self._qsy_anchor_khz) < QSY_KHZ
 
-    def _after_log(self, was_run: bool, freq_khz: float):
+    def _after_log(self, was_run: bool, freq_khz: float, entry):
         """Called right after a QSO is saved. Applies the Sprint QSY rule."""
-        parent = self.parent
         if was_run:
             self._qsy_anchor_khz = freq_khz if freq_khz else None
-            if hasattr(parent, "set_running"):
-                parent.set_running(False)
+            if hasattr(entry, "set_running"):
+                entry.set_running(False)
         else:
             self._qsy_anchor_khz = None
-            if hasattr(parent, "set_running"):
-                parent.set_running(True)
+            if hasattr(entry, "set_running"):
+                entry.set_running(True)
 
-    def _schedule_after_log(self, was_run: bool, freq_khz: float):
+    def _schedule_after_log(self, was_run: bool, freq_khz: float, entry):
         if not SPRINT_AUTO_RUN_SP:
             return
         if QtWidgets.QApplication.instance() is None:
             return
-        QTimer.singleShot(0, lambda: self._after_log(was_run, freq_khz))
+        QTimer.singleShot(0, lambda: self._after_log(was_run, freq_khz, entry))
 
     # -- logging -------------------------------------------------------------
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def points(self, contact):
         """1 point for a valid QSO; a non-NA operator scores only NA contacts."""
@@ -397,12 +394,12 @@ S&P  F5:      {MYCALL}
             return 0
         return super().is_new_mult(slot, contact)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The parsed exchange, and the multiplier it is worth."""
-        nr, name_tok, loc, call = self.parse_exchange()
+        nr, name_tok, loc, call = self.parse_exchange(entry)
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["SentNr"] = fields.SntNrText.text().strip() or 0
+        contact["SentNr"] = entry.fields.SntNrText.text().strip() or 0
         contact["NR"] = nr or 0
         contact["Name"] = name_tok
         contact["Sect"] = loc
@@ -422,10 +419,10 @@ S&P  F5:      {MYCALL}
             loc, contact.get("Continent", ""), contact.get("CountryPrefix", "")
         )
 
-    def after_log_contact(self, contact):
+    def after_log_contact(self, contact, entry):
         """Apply the Sprint QSY rule after a contact has been logged."""
         was_run = bool(contact.get("IsRunQSO", False))
-        self._schedule_after_log(was_run, float(contact.get("Freq", 0) or 0))
+        self._schedule_after_log(was_run, float(contact.get("Freq", 0) or 0), entry)
 
     def recalculate_mults(self):
         """Recalculate points and multipliers after a change in the log.
@@ -499,140 +496,139 @@ S&P  F5:      {MYCALL}
         )
 
     # -- ESM -----------------------------------------------------------------
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine, Sprint flavored."""
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
         for a_button in [
-            parent.esm_dict["CQ"],
-            parent.esm_dict["EXCH"],
-            parent.esm_dict["QRZ"],
-            parent.esm_dict["AGN"],
-            parent.esm_dict["HISCALL"],
-            parent.esm_dict["MYCALL"],
-            parent.esm_dict["QSOB4"],
+            entry.esm_dict["CQ"],
+            entry.esm_dict["EXCH"],
+            entry.esm_dict["QRZ"],
+            entry.esm_dict["AGN"],
+            entry.esm_dict["HISCALL"],
+            entry.esm_dict["MYCALL"],
+            entry.esm_dict["QSOB4"],
         ]:
             if a_button is not None:
-                parent.restore_button_color(a_button)
+                entry.restore_button_color(a_button)
 
         buttons_to_send = []
-        in_exchange = focused in (parent.fields.SntNrText, parent.fields.Exchange1Text)
+        in_exchange = focused in (entry.fields.SntNrText, entry.fields.Exchange1Text)
 
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.esm_call_sent = ""
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.esm_call_sent = ""
                     if self.qsy_needed():
                         # Sprint rule: you solicited and worked one station here.
-                        parent.exch_label.setText(f"QSY {QSY_KHZ:g} kHz before CQ!")
+                        entry.exch_label.setText(f"QSY {QSY_KHZ:g} kHz before CQ!")
                     else:
-                        if parent.exch_label.text().startswith("QSY"):
-                            self.reset_label()
-                        parent.make_button_green(parent.esm_dict["CQ"])
-                        buttons_to_send.append(parent.esm_dict["CQ"])
+                        if entry.exch_label.text().startswith("QSY"):
+                            self.reset_label(entry)
+                        entry.make_button_green(entry.esm_dict["CQ"])
+                        buttons_to_send.append(entry.esm_dict["CQ"])
                 else:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
             elif in_exchange:
-                if not self._exchange_complete():
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                if not self._exchange_complete(entry):
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 else:
                     if (
                         parent.pref.get("esm_send_corrected_call")
-                        and parent.esm_call_sent
-                        and parent.callsign.text() != parent.esm_call_sent
+                        and entry.esm_call_sent
+                        and entry.callsign.text() != entry.esm_call_sent
                     ):
-                        parent.make_button_green(parent.esm_dict["HISCALL"])
-                        buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["QRZ"])
-                    buttons_to_send.append(parent.esm_dict["QRZ"])
+                        entry.make_button_green(entry.esm_dict["HISCALL"])
+                        buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["QRZ"])
+                    buttons_to_send.append(entry.esm_dict["QRZ"])
                     buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
-                            parent.esm_call_sent = ""
+                            entry.save_contact()
+                            entry.esm_call_sent = ""
                             continue
-                        if button == parent.esm_dict.get("HISCALL"):
-                            parent.esm_call_sent = parent.callsign.text()
-                        parent.process_function_key(button)
+                        if button == entry.esm_dict.get("HISCALL"):
+                            entry.esm_call_sent = entry.callsign.text()
+                        entry.process_function_key(button)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
             elif in_exchange:
-                if not self._exchange_complete():
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                if not self._exchange_complete(entry):
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
                 else:
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
                     buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
     # -- call history --------------------------------------------------------
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show history info if available."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{_history_location(result)}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill name and location from call history."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
                 prefill_text = f"{result.get('Name', '')} {_history_location(result)}"
                 prefill_text = prefill_text.strip().upper()
                 if prefill_text:
-                    parent.fields.Exchange1Text.setText(prefill_text + " ")
+                    entry.fields.Exchange1Text.setText(prefill_text + " ")
 
     # -- FT8 / digital -------------------------------------------------------
-    def ft8_handler(self, packet: dict):
+    def ft8_handler(self, entry, packet: dict):
         """Log a QSO sent as an ADIF UDP packet (fldigi, MMTTY bridges, etc).
 
         Serial comes from SRX, name from NAME, location from STATE / VE_PROV /
         SRX_STRING.
         """
-        parent = self.parent
         logger.debug("%s", f"{packet=}")
-        parent.callsign.setText(packet.get("CALL", ""))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
+        entry.callsign.setText(packet.get("CALL", ""))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = self.report_default()
+        entry.contact["RCV"] = self.report_default()
 
         stx = str(packet.get("STX", "")).strip()
         if stx.isdigit() and int(stx) > 0:
-            parent.fields.SntNrText.setText(stx)
-        elif not parent.fields.SntNrText.text():
-            current_sn = getattr(parent, "current_sn", None)
-            parent.fields.SntNrText.setText(str(current_sn or 1))
+            entry.fields.SntNrText.setText(stx)
+        elif not entry.fields.SntNrText.text():
+            current_sn = getattr(entry, "current_sn", None)
+            entry.fields.SntNrText.setText(str(current_sn or 1))
 
         srx = str(packet.get("SRX", "")).strip()
         srx_string = str(packet.get("SRX_STRING", "")).strip()
@@ -642,12 +638,12 @@ S&P  F5:      {MYCALL}
             or packet.get("ARRL_SECT", "")
         )
         parts = [srx, str(packet.get("NAME", "")).strip(), srx_string, location]
-        parent.fields.Exchange1Text.setText(" ".join(p for p in parts if p))
+        entry.fields.Exchange1Text.setText(" ".join(p for p in parts if p))
 
         freq_mhz = float(packet.get("FREQ", "0.0") or 0.0)
-        parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(freq_mhz * 1000, 2)
-        parent.contact["QSXFreq"] = round(freq_mhz * 1000, 2)
-        parent.contact["Band"] = get_logged_band(str(int(freq_mhz * 1000000)))
-        logger.debug("%s", f"{parent.contact=}")
-        parent.save_contact()
+        entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(freq_mhz * 1000, 2)
+        entry.contact["QSXFreq"] = round(freq_mhz * 1000, 2)
+        entry.contact["Band"] = get_logged_band(str(int(freq_mhz * 1000000)))
+        logger.debug("%s", f"{entry.contact=}")
+        entry.save_contact()

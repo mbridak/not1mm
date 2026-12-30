@@ -24,14 +24,14 @@ class Contest(FdSrrContest):
     DupeType = 5
     PeriodMinutes = 60
 
-    def set_contact_vars(self, contact, fields):
-        super().set_contact_vars(contact, fields)
+    def set_contact_vars(self, contact, entry):
+        super().set_contact_vars(contact, entry)
         contact["MiscText"] = period_key(contact.get("TS", ""), self.PeriodMinutes)
 
-    def specific_contest_check_dupe(self, call: str, contact=None) -> dict:
+    def specific_contest_check_dupe(self, call: str, contact=None, entry=None) -> dict:
         """True if the call was worked on this band in the same UTC hour."""
         parent = self.parent
-        contact = contact or parent.contact
+        contact = contact or (entry.contact if entry is not None else {})
         call_clean = str(call or "").strip().upper()
         if not call_clean:
             return {"isdupe": False}

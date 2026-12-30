@@ -200,3 +200,66 @@ def test_edit_opens_a_modal_dialog_for_the_key(monkeypatch):
     assert dialog.function_key is key
     assert dialog.parent is main
     assert dialog.executed is True
+
+
+def test_read_applies_each_entry_run_state(monkeypatch, tmp_path):
+    app, _ = _macro_paths(monkeypatch, tmp_path)
+    (app / "cwmacros.txt").write_text(
+        "R|F1|CQ|CQ TEST\nS|F1|QRZ|QRZ?\n", encoding="utf-8"
+    )
+    run_entry = SimpleNamespace(run_state=True, fkey_widgets={"F1": FakeButton()})
+    sp_entry = SimpleNamespace(run_state=False, fkey_widgets={"F1": FakeButton()})
+    main = SimpleNamespace(
+        radio_state={"mode": "CW"},
+        contest=SimpleNamespace(BaseName="cq_ww_cw"),
+        pref={},
+        log_entries=[run_entry, sp_entry],
+    )
+
+    Macros(main).read()
+
+    assert run_entry.fkey_widgets["F1"].text() == "F1: CQ"
+    assert run_entry.fkey_widgets["F1"].toolTip() == "CQ TEST"
+    assert sp_entry.fkey_widgets["F1"].text() == "F1: QRZ"
+    assert sp_entry.fkey_widgets["F1"].toolTip() == "QRZ?"
+
+
+def test_save_uses_owning_entry_run_state_section(monkeypatch, tmp_path):
+    app, _ = _macro_paths(monkeypatch, tmp_path)
+    (app / "cwmacros.txt").write_text(
+        "R|F1|CQ|CQ TEST\nS|F1|CQ|CQ TEST\n", encoding="utf-8"
+    )
+    button = FakeButton()
+    entry = SimpleNamespace(run_state=False, fkey_widgets={"F1": button})
+    main = FakeMain(run_state=True)
+    main.log_entry = entry
+    macros = Macros(main)
+    macros._macro_entry = entry
+    macros.dialog = FakeDialog(button)
+
+    macros._save()
+
+    content = (fsutils.USER_DATA_PATH / "cq_ww_cw" / "cwmacros.txt").read_text(
+        encoding="utf-8"
+    )
+    assert "S|F1|CQ CQ|CQ CQ TEST" in content
+    assert "R|F1|CQ|CQ TEST" in content
+    assert "R|F1|CQ CQ|CQ CQ TEST" not in content
+    assert button.text() == "F1: CQ CQ"
+    assert button.toolTip() == "CQ CQ TEST"
+
+
+def test_edit_accepts_entry_context(monkeypatch):
+    main = FakeMain()
+    key = main.fkey_widgets["F1"]
+    entry = SimpleNamespace(run_state=False)
+    FakeEditDialog.instances.clear()
+    monkeypatch.setattr(edit_macro_module, "EditMacro", FakeEditDialog)
+    macros = Macros(main)
+
+    macros.edit(entry, key)
+
+    dialog = FakeEditDialog.instances[-1]
+    assert dialog.function_key is key
+    assert dialog.parent is main
+    assert macros._macro_entry is entry

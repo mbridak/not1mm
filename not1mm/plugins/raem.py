@@ -92,22 +92,22 @@ And in the exchange macro put '# {EXCH}'.
         "PTS",
     ]
 
-    def interface(self):
+    def interface(self, entry):
         """The entry window, and a blank sent-serial field."""
-        super().interface()
-        self.parent.fields.SntNrText.setText("")
+        super().interface(entry)
+        entry.fields.SntNrText.setText("")
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports are fixed; the serials and the coordinates are typed."""
         contact["SNT"] = "599"
         contact["RCV"] = "599"
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
-        contact["Exchange1"] = fields.Exchange1Text.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
+        contact["Exchange1"] = entry.fields.Exchange1Text.text()
 
     def points(self, contact):
         """50 points, the degrees apart, and the two bonuses."""
@@ -157,23 +157,23 @@ And in the exchange macro put '# {EXCH}'.
             f"{str(contact.get('Exchange1', '')).ljust(14)} "
         )
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show what call history knows about the station."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the coordinates from call history."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")

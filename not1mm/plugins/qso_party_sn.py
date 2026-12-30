@@ -80,9 +80,9 @@ input each county separated by a '/'.
     MultSqlString = "Exchange"
     IsMult1Per = 4
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def after_recalculate_mults(self):
         """Refresh the log window after a rescore."""
@@ -124,26 +124,24 @@ input each county separated by a '/'.
                 )
         return lines
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show what the call history file knows about the call."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, "
                 f"{result.get('Exch1', '')} {result.get('UserText', '')}".strip()
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Show the history and prefill the county field."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
             county = result.get("Exch1", "")
-            parent.history_info.setText(
-                f"{county} {result.get('UserText', '')}".strip()
-            )
-            if county and not parent.fields.Exchange1Text.text():
-                parent.fields.Exchange1Text.setText(county)
+            entry.history_info.setText(f"{county} {result.get('UserText', '')}".strip())
+            if county and not entry.fields.Exchange1Text.text():
+                entry.fields.Exchange1Text.setText(county)

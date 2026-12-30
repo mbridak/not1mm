@@ -84,12 +84,12 @@ class Contest(ContestBase):
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1``."""
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The exchange; the class and section are the received ones."""
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["Exchange1"] = fields.Exchange1Text.text()
-        contact["Sect"] = fields.SectText.text()
+        contact["Exchange1"] = entry.fields.Exchange1Text.text()
+        contact["Sect"] = entry.fields.SectText.text()
 
     def cabrillo_mode(self, mode: str) -> str:
         """Every digital mode is ``DG`` here; the rest is the base mapping."""
@@ -116,44 +116,43 @@ class Contest(ContestBase):
             f"{str(contact.get('Sect', '')).ljust(6)}"
         )
 
-    def ft8_handler(self, packet):
+    def ft8_handler(self, entry, packet):
         """Log a QSO reported by WSJT-X or fldigi over UDP."""
-        parent = self.parent
-        parent.callsign.setText(packet.get("CALL"))
-        parent.contact["Call"] = packet.get("CALL", "")
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["Exchange1"] = packet.get("CLASS", "ERR")
-        parent.contact["Sect"] = packet.get("ARRL_SECT", "ERR")
-        parent.contact["Mode"] = packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["Band"] = get_logged_band(
+        entry.callsign.setText(packet.get("CALL"))
+        entry.contact["Call"] = packet.get("CALL", "")
+        entry.contact["SNT"] = self.report_default()
+        entry.contact["RCV"] = self.report_default()
+        entry.contact["Exchange1"] = packet.get("CLASS", "ERR")
+        entry.contact["Sect"] = packet.get("ARRL_SECT", "ERR")
+        entry.contact["Mode"] = packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.fields.Exchange1Text.setText(packet.get("CLASS", "ERR"))
-        parent.fields.SectText.setText(packet.get("ARRL_SECT", "ERR"))
-        parent.save_contact()
+        entry.fields.Exchange1Text.setText(packet.get("CLASS", "ERR"))
+        entry.fields.SectText.setText(packet.get("ARRL_SECT", "ERR"))
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the class, section and user text for the typed call."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
                 f"{result.get('Sect', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the class and section from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
-            if parent.fields.SectText.text() == "":
-                parent.fields.SectText.setText(f"{result.get('Sect', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")
+            if entry.fields.SectText.text() == "":
+                entry.fields.SectText.setText(f"{result.get('Sect', '')}")

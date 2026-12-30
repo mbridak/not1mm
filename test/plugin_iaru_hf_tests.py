@@ -9,7 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
+from contest_harness import (
+    ContestHarness,
+    DummyProgress,
+    EntryFacade,
+    discover_cases,
+    points_of,
+)
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -128,9 +134,10 @@ def test_set_contact_vars_captures_the_zone():
         ),
         contest_settings={"SentExchange": "8"},
     )
+    ctx.entry = EntryFacade(ctx)
     contest = load_contest("iaru_hf", ctx)
-    contest.set_contact_vars(ctx.contact, ctx.fields)
-    contest.fill_fixed_sent_exchange(ctx.contact, ctx.fields)
+    contest.set_contact_vars(ctx.contact, ctx.entry)
+    contest.fill_fixed_sent_exchange(ctx.contact, ctx.entry)
     assert ctx.contact["SNT"] == "599"
     assert ctx.contact["RCV"] == "599"
     assert ctx.contact["ZN"] == "28"

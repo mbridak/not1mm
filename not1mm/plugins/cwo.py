@@ -56,13 +56,13 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Split the received "number name" into NR and Name."""
         contact["SNT"] = self.report_default()
         contact["RCV"] = self.report_default()
-        contact["SentNr"] = fields.SntNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
 
-        parts = fields.Exchange1Text.text().strip().split(maxsplit=1)
+        parts = entry.fields.Exchange1Text.text().strip().split(maxsplit=1)
         if len(parts) == 2:
             if parts[0].isalpha():
                 contact["Name"] = parts[0].upper()
@@ -76,9 +76,9 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
             else:
                 contact["NR"] = parts[0]
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial()}
+        return {"SentNr": self.sent_serial(entry)}
 
     def cabrillo_qso_line(self, contact):
         """The CWO line: serial, the operator's first name, then number and name."""
@@ -97,14 +97,13 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
             f"{str(contact.get('Name', '')).ljust(10)} "
         )
 
-    def ft8_handler(self, the_packet: dict):
+    def ft8_handler(self, entry, the_packet: dict):
         """Process a logged QSO packet from WSJT-X or FlDigi."""
-        parent = self.parent
         their_name = the_packet.get("NAME", "").upper()
         their_nr = (
             the_packet.get("SRX_STRING", "") or the_packet.get("SRX", "")
         ).upper()
-        our_nr = the_packet.get("STX", "") or parent.fields.SntNrText.text()
+        our_nr = the_packet.get("STX", "") or entry.fields.SntNrText.text()
         # Some loggers put the whole received exchange into SRX_STRING.
         if " " in their_nr:
             exchange = their_nr.split()[:2]
@@ -112,50 +111,48 @@ and the name of the other operator. eg. "123 Fred". (Advance on spacebar is disa
             exchange = [part for part in (their_nr, their_name) if part]
         their_name = next((part for part in exchange if part.isalpha()), "")
         their_nr = next((part for part in exchange if not part.isalpha()), "")
-        parent.callsign.setText(the_packet.get("CALL", ""))
-        parent.fields.SntNrText.setText(our_nr)
+        entry.callsign.setText(the_packet.get("CALL", ""))
+        entry.fields.SntNrText.setText(our_nr)
         # set_contact_vars() re-parses this field as "number name" and only
         # copes with both halves being present.  Always overwrite it so a
         # partial packet cannot inherit the previous QSO's exchange, and rely
         # on the Name and NR set here when a half is missing.
-        parent.fields.Exchange1Text.setText(
+        entry.fields.Exchange1Text.setText(
             f"{their_nr} {their_name}" if their_nr and their_name else ""
         )
-        parent.contact["Call"] = the_packet.get("CALL", "")
-        parent.contact["SNT"] = self.report_default()
-        parent.contact["RCV"] = self.report_default()
-        parent.contact["SentNr"] = our_nr
-        parent.contact["Name"] = their_name
-        parent.contact["NR"] = their_nr
-        parent.contact["Mode"] = the_packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(
-            float(the_packet.get("FREQ", "0.0")) * 1000, 2
-        )
-        parent.contact["Band"] = get_logged_band(
+        entry.contact["Call"] = the_packet.get("CALL", "")
+        entry.contact["SNT"] = self.report_default()
+        entry.contact["RCV"] = self.report_default()
+        entry.contact["SentNr"] = our_nr
+        entry.contact["Name"] = their_name
+        entry.contact["NR"] = their_nr
+        entry.contact["Mode"] = the_packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.save_contact()
+        entry.save_contact()
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Put the operator's name, and a space after it, in the exchange field."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
                 name = result.get("Name", "")
                 if name:
-                    parent.fields.Exchange1Text.setText(f"{name} ")
+                    entry.fields.Exchange1Text.setText(f"{name} ")

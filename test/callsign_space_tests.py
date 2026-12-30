@@ -2,7 +2,7 @@
 
 from types import MethodType, SimpleNamespace
 
-from not1mm.__main__ import MainWindow
+from not1mm.logentry import LogEntry
 
 
 class FakeCallsign:
@@ -29,12 +29,14 @@ def _main(text="", spot_near=""):
         focused=False,
         modes=[],
     )
-    main.next_field = SimpleNamespace(setFocus=lambda: setattr(main, "focused", True))
     main.dockwidget_message = MethodType(dockwidget_message, main)
-    main.grab_spot = MethodType(MainWindow.grab_spot, main)
     main.change_mode = main.modes.append
     main.is_floatable = lambda _text: False
-    main.callsign_command = MethodType(MainWindow.callsign_command, main)
+    entry = LogEntry(main)
+    entry.bind_view(main)
+    entry.next_field = SimpleNamespace(setFocus=lambda: setattr(main, "focused", True))
+    main.grab_spot = entry.grab_spot
+    main.callsign_command = entry.callsign_command
     return main
 
 

@@ -57,15 +57,15 @@ class Contest(ContestBase):
         "RcvNr",
     ]
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """Copy the reports and the two groups into the contact."""
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["Comment"] = fields.RcvNrText.text()
-        contact["SentNr"] = fields.SntNrText.text()
-        contact["NR"] = fields.RcvNrText.text()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["Comment"] = entry.fields.RcvNrText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
+        contact["NR"] = entry.fields.RcvNrText.text()
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the next group from ``~/rg.txt``, one per logged contact."""
         qso_count = self.show_qso()
         if len(rgGroups) <= qso_count:
@@ -76,7 +76,7 @@ class Contest(ContestBase):
     def cabrillo(self, filename, file_encoding):
         """No Cabrillo export: the event wants a list of groups, not a log."""
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine.
 
         There is no exchange to repeat, so the contact is logged as soon as an
@@ -84,82 +84,69 @@ class Contest(ContestBase):
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
         buttons_to_send = []
 
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                elif len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                elif len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
-            elif focused in (parent.fields.SntNrText, parent.fields.RcvNrText):
+            elif focused in (entry.fields.SntNrText, entry.fields.RcvNrText):
                 buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
-            elif focused in (parent.fields.SntNrText, parent.fields.RcvNrText):
+            elif focused in (entry.fields.SntNrText, entry.fields.RcvNrText):
                 buttons_to_send.append("LOGIT")
 
             if with_enter is True and bool(len(buttons_to_send)):
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
-                        parent.process_function_key(button)
+                        entry.process_function_key(button)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call, name and user text for the typed callsign."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the name from the call history file when it is empty."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.SntNrText.text() == "":
-                parent.fields.SntNrText.setText(f"{result.get('Name', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.SntNrText.text() == "":
+                entry.fields.SntNrText.setText(f"{result.get('Name', '')}")

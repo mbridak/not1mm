@@ -116,14 +116,16 @@ def test_non_numeric_vfo_is_rejected(client):
     assert client.get("vfo") == ""
 
 
-def test_vfo_for_other_trx_is_ignored(client):
+def test_vfo_for_other_trx_updates_its_own_cache(client):
     client.handle_frame("vfo", ["1", "0", "14030000"])
     assert client.get("vfo") == ""
+    assert client.get_vfo(1, 0) == "14030000"
 
 
-def test_vfo_for_channel_b_is_ignored(client):
+def test_vfo_for_channel_b_updates_its_own_cache(client):
     client.handle_frame("vfo", ["0", "1", "7020000"])
     assert client.get("vfo") == ""
+    assert client.get_vfo(0, 1) == "7020000"
 
 
 def test_modulation_frame_is_normalized(client):

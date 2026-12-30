@@ -157,16 +157,15 @@ class Contest(ContestBase):
     FrameText = ("SNT", "RCV", "SentNR", "# Grid")
     AccessibleNames = ("RST Sent", "", "Sent Number", "Gridsquare")
 
-    def reset_label(self):
+    def reset_label(self, entry):
         """Put the exchange label back after the field is cleared."""
-        self.parent.exch_label.setText(
+        entry.exch_label.setText(
             QtWidgets.QApplication.translate("ContestPlugin", "# Grid")
         )
 
-    def parse_exchange(self):
+    def parse_exchange(self, entry):
         """Parse the typed exchange into the serial and the 6-character grid."""
-        parent = self.parent
-        exchange = parent.fields.RcvNrText.text()
+        exchange = entry.fields.RcvNrText.text()
         sn = ""
         grid = ""
         for token in exchange.split():
@@ -178,15 +177,15 @@ class Contest(ContestBase):
                 if len(token) == 6:
                     grid = token
                 continue
-        parent.exch_label.setText(f"Sn:{sn} Grid:{grid}")
+        entry.exch_label.setText(f"Sn:{sn} Grid:{grid}")
         return (sn, grid)
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The typed "# grid" is split into the serial and the locator."""
-        sn, grid = self.parse_exchange()
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["SentNr"] = fields.SntNrText.text()
+        sn, grid = self.parse_exchange(entry)
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["SentNr"] = entry.fields.SntNrText.text()
         contact["NR"] = sn
         contact["Exchange1"] = grid
 
@@ -280,23 +279,23 @@ class Contest(ContestBase):
             start_date,
         )
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('Name', '')}, "
                 f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Prefill the sent locator from the call history file."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.SntNrText.text() == "":
-                parent.fields.SntNrText.setText(f"{result.get('Exch1', '')}")
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.SntNrText.text() == "":
+                entry.fields.SntNrText.setText(f"{result.get('Exch1', '')}")

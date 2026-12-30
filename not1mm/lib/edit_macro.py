@@ -32,6 +32,30 @@ class Macros:
     def __init__(self, main_window):
         self.main_window = main_window
         self.dialog = None
+        self._macro_entry = None
+
+    def _entries(self) -> list:
+        """Return the log entries whose function keys show the macros."""
+        main = self.main_window
+        entries = getattr(main, "log_entries", None)
+        if entries is not None:
+            return list(entries)
+        entry = getattr(main, "log_entry", None)
+        if entry is not None:
+            return [entry]
+        # Compatibility for tests and callers that still stand in for the
+        # main window directly.
+        return [main]
+
+    @staticmethod
+    def _run_state(entry) -> bool:
+        state = getattr(entry, "run_state", None)
+        if isinstance(state, bool):
+            return state
+        pref = getattr(entry, "pref", None)
+        if isinstance(pref, dict):
+            return bool(pref.get("run_state"))
+        return False
 
     def filename(self, write: bool = False) -> Path | str:
         """The macro file to read, or the contest copy to write.
@@ -102,11 +126,11 @@ class Macros:
         return contest_file
 
     def read(self) -> None:
-        """Load the current run/S&P macros onto their function keys."""
-        main = self.main_window
+        """Load the current run/S&P macros onto every entry's function keys."""
         macro_file = self.filename(write=False)
         if not macro_file:
             return
+        entries = self._entries()
         try:
             with open(macro_file, "r", encoding="utf-8") as file_descriptor:
                 for line in file_descriptor:
@@ -118,12 +142,14 @@ class Macros:
                     ]
                     if mode.upper() not in ("R", "S"):
                         continue
-                    if (
-                        (mode.upper() == "R") == (main.pref.get("run_state"))
-                    ) and fkey in main.fkey_widgets:
-                        widget = main.fkey_widgets[fkey]
-                        widget.setText(f"{fkey}: {buttonname}")
-                        widget.setToolTip(cwtext)
+                    for entry in entries:
+                        if (mode.upper() == "R") != self._run_state(entry):
+                            continue
+                        fkeys = getattr(entry, "fkey_widgets", None) or {}
+                        widget = fkeys.get(fkey)
+                        if widget is not None:
+                            widget.setText(f"{fkey}: {buttonname}")
+                            widget.setToolTip(cwtext)
         except (OSError, ValueError) as err:
             logger.info("read_cw_macros: %s", err)
 
@@ -143,8 +169,14 @@ class Macros:
             )
         self.read()  # TODO: this runs immediately without waiting for the editor
 
-    def edit(self, function_key) -> None:
-        """Open the edit dialog for *function_key*, modally."""
+    def edit(self, entry_or_key, function_key=None) -> None:
+        """Open the edit dialog for a function key, optionally for *entry*."""
+        if function_key is None:
+            entry = None
+            function_key = entry_or_key
+        else:
+            entry = entry_or_key
+        self._macro_entry = entry
         self.dialog = EditMacro(function_key, fsutils.APP_DATA_PATH, self.main_window)
         if self.main_window.current_palette:
             self.dialog.setPalette(self.main_window.current_palette)
@@ -158,7 +190,10 @@ class Macros:
         dialog.function_key.setToolTip(dialog.the_macro.text())
         dialog.close()
 
-        rm = "R" if self.main_window.pref.get("run_state") else "S"
+        entry = self._macro_entry
+        if entry is None:
+            entry = self.main_window
+        rm = "R" if self._run_state(entry) else "S"
 
         _, _, new_label = dialog.macro_label.text().partition(":")
         fkey, _, old_label = dialog.old_label.partition(":")
@@ -182,3 +217,4 @@ class Macros:
                 file.write(new_content)
         except OSError as e:
             logger.error("Failed to update macro file: %s. Error: %s", macro_file, e)
+        self.read()

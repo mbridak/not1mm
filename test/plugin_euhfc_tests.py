@@ -8,7 +8,7 @@ import pytest
 
 from not1mm.lib.contest import load_contest, output_cabrillo_line
 from not1mm.plugins.euhfc import Contest
-from contest_harness import points_of
+from contest_harness import EntryFacade, points_of
 
 
 def _make_parent(contact=None, is_dupe=0, mult_count=0, fetch_points=None):
@@ -90,8 +90,9 @@ def test_set_contact_vars_captures_exchange():
         Exchange1Text=SimpleNamespace(text=lambda: "82"),
     )
     parent.contest_settings = {"SentExchange": "17"}
-    contest.set_contact_vars(parent.contact, parent.fields)
-    contest.fill_fixed_sent_exchange(parent.contact, parent.fields)
+    parent.entry = EntryFacade(parent)
+    contest.set_contact_vars(parent.contact, parent.entry)
+    contest.fill_fixed_sent_exchange(parent.contact, parent.entry)
     assert parent.contact["SNT"] == "599"
     assert parent.contact["RCV"] == "599"
     assert parent.contact["NR"] == "82"

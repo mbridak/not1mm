@@ -65,7 +65,6 @@ from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
     QLineEdit,
-    QPushButton,
     QSplashScreen,
     QSystemTrayIcon,
 )
@@ -92,7 +91,7 @@ from not1mm.lib.database import DataBase
 from not1mm.lib.edit_macro import Macros
 from not1mm.lib.edit_rove import Rove
 from not1mm.lib.edit_station import EditStation
-from not1mm.lib.fields import Fields, binding_contexts
+from not1mm.lib.fields import binding_contexts
 from not1mm.lib.fldigi_sendstring import FlDigi_Comm
 from not1mm.lib.ft8_watcher import FT8Watcher
 from not1mm.lib.ham_utility import (
@@ -114,13 +113,23 @@ from not1mm.lib.modes import adif_mode_pair, normalize_mode
 from not1mm.lib.multicast import Multicast
 from not1mm.lib.n1mm import N1MM
 from not1mm.lib.new_contest import NewContest
-from not1mm.lib.preferences import Preferences
+from not1mm.lib.preferences import (
+    Preferences,
+    SECTION_RADIOS,
+    get_entries,
+    radio_display_name,
+    radio_entry,
+    resolve_radio_key,
+    resolve_rotator_key,
+    vfo_memory_key,
+)
 from not1mm.lib.select_contest import SelectContest
 from not1mm.lib.settings import Settings
 from not1mm.lib.spots import Spots
 from not1mm.lib.super_check_partial import SCP
 from not1mm.lib.version import __version__
 from not1mm.lib.versiontest import VersionTest
+from not1mm.logentry import LogEntryWindow
 from not1mm.logwindow import LogWindow
 from not1mm.lookupservice import LookupService
 from not1mm.radio import Radio
@@ -134,13 +143,49 @@ from not1mm.voice_keying import Voice, has_output_device
 poll_time = datetime.datetime.now(tz=datetime.UTC)
 
 
+class _RadioStateFallback:
+    """Stable legacy radio_state view until the radio discovers a VFO."""
+
+    def __init__(self) -> None:
+        self._values = {"vfoa": 0, "mode": "", "bw": 0, "online": False}
+
+    def __getitem__(self, key: str):
+        if key == "band":
+            return getband(str(self._values["vfoa"]))
+        if key == "logged_band":
+            return get_logged_band(str(self._values["vfoa"]))
+        if key == "freq":
+            return self._values["vfoa"]
+        if key in self._values:
+            return self._values[key]
+        raise KeyError(key)
+
+    def get(self, key: str, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    def __setitem__(self, key: str, value) -> None:
+        if key == "freq":
+            key = "vfoa"
+        if key in self._values:
+            self._values[key] = value
+        elif key in ("band", "logged_band"):
+            return
+        else:
+            raise KeyError(key)
+
+    def __contains__(self, key: object) -> bool:
+        return key in ("vfoa", "freq", "mode", "bw", "band", "logged_band", "online")
+
+
 class MainWindow(QtWidgets.QMainWindow):
     """
     The main window
     """
 
     ctyfile: typing.ClassVar = {}
-    contact: typing.ClassVar = {}
     contest = None
     contest_settings: typing.ClassVar = {}
     pref: typing.ClassVar = {}
@@ -148,74 +193,53 @@ class MainWindow(QtWidgets.QMainWindow):
     spaceweather = ""
     current_mode = ""
     cw = None
-    run_state = False
     about_dialog = None
     settings_dialog = None
     edit_keys_dialog = None
     contest_dialog = None
     configuration_dialog = None
     dbname = fsutils.USER_DATA_PATH, "/ham.db"
-    radio_state: typing.ClassVar = {}
+    _bound_vfo = None
+    _active_vfo_band = None
     band_memory_key: typing.ClassVar = {}
-    cw_entry_visible = False
-    last_focus = None
-    oldtext = ""
     text_color = QColorConstants.Black
     current_palette = None
     spot_colors = None
     use_esm = False
     use_call_history = False
-    esm_dict: typing.ClassVar = {}
-    # Callsign that was last sent via the ESM "His Call" macro in Run mode,
-    # used to detect a busted-call correction so it can be resent ahead of
-    # the QRZ/TU macro. See process_esm() in the contest plugins.
-    esm_call_sent = ""
-    sandpfreq = 0
     # The radio poll can read cq_freq before __init__ sets it.
     cq_freq = None
     # Call of the bandmap spot near the VFO, space on empty callsign takes it.
     spot_near = ""
-    current_sn = None
     # Starts false and is set true when runtime output-device checks succeed.
     voice_output_available = False
-    # The entry widget that last took focus, for the ESM state machine.
-    current_widget_object = None
 
-    # -- the entry window's old widget names --------------------------------
-    # The exchange boxes are built from the contest's declaration now (see
-    # not1mm/lib/fields.py); the callsign comes from main.ui.  These aliases
-    # keep the rest of this file and the plugins working until every plugin
-    # has been moved to parent.fields.<Name>.
-    # (load_ui() walks dir(MainWindow) and evaluates every property, so these
-    # return None until __init__ has built the fields.)
-    @property
-    def callsign(self) -> QtWidgets.QLineEdit | None:
-        fields = self.__dict__.get("fields")
-        return fields.callsign if fields is not None else None
-
-    def extra_edits(self) -> tuple:
-        """The exchange boxes that are not the sent/received reports."""
-        fields = self.__dict__.get("fields")
-        if fields is None:
-            return ()
-        return tuple(
-            field.edit for field in fields if field.spec.column not in ("SNT", "RCV")
-        )
+    # Log entry controller and dock window.
+    log_entry = None
+    log_entry_window = None
 
     @property
-    def exch_label(self):
-        fields = self.__dict__.get("fields")
-        if fields is None:
-            return None
-        field = fields.last_field()
-        return field.label if field is not None else None
+    def radio_state(self):
+        """Legacy mapping view of the currently selected VFO."""
+        radio = self.__dict__.get("rig_control")
+        if radio is not None:
+            active = getattr(radio, "active_vfo", None)
+            if active is not None:
+                return active
+        fallback = self.__dict__.get("_radio_state_fallback")
+        if fallback is None:
+            fallback = _RadioStateFallback()
+            self.__dict__["_radio_state_fallback"] = fallback
+        return fallback
 
-    radio_thread = QThread()
     voice_thread = QThread()
     rtc_thread = QThread()
 
     main_window_closing = False
     rig_control = None
+    active_radio_key = None
+    _radio_signature = None
+    _cw_signature = None
     log_window = None
     check_window = None
     bandmap_window = None
@@ -239,11 +263,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
     previous_language = "en_US"
 
-    auto_cq = False
-    auto_cq_then = datetime.datetime.now(tz=datetime.UTC)
-    auto_cq_time = datetime.datetime.now(tz=datetime.UTC)
-    auto_cq_delay = 15000
-
     server_commands: typing.ClassVar = []
 
     def debug_logging_triggered(self):
@@ -252,18 +271,67 @@ class MainWindow(QtWidgets.QMainWindow):
         level = logging.DEBUG if action.isChecked() else logging.NOTSET
         action.logger.setLevel(level)
 
+    def _init_status_bar(self) -> None:
+        """Configure the natively nested status bar from main.ui.
+
+        Qt Designer cannot create a QStatusBar, but it preserves the nested
+        QStatusBar in main.ui when loading and saving.  Use that widget
+        directly instead of QMainWindow.statusBar(): the central widget owns
+        the status bar here, so statusBar() would create a second, separate
+        status bar.  Qt's .ui loader also creates the score label but leaves
+        it for us to add as a permanent status-bar widget.
+        """
+        bar = self.statusbar
+        bar.setSizeGripEnabled(False)
+        bar.addPermanentWidget(self.score)
+        bar.showMessage(self.tr("Good DX!"), 300_000)
+
+    def _configure_docking(self) -> None:
+        """Allow docking above and beside the central status strip.
+
+        The top corners belong to the left/right dock areas so side docks can
+        use the full window height instead of being limited to the height of
+        the central status bar.  Bottom docking is not offered.
+
+        +---------+--------------------------+---------+
+        |         |       top dock           |         |
+        |  left   |                          |  right  |
+        |  dock   +--------------------------+  dock   |
+        |         |  status strip (central)  |         |
+        +---------+--------------------------+---------+
+        """
+        self.setCorner(Qt.Corner.TopLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setCorner(Qt.Corner.TopRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
+        allowed = (
+            Qt.DockWidgetArea.TopDockWidgetArea
+            | Qt.DockWidgetArea.LeftDockWidgetArea
+            | Qt.DockWidgetArea.RightDockWidgetArea
+        )
+        for dock in self.findChildren(QtWidgets.QDockWidget):
+            dock.setAllowedAreas(allowed)
+
+    def _init_log_entry(self) -> None:
+        """Create the dockable Log Entry window and attach it to this window."""
+        self.log_entry_window = LogEntryWindow(self)
+        self.log_entry = self.log_entry_window.log_entry
+        self.addDockWidget(Qt.DockWidgetArea.TopDockWidgetArea, self.log_entry_window)
+        self.log_entry_window.show()
+        action = getattr(self, "actionLog_Entry", None)
+        if action is not None:
+            action.setChecked(True)
+            action.triggered.connect(self.launch_log_entry_window)
+            self.log_entry_window.visibilityChanged.connect(
+                self._log_entry_visibility_changed
+            )
+
     def __init__(self):
         super().__init__()
         logger.info("MainWindow: __init__")
 
-        self.setCorner(Qt.Corner.TopRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.setCorner(
-            Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.RightDockWidgetArea
-        )
-        self.setCorner(Qt.Corner.TopLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
-        self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.fontfamily = self.load_fonts_from_dir(os.fspath(fsutils.APP_DATA_PATH))
         load_ui(self, fsutils.APP_DATA_PATH / "main.ui")
+        self._init_status_bar()
+        self._init_log_entry()
 
         # Add menu actions to enable debugging per module
         for name in sorted(logging.root.manager.loggerDict):
@@ -273,14 +341,8 @@ class MainWindow(QtWidgets.QMainWindow):
             action.setCheckable(True)
             action.logger = logging.getLogger(name)  # store logger for callback
 
-        # The exchange boxes come from the loaded contest's declaration; the
-        # callsign is built here too, replacing main.ui's placeholder, so the
-        # TAB cycle is cw_entry -> callsign -> exchange (see fields.py).  The
-        # row is rebuilt when a contest with different boxes is loaded.
-        # Fields takes the entry font from main.ui's callsign box, so the row
-        # keeps the font the designer shows (the box is recreated, not edited).
-        self.fields = Fields(self.horizontalLayout, self.CallSignTextFrame)
-        self._sync_callsign_widgets()
+        # Fields are built by _init_log_entry() from the contest's declaration;
+        # the row is rebuilt when a contest with different boxes is loaded.
         self.tray_icon = None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             print("System tray not available for this system")
@@ -291,20 +353,6 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             self.tray_icon.setVisible(True)
 
-        self.fkey_widgets = {
-            "F1": self.F1,
-            "F2": self.F2,
-            "F3": self.F3,
-            "F4": self.F4,
-            "F5": self.F5,
-            "F6": self.F6,
-            "F7": self.F7,
-            "F8": self.F8,
-            "F9": self.F9,
-            "F10": self.F10,
-            "F11": self.F11,
-            "F12": self.F12,
-        }
         self.macros = Macros(self)
 
         if sys.platform == "darwin":
@@ -314,32 +362,34 @@ class MainWindow(QtWidgets.QMainWindow):
             QApplication.instance().setFont(
                 QFont(self.fontfamily, 12, QFont.Weight.Thin)
             )
-            for fkey in self.fkey_widgets.values():
+            for fkey in self.log_entry.fkey_widgets.values():
                 fkey.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
-            self.radioButton_run.setFont(
+            self.log_entry.radioButton_run.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
-            self.radioButton_sp.setFont(
+            self.log_entry.radioButton_sp.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
-            self.cw_speed.setFont(
+            self.log_entry.cw_speed.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
-            self.fields.apply_font(self.fontfamily, def_font_size, 20)
-            self.heading_distance.setFont(
+            self.log_entry.fields.apply_font(self.fontfamily, def_font_size, 20)
+            self.log_entry.heading_distance.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
-            self.history_info.setFont(
+            self.log_entry.history_info.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
-            self.dx_entity.setFont(
+            self.log_entry.dx_entity.setFont(
                 QFont(self.fontfamily, def_font_size, QFont.Weight.Thin)
             )
             self.score.setFont(QFont(self.fontfamily, def_font_size, QFont.Weight.Thin))
 
-            self.dupe_indicator.setFont(QFont(self.fontfamily, 20, QFont.Weight.Thin))
+            self.log_entry.dupe_indicator.setFont(
+                QFont(self.fontfamily, 20, QFont.Weight.Thin)
+            )
 
-        self.history_info.hide()
+        self.log_entry.set_call_history_visible(False)
         QApplication.instance().focusObjectChanged.connect(self.on_focus_changed)
         QApplication.instance().styleHints().colorSchemeChanged.connect(
             self.dark_watcher
@@ -358,7 +408,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.utc_clock.setAlignment(
                 Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop
             )
-            self.horizontalLayout.addWidget(self.utc_clock)
+            self.statusbar.addPermanentWidget(self.utc_clock)
         else:
             self.menuBar().setCornerWidget(self.utc_clock, Qt.Corner.TopRightCorner)
         self.utc_clock_timer = QtCore.QTimer()
@@ -366,10 +416,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.utc_clock_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.utc_clock_timer.timeout.connect(self.update_utc_clock)
         self.update_utc_clock()
-        self.cw_entry.hide()
-        self.leftdot.hide()
-        self.cwprogressBar.hide()
-        self.rightdot.hide()
         self.n1mm = N1MM()
         self.server_channel = Multicast(
             multicast_group="239.1.1.1", multicast_port=2239, interface_ip="0.0.0.0"
@@ -378,14 +424,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ft8 = FT8Watcher()
         self.ft8.set_callback(None)
         self.mscp = SCP(fsutils.APP_DATA_PATH)
-        self.next_field = self.fields.last_edit()
-        self._show_contact_status(None)
-
-        self.cw_speed.valueChanged.connect(self.cwspeed_spinbox_changed)
-
-        self.cw_entry.textChanged.connect(self.handle_text_change)
-        self.cw_entry.returnPressed.connect(self.toggle_cw_entry)
-        self.cw_entry.installEventFilter(self)
+        self.log_entry.next_field = self.log_entry.fields.last_edit()
+        self.log_entry._show_contact_status(None)
 
         self.actionCW_Macros.triggered.connect(self.cw_macros_state_changed)
         self.actionCommand_Buttons_2.triggered.connect(
@@ -434,24 +474,19 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.actionAbout.triggered.connect(self.show_about_dialog)
         self.actionHotKeys.triggered.connect(
-            lambda x: not1mm.actions.SHOW_HOTKEYS(self)
+            lambda x: not1mm.actions.SHOW_HOTKEYS(self, self.log_entry)
         )
-        self.actionEdit_Keys.triggered.connect(lambda x: not1mm.actions.EDIT_KEYS(self))
+        self.actionEdit_Keys.triggered.connect(
+            lambda x: not1mm.actions.EDIT_KEYS(self, self.log_entry)
+        )
         self.actionHelp.triggered.connect(self.show_help_dialog)
         self.actionUpdate_CTY.triggered.connect(self.check_for_new_cty)
         self.actionUpdate_MASTER_SCP.triggered.connect(self.update_masterscp)
         self.actionQuit.triggered.connect(self.quit_app)
 
-        self.radioButton_run.clicked.connect(self.run_sp_buttons_clicked)
-        self.radioButton_sp.clicked.connect(self.run_sp_buttons_clicked)
         self.score.setText("0")
-        self.callsign.textEdited.connect(self.callsign_changed)
-        self.callsign.returnPressed.connect(self.check_esm_with_enter)
-        self.callsign.cursorPositionChanged.connect(self.check_esm)
-        self.callsign.installEventFilter(self)
-        self.wire_fields()
 
-        self.set_rst("59")
+        self.log_entry.set_rst("59")
         icon_path = fsutils.APP_DATA_PATH
         self.greendot = QtGui.QPixmap(str(icon_path / "greendot.png"))
         self.reddot = QtGui.QPixmap(str(icon_path / "reddot.png"))
@@ -459,349 +494,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self.greenserver = QtGui.QPixmap(str(icon_path / "cloud_green.png"))
         self.blueserver = QtGui.QPixmap(str(icon_path / "cloud_blue.png"))
         self.greyserver = QtGui.QPixmap(str(icon_path / "cloud_grey.png"))
-        self.leftdot.setPixmap(self.greendot)
-        self.rightdot.setPixmap(self.reddot)
+        self.log_entry.leftdot.setPixmap(self.greendot)
+        self.log_entry.rightdot.setPixmap(self.reddot)
 
         self.radio_grey = QtGui.QPixmap(str(icon_path / "radio_grey.png"))
         self.radio_red = QtGui.QPixmap(str(icon_path / "radio_red.png"))
         self.radio_green = QtGui.QPixmap(str(icon_path / "radio_green.png"))
-        self.radio_icon.setPixmap(self.radio_grey)
-
-        self.log_it.clicked.connect(self.save_contact)
-        self.wipe.clicked.connect(lambda: not1mm.actions.CLEAR_INPUTS(self))
-        self.esc_stop.clicked.connect(self.stop_all)
-        self.mark.clicked.connect(
-            lambda: self.mark_spot(self.current_mode, marked=True)
-        )
-        self.spot_it.clicked.connect(self.spot_dx)
-
-        for fkey in self.fkey_widgets.values():
-            fkey.clicked.connect(self.process_function_key)
-            fkey.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
-            fkey.customContextMenuRequested.connect(
-                lambda _pos, key=fkey: self.macros.edit(key)
-            )
-
-        self.cw_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "160m", "CW"
-        )
-        self.cw_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "80m", "CW"
-        )
-        self.cw_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "60m", "CW"
-        )
-        self.cw_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "40m", "CW"
-        )
-        self.cw_band_30.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "30m", "CW"
-        )
-        self.cw_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "20m", "CW"
-        )
-        self.cw_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "17m", "CW"
-        )
-        self.cw_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "15m", "CW"
-        )
-        self.cw_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "12m", "CW"
-        )
-        self.cw_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "10m", "CW"
-        )
-        self.cw_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6m", "CW"
-        )
-        self.cw_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "4m", "CW"
-        )
-        self.cw_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "2m", "CW"
-        )
-        self.cw_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "1.25m", "CW"
-        )
-        self.cw_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "70cm", "CW"
-        )
-        self.cw_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "33cm", "CW"
-        )
-        self.cw_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "23cm", "CW"
-        )
-        self.cw_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6cm", "CW"
-        )
-        self.cw_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "3cm", "CW"
-        )
-
-        self.ssb_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "160m", "SSB"
-        )
-        self.ssb_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "80m", "SSB"
-        )
-        self.ssb_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "60m", "SSB"
-        )
-        self.ssb_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "40m", "SSB"
-        )
-        self.ssb_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "20m", "SSB"
-        )
-        self.ssb_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "17m", "SSB"
-        )
-        self.ssb_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "15m", "SSB"
-        )
-        self.ssb_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "12m", "SSB"
-        )
-        self.ssb_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "10m", "SSB"
-        )
-        self.ssb_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6m", "SSB"
-        )
-        self.ssb_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "4m", "SSB"
-        )
-        self.ssb_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "2m", "SSB"
-        )
-        self.ssb_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "1.25m", "SSB"
-        )
-        self.ssb_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "70cm", "SSB"
-        )
-        self.ssb_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "33cm", "SSB"
-        )
-        self.ssb_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "23cm", "SSB"
-        )
-        self.ssb_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6cm", "SSB"
-        )
-        self.ssb_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "3cm", "SSB"
-        )
-
-        self.rtty_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "160m", "RTTY"
-        )
-        self.rtty_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "80m", "RTTY"
-        )
-        self.rtty_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "60m", "RTTY"
-        )
-        self.rtty_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "40m", "RTTY"
-        )
-        self.rtty_band_30.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "30m", "RTTY"
-        )
-        self.rtty_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "20m", "RTTY"
-        )
-        self.rtty_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "17m", "RTTY"
-        )
-        self.rtty_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "15m", "RTTY"
-        )
-        self.rtty_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "12m", "RTTY"
-        )
-        self.rtty_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "10m", "RTTY"
-        )
-        self.rtty_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6m", "RTTY"
-        )
-        self.rtty_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "4m", "RTTY"
-        )
-        self.rtty_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "2m", "RTTY"
-        )
-        self.rtty_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "1.25m", "RTTY"
-        )
-        self.rtty_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "70cm", "RTTY"
-        )
-        self.rtty_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "33cm", "RTTY"
-        )
-        self.rtty_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "23cm", "RTTY"
-        )
-        self.rtty_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6cm", "RTTY"
-        )
-        self.rtty_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "3cm", "RTTY"
-        )
-        self.fm_band_160.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "160m", "FM"
-        )
-        self.fm_band_80.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "80m", "FM"
-        )
-        self.fm_band_60.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "60m", "FM"
-        )
-        self.fm_band_40.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "40m", "FM"
-        )
-        self.fm_band_30.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "30m", "FM"
-        )
-        self.fm_band_20.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "20m", "FM"
-        )
-        self.fm_band_17.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "17m", "FM"
-        )
-        self.fm_band_15.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "15m", "FM"
-        )
-        self.fm_band_12.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "12m", "FM"
-        )
-        self.fm_band_10.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "10m", "FM"
-        )
-        self.fm_band_6.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6m", "FM"
-        )
-        self.fm_band_4.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "4m", "FM"
-        )
-        self.fm_band_2.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "2m", "FM"
-        )
-        self.fm_band_125.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "1.25m", "FM"
-        )
-        self.fm_band_70cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "70cm", "FM"
-        )
-        self.fm_band_33cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "33cm", "FM"
-        )
-        self.fm_band_23cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "23cm", "FM"
-        )
-        self.fm_band_6cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "6cm", "FM"
-        )
-        self.fm_band_3cm.mousePressEvent = lambda x: self.change_to_band_and_mode(
-            "3cm", "FM"
-        )
-
-        self.band_indicators_cw = {
-            "160m": self.cw_band_160,
-            "80m": self.cw_band_80,
-            "60m": self.cw_band_60,
-            "40m": self.cw_band_40,
-            "30m": self.cw_band_30,
-            "20m": self.cw_band_20,
-            "17m": self.cw_band_17,
-            "15m": self.cw_band_15,
-            "12m": self.cw_band_12,
-            "10m": self.cw_band_10,
-            "6m": self.cw_band_6,
-            "4m": self.cw_band_4,
-            "2m": self.cw_band_2,
-            "1.25m": self.cw_band_125,
-            "70cm": self.cw_band_70cm,
-            "33cm": self.cw_band_33cm,
-            "23cm": self.cw_band_23cm,
-            "6cm": self.cw_band_6cm,
-            "3cm": self.cw_band_3cm,
-        }
-
-        self.band_indicators_ssb = {
-            "160m": self.ssb_band_160,
-            "80m": self.ssb_band_80,
-            "60m": self.ssb_band_60,
-            "40m": self.ssb_band_40,
-            "20m": self.ssb_band_20,
-            "17m": self.ssb_band_17,
-            "15m": self.ssb_band_15,
-            "12m": self.ssb_band_12,
-            "10m": self.ssb_band_10,
-            "6m": self.ssb_band_6,
-            "4m": self.ssb_band_4,
-            "2m": self.ssb_band_2,
-            "1.25m": self.ssb_band_125,
-            "70cm": self.ssb_band_70cm,
-            "33cm": self.ssb_band_33cm,
-            "23cm": self.ssb_band_23cm,
-            "6cm": self.ssb_band_6cm,
-            "3cm": self.ssb_band_3cm,
-        }
-
-        self.band_indicators_rtty = {
-            "160m": self.rtty_band_160,
-            "80m": self.rtty_band_80,
-            "60m": self.rtty_band_60,
-            "40m": self.rtty_band_40,
-            "30m": self.rtty_band_30,
-            "20m": self.rtty_band_20,
-            "17m": self.rtty_band_17,
-            "15m": self.rtty_band_15,
-            "12m": self.rtty_band_12,
-            "10m": self.rtty_band_10,
-            "6m": self.rtty_band_6,
-            "4m": self.rtty_band_4,
-            "2m": self.rtty_band_2,
-            "1.25m": self.rtty_band_125,
-            "70cm": self.rtty_band_70cm,
-            "33cm": self.rtty_band_33cm,
-            "23cm": self.rtty_band_23cm,
-            "6cm": self.rtty_band_6cm,
-            "3cm": self.rtty_band_3cm,
-        }
-
-        self.band_indicators_fm = {
-            "160m": self.fm_band_160,
-            "80m": self.fm_band_80,
-            "60m": self.fm_band_60,
-            "40m": self.fm_band_40,
-            "30m": self.fm_band_30,
-            "20m": self.fm_band_20,
-            "17m": self.fm_band_17,
-            "15m": self.fm_band_15,
-            "12m": self.fm_band_12,
-            "10m": self.fm_band_10,
-            "6m": self.fm_band_6,
-            "4m": self.fm_band_4,
-            "2m": self.fm_band_2,
-            "1.25m": self.fm_band_125,
-            "70cm": self.fm_band_70cm,
-            "33cm": self.fm_band_33cm,
-            "23cm": self.fm_band_23cm,
-            "6cm": self.fm_band_6cm,
-            "3cm": self.fm_band_3cm,
-        }
-        self.all_mode_indicators = {
-            "CW": self.band_indicators_cw,
-            "SSB": self.band_indicators_ssb,
-            "RTTY": self.band_indicators_rtty,
-            "FM": self.band_indicators_fm,
-        }
+        self.log_entry.radio_icon.setPixmap(self.radio_grey)
 
         if sys.platform == "darwin":
             self.setWindowIcon(QIcon(f"{fsutils.APP_DATA_PATH}/macosicon.png"))
@@ -823,7 +522,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.pref = Preferences.load()
 
         # Migrate legacy short-form band names ("160") to ADIF form ("160m")
-        # so band_indicators_* dict lookups work.
+        # so band lookups work.
         # If anything actually changed, write the new format to disk so the
         # legacy form never reappears on subsequent loads.
         _original_bands = self.pref.get("bands", [])
@@ -832,6 +531,11 @@ class MainWindow(QtWidgets.QMainWindow):
             self.pref["bands"] = _migrated_bands
             Preferences.save()
 
+        self.radio_housekeeping_timer = QtCore.QTimer(self)
+        self.radio_housekeeping_timer.timeout.connect(self._radio_housekeeping)
+        self.radio_housekeeping_timer.start(
+            max(50, int(self._active_radio_entry()["poll_interval"]))
+        )
         self.apply_preferences()
 
         self.lookup_service = LookupService()
@@ -847,7 +551,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.voice_process.ptt_on.connect(self.ptt_on)
         self.voice_process.ptt_off.connect(self.ptt_off)
         self.voice_process.data_path = fsutils.USER_DATA_PATH
-        self.voice_process.sounddevice = self.pref.get("sounddevice", "default")
+        self.voice_process.sounddevice = self._radio_sound_output()
         self.voice_thread.start()
 
         self.station = self.database.fetch_station()
@@ -861,9 +565,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.refresh_station_info()
         if self.rotator_window is not None:
             self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
-        self.contact = self.database.empty_contact.copy()
-        self.previous_contact = (
-            self.contact
+        self.log_entry.contact = self.database.empty_contact.copy()
+        self.log_entry.previous_contact = (
+            self.log_entry.contact
         )  # Keep previous contact, if any, so we can spot it.
         self.make_op_dir()
         self.cq_freq = None
@@ -975,8 +679,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.rotator_window = RotatorWindow(
             self.actionRotator,
-            host=self.pref.get("rotctld_address", "127.0.0.1"),
-            port=self.pref.get("rotctld_port", 4533),
+            self.pref,
         )
 
         self.rotator_window.setObjectName("rotator-window")
@@ -988,7 +691,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rotator_window.set_mygrid(self.station.get("GridSquare", ""))
         self.rotator_window.rotatorwindow_closed.connect(self.launch_rotator_window)
 
-        self.vfo_window = VfoWindow(self.actionVFO)
+        self.vfo_window = VfoWindow(self.actionVFO, self.rig_control)
         self.vfo_window.setObjectName("vfo-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
             self.vfo_window.setFeatures(dockfeatures)
@@ -1006,7 +709,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.log_window.logwindow_closed.connect(self.launch_log_window)
 
         self.cluster_window = ClusterWindow(
-            self.actionCluster, spots=self.spots, dark=theme.is_it_dark()
+            self.actionCluster,
+            spots=self.spots,
+            dark=theme.is_it_dark(),
+            pref=self.pref,
         )
         self.cluster_window.setObjectName("cluster-window")
         if os.environ.get("WAYLAND_DISPLAY") and old_Qt is True:
@@ -1027,7 +733,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.spotlist_window.message.connect(self.dockwidget_message)
         self.spotlist_window.spotlistwindow_closed.connect(self.launch_spotlist_window)
 
-        self.clearinputs()
+        self._configure_docking()
+
+        self.log_entry.clearinputs()
         self.load_contest()
         self.macros.read()
         self.setup_language_menu()
@@ -1037,6 +745,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.restoreState(self.settings.value("windowState"))
         if self.settings.value("geometry") is not None:
             self.restoreGeometry(self.settings.value("geometry"))
+        if self.log_entry_window is not None:
+            self.actionLog_Entry.setChecked(not self.log_entry_window.isHidden())
 
         self.actionLog_Window.setChecked(self.pref.get("logwindow", False))
         if self.actionLog_Window.isChecked():
@@ -1141,7 +851,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.vfo_window.hide()
 
         self.no_focus_dock_tabs()
-        self.cwspeed_spinbox_changed()
+        self.log_entry.cwspeed_spinbox_changed()
 
         if not DEBUG_ENABLED and VersionTest(__version__).test():
             self.show_message_box(
@@ -1253,9 +963,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     ) + datetime.timedelta(seconds=15)
                     # im_the_master
                     if self.pref.get("im_the_master", False) is True:
-                        self.server_icon.setPixmap(self.blueserver)
+                        self.log_entry.set_server_icon_pixmap(self.blueserver)
                     else:
-                        self.server_icon.setPixmap(self.greenserver)
+                        self.log_entry.set_server_icon_pixmap(self.greenserver)
                 continue
 
             if json_data.get("cmd") == "CONTEST_REQUEST":
@@ -1288,7 +998,7 @@ class MainWindow(QtWidgets.QMainWindow):
                         #     "subject": "GET_SN",
                         #     "sn": int or None,
                         # }
-                        self.current_sn = json_data.get("sn")
+                        self.log_entry.current_sn = json_data.get("sn")
                         continue
 
                     if json_data.get("subject") == "HOSTINFO":
@@ -1312,13 +1022,15 @@ class MainWindow(QtWidgets.QMainWindow):
 
                     if json_data.get("subject") == "ISDUPE":
                         # TODO
-                        info = getattr(self, "_contact_info", None)
+                        info = getattr(self.log_entry, "_contact_info", None)
                         if info is not None:
-                            self._contact_info = replace(
+                            self.log_entry._contact_info = replace(
                                 info,
                                 is_dupe=bool(json_data.get("isdupe", False)),
                             )
-                        self._show_contact_status(getattr(self, "_contact_info", None))
+                        self.log_entry._show_contact_status(
+                            getattr(self.log_entry, "_contact_info", None)
+                        )
 
                     if json_data.get("subject") == "POST":
                         self.remove_confirmed_commands(json_data)
@@ -1408,37 +1120,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # There is no contest object at all until one is loaded; the flag is
         # read defensively for the same reason hasattr() was.
         if self.use_esm and getattr(self.contest, "UsesESM", False):
-            self.contest.process_esm(new_focused_widget=focused_widget)
-
-    def make_button_blue(self, the_button: QtWidgets.QPushButton) -> None:
-        """Takes supplied QPushButton object and turns it blue."""
-        if the_button is not None:
-            the_button.setStyleSheet(
-                f"background-color: {catppuccin.BLUE}; color: {catppuccin.BASE};"
-            )
-
-    def make_button_green(self, the_button: QtWidgets.QPushButton) -> None:
-        """Takes supplied QPushButton object and turns it green."""
-        if the_button is not None:
-            the_button.setStyleSheet(
-                f"background-color: {catppuccin.GREEN}; color: {catppuccin.BASE};"
-            )
-
-    def restore_button_color(self, the_button: QtWidgets.QPushButton) -> None:
-        """Restores the color of the button"""
-        the_button.setStyleSheet("")
-
-    def check_esm_with_enter(self) -> None:
-        """Check for ESM, otherwise save contact."""
-        if self.use_esm and getattr(self.contest, "UsesESM", False):
-            self.contest.process_esm(with_enter=True)
-        else:
-            self.save_contact()
-
-    def check_esm(self) -> None:
-        """Check for ESM."""
-        if self.use_esm and getattr(self.contest, "UsesESM", False):
-            self.contest.process_esm()
+            self.contest.process_esm(self.log_entry, new_focused_widget=focused_widget)
 
     def dockwidget_message(self, msg: dict) -> None:
         """incomming signals from widgets"""
@@ -1491,7 +1173,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.multiplier_window.msg_from_main(msg)
                 if self.rate_window:
                     self.rate_window.msg_from_main(msg)
-                self.check_callsign(self.callsign.text())
+                self.log_entry.check_callsign(self.log_entry.callsign.text())
 
             if msg.get("cmd", "") == "GETCOLUMNS":
                 if hasattr(self.contest, "columns"):
@@ -1503,41 +1185,40 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
             if msg.get("cmd", "") == "TUNE":
                 # b'{"cmd": "TUNE", "freq": 7.0235, "spot": "MM0DGI"}'
-                self.clearinputs()
+                self.log_entry.clearinputs()
                 if self.vfo_window:
                     self.vfo_window.msg_from_main(msg)
                 vfo = msg.get("freq")
                 vfo = float(vfo) * 1000
-                self.radio_state["vfoa"] = int(vfo)
                 if self.rig_control:
                     self.rig_control.set_vfo(int(vfo))
                 spot = msg.get("spot", "")
                 if spot == "CQ":  # saved CQ frequency, switch to RUN
-                    self.clearinputs()
-                    self.set_running(True)
+                    self.log_entry.clearinputs()
+                    self.log_entry.set_running(True)
                     return
-                self.callsign.setText(spot)
-                self.callsign_changed()
-                self.callsign.setFocus()
-                self.callsign.activateWindow()
-                self.set_running(False)
+                self.log_entry.callsign.setText(spot)
+                self.log_entry.callsign_changed()
+                self.log_entry.callsign.setFocus()
+                self.log_entry.callsign.activateWindow()
+                self.log_entry.set_running(False)
                 return
 
             if msg.get("cmd", "") == "SPOTNEAR":
                 # Show the spot near the VFO as gray hint, a dupe with "~".
                 self.spot_near = msg.get("call", "")
                 hint = "~" + self.spot_near if msg.get("dupe") else self.spot_near
-                self.callsign.setPlaceholderText(hint)
+                self.log_entry.callsign.setPlaceholderText(hint)
                 return
 
             if msg.get("cmd", "") == "CHANGECALL":
                 self.activateWindow()
-                self.callsign.setText(msg.get("call", ""))
-                self.callsign.setFocus()
-                self.callsign_changed()
+                self.log_entry.callsign.setText(msg.get("call", ""))
+                self.log_entry.callsign.setFocus()
+                self.log_entry.callsign_changed()
 
             if msg.get("cmd", "") == "CHECKSPOTS" and self.check_window:
-                msg["call"] = self.callsign.text()
+                msg["call"] = self.log_entry.callsign.text()
                 self.check_window.msg_from_main(msg)
 
             # '{"cmd": "LOOKUP_RESPONSE", "station": "fredo", "result": {"call": "K6GTE", "aliases": "KM6HQI", "dxcc": "291", "nickname": "Mike", "fname": "Michael C", "name": "Bridak", "addr1": "2854 W Bridgeport Ave", "addr2": "Anaheim", "state": "CA", "zip": "92804", "country": "United States", "lat": "33.825460", "lon": "-117.987510", "grid": "DM13at", "county": "Orange", "ccode": "271", "fips": "06059", "land": "United States", "efdate": "2021-01-13", "expdate": "2027-11-07", "class": "G", "codes": "HVIE", "email": "michael.bridak@gmail.com", "u_views": "3049", "bio": "7232", "biodate": "2023-04-10 17:56:55", "image": "https://cdn-xml.qrz.com/e/k6gte/qsl.png", "imageinfo": "285:545:99376", "moddate": "2021-04-08 21:41:07", "MSA": "5945", "AreaCode": "714", "TimeZone": "Pacific", "GMTOffset": "-8", "DST": "Y", "eqsl": "0", "mqsl": "1", "cqzone": "3", "ituzone": "6", "born": "1967", "lotw": "1", "user": "K6GTE", "geoloc": "geocode", "name_fmt": "Michael C \\"Mike\\" Bridak"}}'
@@ -1552,7 +1233,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 nickname = msg.get("result", {}).get("nickname", "")
 
                 if self.contest and "General Logging" in self.contest.name:
-                    box = self.fields.by_column("Name")
+                    box = self.log_entry.fields.by_column("Name")
                     if box is not None and nickname:
                         box.edit.setText(nickname)
                     elif box is not None and fname:
@@ -1561,16 +1242,16 @@ class MainWindow(QtWidgets.QMainWindow):
                         box.edit.setText(name)
 
                 if isinstance(grid, str) and len(grid) > 0:
-                    self.contact["GridSquare"] = grid
+                    self.log_entry.contact["GridSquare"] = grid
                     if self.station.get("GridSquare", ""):
                         heading = bearing(self.station.get("GridSquare", ""), grid)
                         kilometers = distance(self.station.get("GridSquare", ""), grid)
-                        self.heading_distance.setText(
+                        self.log_entry.set_heading_distance(
                             f"{grid} Hdg {heading}° LP {reciprocal(heading)}° / "
                             f"distance {int(kilometers * 0.621371)}mi {kilometers}km"
                             f" {msg.get('result', {}).get('name_fmt', '')}"
                         )
-                        self.rotator_window.set_requested_azimuth(float(heading))
+                        self.log_entry.request_rotator_azimuth(float(heading))
 
             if (
                 msg.get("cmd", "") == "CHAT"
@@ -1594,6 +1275,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 # cmd["source"] = match.group(7)
                 self.spaceweather = f"SFI: {msg.get('sfi', '')} A: {msg.get('aindex', '')} K: {msg.get('kindex', '')}"
                 self.set_window_title()
+
+    def ft8_handler(self, packet: dict) -> None:
+        """Pass a logged WSJT-X/FlDigi packet to the current entry."""
+        entry = getattr(self, "log_entry", None)
+        contest = getattr(self, "contest", None)
+        if entry is not None and contest is not None:
+            contest.ft8_handler(entry, packet)
 
     def fldigi_qso(self, result: str) -> None:
         """
@@ -1643,7 +1331,7 @@ class MainWindow(QtWidgets.QMainWindow):
             print(f"{datadict=}")
             if getattr(self.contest, "SupportsFT8", False):
                 self.contest.set_self()
-                self.contest.ft8_handler(datadict)
+                self.ft8_handler(datadict)
 
     def set_radio_icon(self, state: int) -> None:
         """
@@ -1661,105 +1349,209 @@ class MainWindow(QtWidgets.QMainWindow):
 
         displaystate = [self.radio_grey, self.radio_red, self.radio_green]
         try:
-            self.radio_icon.setPixmap(displaystate[state])
+            self.log_entry.radio_icon.setPixmap(displaystate[state])
         except (IndexError, TypeError) as err:
             logger.debug(err)
 
-    def toggle_cw_entry(self) -> None:
-        """
-        Toggle the CW entry field on and off.
+    def _active_vfo(self):
+        """The selected radio VFO, or None before discovery."""
+        radio = self.__dict__.get("rig_control")
+        if radio is None:
+            return None
+        return getattr(radio, "active_vfo", None)
 
-        Parameters
-        ----------
-        None
+    def _current_rotator_key(self) -> str:
+        """Return the selected rotator key, falling back to the first one."""
+        selected = getattr(self.rotator_window, "selected_key", None)
+        return resolve_rotator_key(self.pref, selected)
 
-        Returns
-        -------
-        None
-        """
+    def _ensure_active_radio_key(self) -> str:
+        """Return the configured active radio key, falling back to the first."""
+        self.active_radio_key = resolve_radio_key(
+            self.pref, getattr(self, "active_radio_key", None)
+        )
+        return self.active_radio_key
 
-        self.cw_entry_visible = not self.cw_entry_visible
-        if self.cw_entry_visible:
-            self.last_focus = app.focusWidget()
-            self.cw_entry.clear()
-            self.cw_entry.show()
-            self.cw_entry.setFocus()
+    def _active_radio_entry(self) -> dict:
+        """Return the normalized configuration entry of the active radio."""
+        key = self._ensure_active_radio_key()
+        return radio_entry(self.pref, key)
+
+    def _radio_cw_type(self) -> str:
+        """Return the active radio's CW keying method."""
+        return self._active_radio_entry().get("cw_type", "none")
+
+    def _radio_sound_output(self) -> str:
+        """Return the active radio's output sound device name."""
+        return self._active_radio_entry().get("sound_output", "default")
+
+    def _stop_radio(self) -> None:
+        """Unbind and stop the current active radio controller."""
+        self._unbind_active_vfo()
+        radio = self.rig_control
+        if radio is not None:
+            for signal, slot in (
+                (radio.active_vfo_changed, self._on_active_vfo_changed),
+                (radio.vfos_changed, self._on_vfos_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    ...
+            try:
+                radio.stop()
+            except (RuntimeError, AttributeError):
+                ...
+        self.rig_control = None
+        self.vfo = []
+        self._update_vfo_label(None)
+        self._active_vfo_band = None
+
+    def _start_radio(self, entry: dict) -> None:
+        """Create and start the active radio controller and CAT worker."""
+        self.rig_control = Radio(entry)
+        self.vfo = self.rig_control.vfos
+        self.rig_control.active_vfo_changed.connect(self._on_active_vfo_changed)
+        self.rig_control.vfos_changed.connect(self._on_vfos_changed)
+        timer = getattr(self, "radio_housekeeping_timer", None)
+        if timer is not None:
+            timer.setInterval(max(50, int(entry["poll_interval"])))
+        self.rig_control.start()
+        vfo_window = getattr(self, "vfo_window", None)
+        if vfo_window is not None:
+            vfo_window.set_radio(self.rig_control)
+
+    def _configure_cw(self, entry: dict) -> None:
+        """Create or replace the CW interface from a radio entry if changed."""
+        cw_type = entry.get("cw_type", "none")
+        cw_host = entry.get("cw_host", "localhost")
+        cw_port = int(entry.get("cw_port", 6789))
+        signature = (cw_type, cw_host, cw_port)
+        if signature == self._cw_signature:
             return
-        self.cw_entry.hide()
-        self.cw_entry.clearFocus()
-        if self.last_focus:
-            self.last_focus.setFocus()
+        speed = int(self.pref.get("cw_speed", 20))
+        if cw_type in ("cwdaemon", "winkeyer", "cat"):
+            self.cw = CW(entry, speed)
+            self.log_entry.set_cw_speed(speed)
+        else:
+            self.cw = None
+        self._cw_signature = signature
 
-    def handle_text_change(self) -> None:
-        """
-        This is called when text is changed in the CW entry field.
+    def _apply_sound_output(self, entry: dict) -> None:
+        """Apply the active radio's output sound device to voice keying."""
+        voice = getattr(self, "voice_process", None)
+        if voice is not None:
+            voice.sounddevice = entry.get("sound_output", "default")
 
+    def _apply_active_radio(self, force: bool = False) -> None:
+        """Start or reconfigure the active radio as needed."""
+        key = self._ensure_active_radio_key()
+        entry = self._active_radio_entry()
+        signature = (
+            key,
+            entry["cat"],
+            entry["host"],
+            entry["port"],
+            entry["poll_interval"],
+        )
+        if force or self.rig_control is None or signature != self._radio_signature:
+            self._stop_radio()
+            self._start_radio(entry)
+            self._radio_signature = signature
+        else:
+            timer = getattr(self, "radio_housekeeping_timer", None)
+            if timer is not None:
+                timer.setInterval(max(50, int(entry["poll_interval"])))
+        self._configure_cw(entry)
+        self._apply_sound_output(entry)
+        self._update_vfo_label(self._active_vfo())
 
-        Parameters
-        ----------
-        None
+    def select_active_radio(self, key: str) -> bool:
+        """Switch the active radio to the configured radio with *key*."""
+        radios = get_entries(self.pref, SECTION_RADIOS)
+        if key not in radios:
+            return False
+        if key == getattr(self, "active_radio_key", None) and self.rig_control:
+            return True
+        self.active_radio_key = key
+        self._apply_active_radio(force=True)
+        return True
 
-        Returns
-        -------
-        None
-        """
+    def select_active_vfo(self, vfo_id: str) -> bool:
+        """Select a discovered VFO on the active radio as the main input."""
+        radio = self.rig_control
+        if radio is None:
+            return False
+        if not any(vfo.id == vfo_id for vfo in radio.vfos):
+            return False
+        radio.select_vfo(vfo_id)
+        return True
 
-        newtext = self.cw_entry.text()
-        if len(newtext) < len(self.oldtext):
-            # self.send_backspace()
-            self.oldtext = newtext
-            return
-        if self.pref.get("cwtype") == 3 and self.rig_control is not None:
-            self.rig_control.sendcw(newtext[len(self.oldtext) :])
-        elif self.cw is not None:
-            self.cw.sendcw(newtext[len(self.oldtext) :])
-        self.oldtext = newtext
+    def _build_log_entry_menu(self) -> QtWidgets.QMenu:
+        """Build the log-entry context menu for radio and VFO selection."""
+        parent = self if isinstance(self, QtWidgets.QWidget) else None
+        menu = QtWidgets.QMenu(parent)
+        radio_menu = menu.addMenu("Radio")
+        radios = get_entries(self.pref, SECTION_RADIOS)
+        active_key = self._ensure_active_radio_key()
+        for key, entry in radios.items():
+            name = str(entry.get("name", "") or key)
+            action = radio_menu.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(key == active_key)
+            action.triggered.connect(
+                lambda _checked=False, radio_key=key: self.select_active_radio(
+                    radio_key
+                )
+            )
+        if not radios:
+            action = radio_menu.addAction("No radios configured")
+            action.setEnabled(False)
 
-    def change_to_band_and_mode(self, band_name: str, mode: str) -> None:
-        """
-        Tune to the last frequency used on the chosen band and mode. The
-        frequency is read from the "band_memory" preference, which
-        poll_radio() keeps up to date for each VFO. If nothing is stored,
-        use fakefreq(). Push the frequency to the rig (and bandmap) through
-        change_freq() and change_mode().
+        vfo_menu = menu.addMenu("VFO")
+        vfos = list(getattr(self.rig_control, "vfos", ()) or ())
+        active_vfo = getattr(self.rig_control, "active_vfo", None)
+        for vfo in vfos:
+            action = vfo_menu.addAction(vfo.label)
+            action.setCheckable(True)
+            action.setChecked(vfo is active_vfo)
+            action.triggered.connect(
+                lambda _checked=False, vfo_id=vfo.id: self.select_active_vfo(vfo_id)
+            )
+        if not vfos:
+            action = vfo_menu.addAction("No VFOs discovered")
+            action.setEnabled(False)
+        return menu
 
-        Used by the on-screen band buttons (CW/SSB/RTTY x 17 bands). For modes other
-        than CW/SSB/RTTY the call is a no-op.
+    def _show_log_entry_menu(self, global_pos) -> None:
+        menu = self._build_log_entry_menu()
+        menu.exec(global_pos)
+        menu.deleteLater()
 
-        Parameters
-        ----------
-        band_name : str
-            ADIF band name, e.g. "20m", "70cm". Must be a key of the BANDS table.
-        mode : str
-            One of "CW", "SSB", "RTTY" (others are silently ignored).
+    def _log_entry_context_menu_requested(self, pos) -> None:
+        widget = self.sender()
+        if isinstance(widget, QtWidgets.QWidget):
+            global_pos = widget.mapToGlobal(pos)
+        else:
+            global_pos = self.mapToGlobal(pos)
+        self._show_log_entry_menu(global_pos)
 
-        Returns
-        -------
-        None
-        """
+    def _vfo_memory_key(self, vfo) -> str:
+        """Return the band-memory key, scoped to the active radio."""
+        return vfo_memory_key(
+            self.pref,
+            getattr(self, "active_radio_key", None),
+            None if vfo is None else vfo.id,
+        )
 
-        if mode in ["CW", "SSB", "RTTY", "FM"]:
-            freq = fakefreq(band_name, mode)
-            # The stored value is in Hz. Use it only if it is in the band.
-            stored = str(self.get_band_memory("vfoa").get(f"{band_name}|{mode}", ""))
-            if stored.isnumeric() and getband(stored) == band_name:
-                freq = str(int(stored) / 1000)
-            if not freq:
-                return
-            self.change_freq(freq)
-            vfo = float(freq)
-            vfo = round(vfo * 1000)
-            if mode == "CW":
-                mode = self.rig_control.last_cw_mode
-            if mode == "RTTY":
-                mode = self.rig_control.last_data_mode
-            self.change_mode(mode, intended_freq=vfo)
+    def _active_band_memory_key(self) -> str:
+        return self._vfo_memory_key(self._active_vfo())
 
     def get_band_memory(self, vfo_name: str) -> dict:
         """
         Return the stored frequencies of one VFO from the "band_memory"
         preference. The dict maps "<band>|<mode>" to a frequency in Hz.
-        Each VFO (or radio) has its own dict, e.g. "vfoa".
+        The first VFO keeps the legacy "vfoa" key; other VFOs use their own.
         """
         band_memory = self.pref.get("band_memory")
         if not isinstance(band_memory, dict):
@@ -1767,18 +1559,20 @@ class MainWindow(QtWidgets.QMainWindow):
         memory = band_memory.get(vfo_name)
         return memory if isinstance(memory, dict) else {}
 
-    def update_band_memory(self, vfo_name: str, vfo: str) -> None:
+    def update_band_memory(
+        self, vfo_name: str, vfo: str, band: str | None = None
+    ) -> None:
         """
         Store the frequency of a VFO for its band and the current mode in
-        the "band_memory" preference. Called from poll_radio() for every
-        frequency the rig reports.
+        the "band_memory" preference.
 
         The dict changes in memory on every new frequency. It is written to
         disk only when the band or mode changes, and on shutdown.
         """
         if not str(vfo).isnumeric() or self.current_mode not in ("CW", "SSB", "RTTY"):
             return
-        band = getband(str(vfo))
+        if band is None:
+            band = getband(str(vfo))
         if not band:
             return
         key = f"{band}|{self.current_mode}"
@@ -1797,15 +1591,17 @@ class MainWindow(QtWidgets.QMainWindow):
         """Common cleanup for quit_app and closeEvent."""
 
         Preferences.save()
+        self.log_entry.shutdown()
+        timer = getattr(self, "radio_housekeeping_timer", None)
+        if timer is not None:
+            timer.stop()
 
         if self.tray_icon is not None:
             self.tray_icon.hide()
 
         try:
-            if self.radio_thread.isRunning():
-                self.rig_control.time_to_quit = True
-                self.radio_thread.quit()
-                self.radio_thread.wait(1000)
+            if self.rig_control is not None:
+                self.rig_control.stop()
         except (RuntimeError, AttributeError):
             ...
 
@@ -1825,12 +1621,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.voice_thread.wait(1000)
         except (RuntimeError, AttributeError):
             ...
-
-        # Fix #746
-        vfo_rig: typing.Any | None = getattr(self.vfo_window, "rig_control", None)
-        close: typing.Any | None = getattr(vfo_rig, "close", None)
-        if close is not None:
-            close()
 
         cmd: dict[str, str] = {"cmd": "HALT"}
         if self.bandmap_window:
@@ -1869,7 +1659,7 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        self.system_message.setText(message)
+        self.statusbar.showMessage(message, 300_000)
 
         if self.tray_icon is not None:
             self.tray_icon.showMessage(
@@ -1990,11 +1780,11 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        self.configuration_dialog.save_changes()
+        # The dialog saved its configuration on accept.
         Preferences.save()
         # logger.debug("%s", f"{self.pref}")
         self.apply_preferences()
-        self.voice_process.sounddevice = self.pref.get("sounddevice", "default")
+        self.voice_process.sounddevice = self._radio_sound_output()
 
         if self.pref.get("language", "en_US") != self.previous_language:
             install_language(app, self.pref.get("language", "en_US"))
@@ -2026,8 +1816,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 "current_database", "ham.db"
             )
             self.database = DataBase(self.dbname, fsutils.APP_DATA_PATH)
-            self.contact = self.database.empty_contact.copy()
-            self.previous_contact = self.contact
+            self.log_entry.contact = self.database.empty_contact.copy()
+            self.log_entry.previous_contact = self.log_entry.contact
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
@@ -2050,7 +1840,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.multiplier_window:
                 self.multiplier_window.msg_from_main(cmd)
 
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.edit_station_settings()
 
     def open_database(self) -> None:
@@ -2074,8 +1864,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 "current_database", "ham.db"
             )
             self.database = DataBase(self.dbname, fsutils.MODULE_PATH)
-            self.contact = self.database.empty_contact.copy()
-            self.previous_contact = self.contact
+            self.log_entry.contact = self.database.empty_contact.copy()
+            self.log_entry.previous_contact = self.log_entry.contact
             self.station = self.database.fetch_station()
             if self.station is None:
                 self.station = {}
@@ -2100,7 +1890,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.multiplier_window:
                 self.multiplier_window.msg_from_main(cmd)
 
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.open_contest()
 
     def new_contest(self) -> None:
@@ -2410,7 +2200,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.database.current_contest = self.pref.get("contest")
                     if self.contest_settings.get("ContestName"):
                         """Reset these in case a contest disabled them"""
-                        self.fields.apply_upper()
+                        self.log_entry.fields.apply_upper()
                         """Reset this too, in case user set it"""
                         self.RoverLocation = ""
                         """Inform check window in case this is a change of contest"""
@@ -2444,10 +2234,10 @@ class MainWindow(QtWidgets.QMainWindow):
                             )
                         logger.debug("Loaded Contest Name = %s", self.contest.name)
                         self.set_window_title()
-                        self.contest.init_contest()
+                        self.contest.init_contest(self.log_entry)
                         self.warn_about_udc_limits()
-                        self.hide_band_mode(
-                            self.contest_settings.get("ModeCategory", "")
+                        self.log_entry.configure_band_modes(
+                            self.contest, self.contest_settings, self.pref
                         )
                         logger.debug("%s", f"{self.contest_settings}")
                         if self.contest_settings.get("ModeCategory", "") == "CW":
@@ -2456,7 +2246,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             if self.rig_control and self.rig_control.online:
                                 self.rig_control.set_mode("CW")
                             band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                            self.set_band_indicator(band)
+                            self.log_entry.set_band_indicator(band)
                             self.set_window_title()
                         if self.contest_settings.get("ModeCategory", "") == "RTTY":
                             self.setmode("RTTY")
@@ -2464,7 +2254,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             if self.rig_control and self.rig_control.online:
                                 self.rig_control.set_mode("RTTY")
                             band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                            self.set_band_indicator(band)
+                            self.log_entry.set_band_indicator(band)
                             self.set_window_title()
                         if self.contest_settings.get("ModeCategory", "") in (
                             "SSB",
@@ -2476,7 +2266,7 @@ class MainWindow(QtWidgets.QMainWindow):
                             else:
                                 self.radio_state["mode"] = "LSB"
                             band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                            self.set_band_indicator(band)
+                            self.log_entry.set_band_indicator(band)
                             self.set_window_title()
                             if self.rig_control:
                                 self.rig_control.set_mode(self.radio_state.get("mode"))
@@ -2494,18 +2284,17 @@ class MainWindow(QtWidgets.QMainWindow):
 
                 if hasattr(self.contest, "mode"):
                     logger.debug("%s", f"  ****  {self.contest}")
-                    if self.contest.mode in ["CW", "BOTH"]:
-                        self.cw_speed.show()
-                    else:
-                        self.cw_speed.hide()
+                    self.log_entry.set_cw_speed_visible(
+                        self.contest.mode in ["CW", "BOTH"]
+                    )
 
                 if self.contest.SupportsFT8:
                     self.contest.set_self()
-                    self.ft8.set_callback(self.contest.ft8_handler)
+                    self.ft8.set_callback(self.ft8_handler)
                 else:
                     self.ft8.set_callback(None)
 
-                self.clearinputs()
+                self.log_entry.clearinputs()
                 cmd = {}
                 cmd["cmd"] = "NEWDB"
                 if self.log_window:
@@ -2536,7 +2325,7 @@ class MainWindow(QtWidgets.QMainWindow):
                     cmd["ID"] = uuid.uuid4().hex
                     cmd["Station"] = self.station
                     # self.server_commands.append(cmd)
-                    # bytesToSend = bytes(dumps(self.contact), encoding="ascii")
+                    # bytesToSend = bytes(dumps(self.log_entry.contact), encoding="ascii")
                     try:
                         self.server_channel.send_as_json(cmd)
                         # server_udp.sendto(bytesToSend, (multicast_group, int(multicast_port)))
@@ -2550,7 +2339,9 @@ class MainWindow(QtWidgets.QMainWindow):
                     if self.log_window:
                         self.log_window.msg_from_main(cmd)
 
-                self.system_message.setText(f"{self.contest.name} loaded. Good DX!")
+                self.statusbar.showMessage(
+                    f"{self.contest.name} loaded. Good DX!", 300_000
+                )
             self.macros.read()
 
     def check_for_new_cty(self) -> None:
@@ -2608,53 +2399,6 @@ class MainWindow(QtWidgets.QMainWindow):
         else:
             self.show_message_box("CTY file is up to date.", blocking=False)
 
-    def hide_band_mode(self, the_mode: str) -> None:
-        """
-        Hide the unused band and mode frames.
-        Show the used band and mode frames.
-
-        Parameters
-        ----------
-        the_mode : str
-        The mode to show.
-
-        Returns
-        -------
-        None
-        """
-
-        logger.debug("%s", f"{the_mode}")
-        self.Band_Mode_Frame_CW.hide()
-        self.Band_Mode_Frame_SSB.hide()
-        self.Band_Mode_Frame_RTTY.hide()
-        self.Band_Mode_Frame_FM.hide()
-        modes = {
-            "CW": (self.Band_Mode_Frame_CW,),
-            "SSB": (self.Band_Mode_Frame_SSB,),
-            "PHONE": (self.Band_Mode_Frame_SSB,),
-            "RTTY": (self.Band_Mode_Frame_RTTY,),
-            "PSK": (self.Band_Mode_Frame_RTTY,),
-            "SSB+CW": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
-            "SSB+CW+FM": (
-                self.Band_Mode_Frame_CW,
-                self.Band_Mode_Frame_SSB,
-                self.Band_Mode_Frame_FM,
-            ),
-            "BOTH": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
-            "MIXED": (self.Band_Mode_Frame_CW, self.Band_Mode_Frame_SSB),
-            "DIGITAL": (self.Band_Mode_Frame_RTTY,),
-            "SSB+CW+DIGITAL": (
-                self.Band_Mode_Frame_RTTY,
-                self.Band_Mode_Frame_CW,
-                self.Band_Mode_Frame_SSB,
-            ),
-            "FM": (self.Band_Mode_Frame_FM,),
-        }
-        frames = modes.get(the_mode)
-        if frames:
-            for frame in frames:
-                frame.show()
-
     def filepicker(self, action: str) -> str:
         """
         Get a filename
@@ -2701,7 +2445,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def recalculate_mults(self) -> None:
         """Recalculate Multipliers"""
         self.contest.recalculate_mults()
-        self.clearinputs()
+        self.log_entry.clearinputs()
 
     def mark_all_dirty(self) -> None:
         """Mark all contacts dirty"""
@@ -2713,7 +2457,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self.pref["synchronize_vfos"] = self.actionSynchronize_VFOs.isChecked()
         Preferences.save()
         if self.rig_control is not None:
-            self.rig_control.cat.set_sync_vfos(self.pref["synchronize_vfos"])
+            self.rig_control.set_sync_vfos(self.pref["synchronize_vfos"])
+
+    def launch_log_entry_window(self) -> None:
+        """Show or hide the Log Entry dock."""
+        self.log_entry_window.setVisible(self.actionLog_Entry.isChecked())
+
+    def _log_entry_visibility_changed(self, visible: bool) -> None:
+        action = getattr(self, "actionLog_Entry", None)
+        if action is not None:
+            action.setChecked(visible)
 
     def launch_log_window(self) -> None:
         """Launch or close the log window"""
@@ -2844,50 +2597,12 @@ class MainWindow(QtWidgets.QMainWindow):
             self.chat_window.hide()
             self.chat_window.setActive(False)
 
-    def clear_band_indicators(self) -> None:
-        """
-        Clear the indicators.
-
-        Parameters:
-        ----------
-        None
-
-        Returns:
-        -------
-        None
-        """
-        for indicators in self.all_mode_indicators.values():
-            for indicator in indicators.values():
-                indicator.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
-                indicator.setStyleSheet(f"color: {self.text_color.name()};")
-
     def mark_multiplier_windows_dirty(self) -> None:
         """Let the multiplier windows pick up a band change on their timer."""
         for name in ("dxcc_window", "zone_window", "multiplier_window"):
             window = getattr(self, name, None)
             if window is not None:
                 window.mark_dirty()
-
-    def set_band_indicator(self, band: str) -> None:
-        """
-        Set the band indicator
-
-        Parameters:
-        ----------
-        band: str
-        band to set indicator for
-
-        Returns:
-        -------
-        None
-        """
-
-        if band and self.current_mode:
-            self.clear_band_indicators()
-            indicator = self.all_mode_indicators[self.current_mode].get(band, None)
-            if indicator:
-                indicator.setFrameShape(QtWidgets.QFrame.Shape.Box)
-                indicator.setStyleSheet("color: rgb(127,127,0);")
 
     def changeEvent(self, event) -> None:
         if event.type() == QEvent.Type.WindowActivate:
@@ -2933,7 +2648,7 @@ class MainWindow(QtWidgets.QMainWindow):
         """
         self.station_info = contact_info.station_facts(self.cty_lookup, self.station)
         if self.contest is not None:
-            self.contest.init_contest()
+            self.contest.init_contest(self.log_entry)
             spots = getattr(self, "spots", None)
             if spots is not None:
                 spots.refresh()
@@ -2965,34 +2680,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 continue
             return result
 
-    def cwspeed_spinbox_changed(self) -> None:
-        """
-        Triggered when value of CW speed in the spinbox changes.
-
-        Parameters:
-        ----------
-        None
-
-        Returns:
-        -------
-        None
-        """
-        self.pref["cw_speed"] = self.cw_speed.value()
-        if self.cw is None:
-            return
-        self.cw.speed = self.cw_speed.value()
-        if self.cw.servertype == 1:
-            self.cw.sendcw(f"\x1b2{self.cw.speed}")
-        if self.cw.servertype == 2:
-            self.cw.set_winkeyer_speed(self.cw.speed)
-        if self.rig_control and self.rig_control.cat and self.pref.get("cwtype") == 3:
-            self.rig_control.set_cw_speed(self.cw.speed)
-
     def stop_cw(self) -> None:
         """Stops CW output"""
-        self.auto_cq = False
-        self.leftdot.hide()
-        self.cwprogressBar.hide()
+        self.log_entry.stop_auto_cq()
         if self.cw is not None:
             if self.cw.servertype == 1:
                 self.cw.sendcw("\x1b4")
@@ -3002,9 +2692,8 @@ class MainWindow(QtWidgets.QMainWindow):
                 return
         if (
             self.rig_control
-            and self.rig_control.cat
             and self.rig_control.online
-            and self.pref.get("cwtype") == 3
+            and self._radio_cw_type() == "cat"
         ):
             self.rig_control.stopcw()
 
@@ -3035,7 +2724,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def mark_spot(self, comment="", marked=False) -> None:
         """Mark the current call in the spots store."""
         freq = self.radio_state.get("vfoa")
-        dx = self.callsign.text()
+        dx = self.log_entry.callsign.text()
         if freq and dx:
             self.spots.mark(dx, float(int(freq) / 1000), comment, marked=marked)
 
@@ -3043,55 +2732,29 @@ class MainWindow(QtWidgets.QMainWindow):
         """Build a SPOTDX command and send it to the cluster window."""
         if self.cluster_window:
             freq = self.radio_state.get("vfoa")
-            dx = self.callsign.text()
+            dx = self.log_entry.callsign.text()
             if freq and dx:
                 cmd = {"cmd": "SPOTDX", "callsign": dx, "freq": float(int(freq) / 1000)}
-            elif self.previous_contact["Call"] and self.previous_contact["Freq"]:
+            elif (
+                self.log_entry.previous_contact["Call"]
+                and self.log_entry.previous_contact["Freq"]
+            ):
                 cmd = {
                     "cmd": "SPOTDX",
-                    "callsign": self.previous_contact["Call"],
-                    "freq": self.previous_contact["Freq"],
+                    "callsign": self.log_entry.previous_contact["Call"],
+                    "freq": self.log_entry.previous_contact["Freq"],
                 }
             else:
                 cmd = None
             if cmd:
                 self.cluster_window.msg_from_main(cmd)
 
-    def get_sn(self) -> None:
-        """Generate a serial number."""
-        # {
-        #     "cmd": "GET_SN",
-        #     "Operator": "K6GTE",
-        #     "NetBiosName": "fredo",
-        # }
-        if (
-            self.pref.get("useserver", False) is True
-            and self.contest_settings.get("OperatorCategory", "") in ("MULTI-OP")
-            and self.contest_settings.get("TransmitterCategory", "")
-            not in ("ONE", "SWL")
-        ):
-            if self.current_sn is None:
-                self.current_sn = "REQUESTED"
-                cmd = {}
-                cmd["cmd"] = "GET_SN"
-                cmd["Operator"] = self.pref.get("current_op", "")
-                cmd["NetBiosName"] = socket.gethostname()
-                try:
-                    self.server_channel.send_as_json(cmd)
-                except OSError as err:
-                    logger.warning("%s", err)
-        else:
-            result = self.database.get_serial()
-            self.current_sn = str(result.get("serial_nr", "1"))
-            if self.current_sn == "None":
-                self.current_sn = "1"
-
     def process_key_bindings(self, event: QKeyEvent, obj=None) -> bool:
         """
         Common key intercept code for eventFilter and keyPressEvent.
         """
         if event.key() == Qt.Key.Key_Space:
-            return self.space_in_entry(obj)
+            return self.log_entry.space_in_entry(obj)
 
         key_bindings = self.pref.get(
             "key_bindings", not1mm.actions.default_key_bindings
@@ -3099,7 +2762,10 @@ class MainWindow(QtWidgets.QMainWindow):
         key_name = QKeySequence(event.key() | event.modifiers().value).toString()
 
         action = None
-        for context in binding_contexts(self.fields, self.callsign, self.cw_entry, obj):
+        entry = self.log_entry
+        for context in binding_contexts(
+            entry.fields, entry.callsign, entry.cw_entry, obj
+        ):
             action = key_bindings.get(f"{context}:{key_name}", None)
             if action:
                 break
@@ -3109,7 +2775,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         if action:
             if action_function := getattr(not1mm.actions, action, None):
-                action_function(self)
+                action_function(self, entry)
                 return True
         return False  # key not handled here
 
@@ -3117,28 +2783,6 @@ class MainWindow(QtWidgets.QMainWindow):
     # contest lists in SpaceKeepsFocus or whose FieldSpec says a space is data
     # (a name, a grid, "Name 1010# SPC").  In the callsign it ends the call and
     # runs what was typed -- a command or a frequency.
-    def space_in_entry(self, obj) -> bool:
-        """Handle a SPACE typed in an entry field.
-
-        True when the key was consumed: it stepped out of the field, or, in
-        the callsign, ended the call.  False leaves the space to the widget.
-        """
-        if obj is None:
-            obj = self.focusWidget()
-        if obj == self.callsign:
-            self.callsign_command()
-            return True
-        field = self.fields.field_for_edit(obj)
-        if field is None:
-            return False
-        keeps = getattr(self.contest, "SpaceKeepsFocus", ())
-        if field.name in keeps or not field.spec.space_advances:
-            return False
-        next_tab = self.tab_next.get(obj) or self.fields.last_edit()
-        next_tab.setFocus()
-        next_tab.deselect()
-        next_tab.end(False)
-        return True
 
     def eventFilter(self, obj, event) -> bool:
         """
@@ -3149,10 +2793,10 @@ class MainWindow(QtWidgets.QMainWindow):
         """
 
         if event.type() == QEvent.Type.FocusIn:
-            self.entry_focus_in(obj, event)
+            self.log_entry.entry_focus_in(obj, event)
             return False
         if event.type() == QEvent.Type.FocusOut:
-            self.entry_focus_out(obj)
+            self.log_entry.entry_focus_out(obj)
             return False
         if event.type() != QEvent.Type.KeyPress:
             return False
@@ -3168,137 +2812,42 @@ class MainWindow(QtWidgets.QMainWindow):
 
         if event.key() == Qt.Key.Key_F1:
             if event.modifiers() == Qt.KeyboardModifier.ShiftModifier:
-                self.set_running(True)
-                # self.make_button_blue(self.F1)
-                self.leftdot.show()
-                self.cwprogressBar.setValue(100)
-                self.cwprogressBar.show()
-                self.auto_cq = True
-                self.auto_cq_then = datetime.datetime.now(tz=datetime.UTC)
-                self.auto_cq_time = datetime.datetime.now(
-                    tz=datetime.UTC
-                ) + datetime.timedelta(milliseconds=self.auto_cq_delay)
-            self.process_function_key(self.F1)
+                self.log_entry.set_running(True)
+                self.log_entry.start_auto_cq()
+            self.log_entry.press_function_key("F1")
             return
         if event.key() == Qt.Key.Key_F2:
-            self.process_function_key(self.F2)
+            self.log_entry.press_function_key("F2")
             return
         if event.key() == Qt.Key.Key_F3:
-            self.process_function_key(self.F3)
+            self.log_entry.press_function_key("F3")
             return
         if event.key() == Qt.Key.Key_F4:
-            self.process_function_key(self.F4)
+            self.log_entry.press_function_key("F4")
             return
         if event.key() == Qt.Key.Key_F5:
-            self.process_function_key(self.F5)
+            self.log_entry.press_function_key("F5")
             return
         if event.key() == Qt.Key.Key_F6:
-            self.process_function_key(self.F6)
+            self.log_entry.press_function_key("F6")
             return
         if event.key() == Qt.Key.Key_F7:
-            self.process_function_key(self.F7)
+            self.log_entry.press_function_key("F7")
             return
         if event.key() == Qt.Key.Key_F8:
-            self.process_function_key(self.F8)
+            self.log_entry.press_function_key("F8")
             return
         if event.key() == Qt.Key.Key_F9:
-            self.process_function_key(self.F9)
+            self.log_entry.press_function_key("F9")
             return
         if event.key() == Qt.Key.Key_F10:
-            self.process_function_key(self.F10)
+            self.log_entry.press_function_key("F10")
             return
         if event.key() == Qt.Key.Key_F11:
-            self.process_function_key(self.F11)
+            self.log_entry.press_function_key("F11")
             return
         if event.key() == Qt.Key.Key_F12:
-            self.process_function_key(self.F12)
-
-    def wire_fields(self) -> None:
-        """Connect the current exchange boxes to the window's handlers.
-
-        Called once at startup and again after a contest load replaces the
-        boxes; the old widgets (and their connections) are gone by then.
-        """
-        for field in self.fields:
-            edit = field.edit
-            edit.returnPressed.connect(self.check_esm_with_enter)
-            edit.cursorPositionChanged.connect(self.check_esm)
-            edit.textEdited.connect(self.entry_field_changed)
-            edit.installEventFilter(self)
-
-    def _sync_callsign_widgets(self) -> None:
-        """Point the window and the .ui form at the callsign Fields built.
-
-        load_ui() keeps the generated form so retranslateUi() can re-apply the
-        language; its callsign entries still reference the deleted placeholder,
-        so they have to be replaced or a language switch would touch dead
-        objects.
-        """
-        self.CallSignTextFrame = self.fields.callsign_frame
-        self.CallSignTextLabel = self.fields.callsign_label
-        self.CallSignText = self.fields.callsign
-        ui = getattr(self, "_ui", None)
-        if ui is not None:
-            ui.CallSignTextFrame = self.CallSignTextFrame
-            ui.CallSignTextLabel = self.CallSignTextLabel
-            ui.CallSignText = self.CallSignText
-
-    def after_fields_rebuilt(self) -> None:
-        """Finish a rebuild: rewire, and re-apply what lives outside the row."""
-        self._sync_callsign_widgets()
-        self.wire_fields()
-        # The widget the ESM state machine last saw has just been deleted.
-        self.current_widget_object = None
-        # Refocus to input field for ESM.
-        self.current_widget_object = QApplication.instance().focusObject()
-        if self.current_palette is not None:
-            self.fields.apply_palette(self.current_palette)
-
-    def set_rst(self, text: str) -> None:
-        """Put *text* in each report box this contest actually shows."""
-        for edit in self.fields.report_edits():
-            edit.setText(text)
-
-    def entry_focus_in(self, obj, event) -> None:
-        """Settle an entry field the operator has just TABbed into.
-
-        QLineEdit selects the whole text when it takes focus with TAB, and it
-        does that after this filter has run, so the fix is deferred: the entry
-        window wants the cursor at the end instead -- or, for an RST field,
-        the middle digit of a "599" -- see settle_tab_focus().
-        """
-        if event.reason() in (
-            Qt.FocusReason.TabFocusReason,
-            Qt.FocusReason.BacktabFocusReason,
-        ):
-            QtCore.QTimer.singleShot(0, lambda: self.settle_tab_focus(obj))
-
-    def settle_tab_focus(self, obj) -> None:
-        """Put the cursor at the end of the field TAB has just moved into."""
-        obj.deselect()
-        obj.end(False)
-        if obj in self.fields.report_edits():
-            self.highlight_599(obj)
-
-    def highlight_599(self, field: QLineEdit) -> None:
-        if field.text() == "599" and self.pref.get("edit_rst", False):
-            field.setSelection(1, 1)
-
-    def _reapply_prefill(self) -> None:
-        """Refill emptied boxes from the current call's prefill."""
-        prefill, mismatched = getattr(self, "_entry_prefill", ({}, frozenset()))
-        if not prefill:
-            return
-        self.fields.apply_prefill(prefill, mismatched)
-        self._refresh_live_contact_status()
-
-    def entry_focus_out(self, obj) -> None:
-        """Commit the callsign and re-offer prefill after leaving a field."""
-        if obj == self.callsign:
-            self._reapply_prefill()
-            self.callsign_commit()
-        elif self.fields.field_for_edit(obj) is not None:
-            self._reapply_prefill()
+            self.log_entry.press_function_key("F12")
 
     def no_focus_dock_tabs(self) -> None:
         """Keep the dock tab bar out of the TAB cycle.
@@ -3320,296 +2869,39 @@ class MainWindow(QtWidgets.QMainWindow):
             self.no_focus_dock_tabs()
         return super().event(event)
 
+    def _radio_display_name(self) -> str:
+        """Return the display name of the active radio."""
+        key = self._ensure_active_radio_key()
+        return radio_display_name(self.pref, key)
+
+    def _update_vfo_label(self, vfo) -> None:
+        """Delegate the entry's VFO label display update."""
+        entry = self.__dict__.get("log_entry")
+        if entry is not None:
+            entry._update_vfo_label(vfo)
+
+    def _request_rotator_azimuth(self, azimuth: float) -> None:
+        """Point the currently selected rotator at *azimuth*."""
+        if self.rotator_window is not None:
+            self.rotator_window.set_requested_azimuth(azimuth)
+
     def set_window_title(self) -> None:
         """
         Set window title based on current state.
         """
-
-        vfoa = self.radio_state.get("vfoa", "")
-        if vfoa:
-            try:
-                vfoa = int(vfoa) / 1000
-            except ValueError:
-                vfoa = 0.0
-        else:
-            vfoa = 0.0
-        contest_name = ""
-        if self.contest:
-            contest_name = self.contest.name
-        line = (
-            f"vfoa:{round(vfoa, 2)} "
-            f"mode:{self.radio_state.get('mode', '')} "
-            f"OP:{self.pref.get('current_op', '')} {contest_name} "
-            f"{self.spaceweather} "
-            f"- Not1MM v{__version__}"
-        )
-        self.setWindowTitle(line)
-
-    def clearinputs(self) -> None:
-        """
-        Clears the text input fields and sets focus to callsign field.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        self.contact = self.database.empty_contact.copy()
-        self._contact_info = None
-        self._entry_prefill = ({}, frozenset())
-        self._show_contact_status(None)
-        self.heading_distance.setText("")
-        self.history_info.setText("")
-        self.dx_entity.setText("")
-
-        if self.contest:
-            mults = self.contest.show_mults()
-            qsos = self.contest.show_qso()
-            score = self.contest.calc_score()
-            self.score.setText(f"{qsos} QSO, {mults} mult, score: {score}")
-            if self.n1mm and self.n1mm.send_score_packets:
-                self.n1mm.score_report["score"] = score
-                self.n1mm.score_report["timestamp"] = datetime.datetime.now(
-                    datetime.UTC
-                ).isoformat(" ")[:19]
-                self.n1mm.score_report["contest"] = self.contest.cabrillo_name
-                self.n1mm.score_report["call"] = self.station.get("Call", "")
-                self.n1mm.score_report["ops"] = self.pref.get("current_op", "")
-                self.n1mm.score_report["class"] = {
-                    "ops": self.contest_settings.get("OperatorCategory", ""),
-                    "mode": self.contest_settings.get("ModeCategory", ""),
-                    "power": self.contest_settings.get("PowerCategory", ""),
-                    "bands": self.contest_settings.get("BandCategory", ""),
-                    "transmitter": self.contest_settings.get("TransmitterCategory", ""),
-                }
-                self.update_n1mm_score()
-
-            self.contest.reset_label()
-            if not self.contest.name in (
-                "ICWC Medium Speed Test",
-                "RAEM",
-                "QSO PARTY SN",
-                "California QSO Party",
-            ):
-                match self.current_mode:
-                    case "LSB" | "USB" | "SSB" | "FM" | "AM":
-                        self.set_rst("59")
-                    case "CW" | "CW-U" | "CW-L" | "CW-R" | "CWR":
-                        self.set_rst("599")
-                    case (
-                        "FT8"
-                        | "FT4"
-                        | "RTTY"
-                        | "PSK31"
-                        | "FSK441"
-                        | "MSK144"
-                        | "JT65"
-                        | "JT9"
-                        | "Q65"
-                        | "PKTUSB"
-                        | "PKTLSB"
-                    ):
-                        self.set_rst("599")
-                    case _:
-                        self.set_rst("")
-                # end match
-            else:
-                self.set_rst("")
-        self.callsign.clear()
-        self.fields.clear_exchange()
-        self.callsign.setFocus()
-        cmd = {}
-        cmd["cmd"] = "CALLCHANGED"
-        cmd["call"] = ""
-        if self.log_window:
-            self.log_window.msg_from_main(cmd)
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-        if self.check_window:
-            self.check_window.msg_from_main(cmd)
-
-    def save_contact(self) -> None:
-        """
-        Save contact to database.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-
-        logger.debug("saving contact")
-        if self.contest is None:
-            self.show_message_box("You have no contest defined...")
-            return
-        if len(self.callsign.text()) < 3:
-            return
-        if not any(char.isdigit() for char in self.callsign.text()):
-            return
-        if not any(char.isalpha() for char in self.callsign.text()):
-            return
-        self.contact["TS"] = datetime.datetime.now(datetime.UTC).isoformat(" ")[:19]
-        self.contact["Call"] = self.callsign.text()
-        mode = normalize_mode(self.contact.get("Mode", ""))
-        if mode not in ("FT8", "FT4", "PSK", "RTTY", "DIGI"):
-            self.contact["Freq"] = round(
-                float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
-            )
-            self.contact["QSXFreq"] = round(
-                float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
-            )
-            mode = normalize_mode(self.radio_state.get("mode", ""))
-        self.contact["Mode"] = mode
-        self.contact["Freq"] = round(float(self.radio_state.get("vfoa", 0.0)) / 1000, 2)
-        self.contact["QSXFreq"] = round(
-            float(self.radio_state.get("vfoa", 0.0)) / 1000, 2
-        )
-        # DXLOG.ContestName is the Cabrillo name; ContestInstance.ContestName
-        # is the contest's basename (see not1mm.lib.contest.ContestBase).
-        self.contact["ContestName"] = self.contest.cabrillo_name
-        self.contact["ContestNR"] = self.pref.get("contest", "0")
-        self.contact["StationPrefix"] = self.station.get("Call", "")
-        self.contact["WPXPrefix"] = calculate_wpx_prefix(self.callsign.text())
-        self.contact["IsRunQSO"] = self.radioButton_run.isChecked()
-        self.contact["Operator"] = self.pref.get("current_op", "")
-
-        if self.RoverLocation:
-            self.contact["RoverLocation"] = self.RoverLocation
-        else:
-            self.contact["RoverLocation"] = self.station.get("RoverQTH", "").upper()
-
-        self.contact["NetBiosName"] = socket.gethostname()
-        self.contact["IsOriginal"] = 1
-        self.contact["ID"] = uuid.uuid4().hex
-        self.contact["Mode"] = normalize_mode(self.contact.get("Mode", ""))
-        contact_info.fill_country_facts(
-            self,
-            self.contact["Call"],
-            self.contact,
-            self.contest.ZoneType,
-        )
-        self.contest.set_contact_vars(self.contact, self.fields)
-        self.contest.fill_fixed_sent_exchange(self.contact, self.fields)
-        self.contest.prepare_contact(self.contact)
-        self.contest.before_log_contact(self.contact)
-        info = contact_info.build(
-            self,
-            self.contest,
-            self.contact["Call"],
-            contact=self.contact,
-        )
-        self.contest.mark_multipliers(self.contact, info)
-        debug_output = f"{self.contact}"
-        logger.debug(debug_output)
-
-        if self.n1mm:
-            logger.debug("packets %s", f"{self.n1mm.send_contact_packets}")
-            if self.n1mm.send_contact_packets:
-                self.n1mm.contact_info["timestamp"] = self.contact["TS"]
-                self.n1mm.score_report["timestamp"] = self.contact["TS"]
-                self.n1mm.contact_info["oldcall"] = self.n1mm.contact_info["call"] = (
-                    self.contact["Call"]
-                )
-                self.n1mm.contact_info["txfreq"] = self.n1mm.contact_info["rxfreq"] = (
-                    self.n1mm.radio_info["Freq"]
-                )
-                self.n1mm.contact_info["mode"] = adif_mode_pair(self.contact["Mode"])[0]
-                self.n1mm.contact_info["contestname"] = self.contact[
-                    "ContestName"
-                ].replace("-", "")
-                self.n1mm.score_report["contest"] = self.contact["ContestName"].replace(
-                    "-", ""
-                )
-                self.n1mm.contact_info["contestnr"] = self.contact["ContestNR"]
-                self.n1mm.contact_info["stationprefix"] = self.contact["StationPrefix"]
-                self.n1mm.contact_info["wpxprefix"] = self.contact["WPXPrefix"]
-                self.n1mm.contact_info["continent"] = self.contact.get("Continent", "")
-                self.n1mm.contact_info["countryprefix"] = self.contact.get(
-                    "CountryPrefix", ""
-                )
-                self.n1mm.contact_info["IsRunQSO"] = self.contact["IsRunQSO"]
-                self.n1mm.contact_info["operator"] = self.contact["Operator"]
-                self.n1mm.score_report["call"] = self.contact["Operator"]
-                self.n1mm.contact_info["mycall"] = self.contact["Operator"]
-                self.n1mm.contact_info["StationName"] = self.n1mm.contact_info[
-                    "NetBiosName"
-                ] = self.contact["NetBiosName"]
-                self.n1mm.contact_info["IsOriginal"] = self.contact["IsOriginal"]
-                self.n1mm.contact_info["ID"] = self.contact["ID"]
-                self.n1mm.contact_info["points"] = self.contact["Points"]
-                self.n1mm.contact_info["snt"] = self.contact["SNT"]
-                self.n1mm.contact_info["rcv"] = self.contact["RCV"]
-                self.n1mm.contact_info["sntnr"] = self.contact["SentNr"]
-                self.n1mm.contact_info["rcvnr"] = self.contact["NR"]
-                self.n1mm.contact_info["ismultiplier1"] = self.contact.get(
-                    "IsMultiplier1", 0
-                )
-                self.n1mm.contact_info["ismultiplier2"] = self.contact.get(
-                    "IsMultiplier2", 0
-                )
-                self.n1mm.contact_info["ismultiplier3"] = self.contact.get(
-                    "IsMultiplier3", 0
-                )
-                self.n1mm.contact_info["section"] = self.contact["Sect"]
-                self.n1mm.contact_info["prec"] = self.contact["Prec"]
-                self.n1mm.contact_info["ck"] = self.contact["CK"]
-                self.n1mm.contact_info["zone"] = self.contact["ZN"]
-                self.n1mm.contact_info["power"] = self.contact["Power"]
-                if float(self.contact["Band"]) <= 3.5:
-                    self.n1mm.contact_info["band"] = self.contact["Band"]
-                else:
-                    self.n1mm.contact_info["band"] = str(
-                        int(float(self.contact["Band"]))
-                    )
-                logger.debug("%s", f"{self.n1mm.contact_info}")
-                self.n1mm.send_contact_info()
-
-        self.database.log_contact(self.contact)
-        self.contest.after_log_contact(self.contact)
-        self.spots.contact_logged(self.contest, self.contact)
-        if not self.pref["run_state"]:  # in S&P mode, put the contact into the bandmap
-            self.mark_spot(comment=self.current_mode)
-
-        # Copy the last contact so it can be sent to the cluster:
-        self.previous_contact = dict(self.contact)
-        self.current_sn = None
-        # server
-        if self.pref.get("useserver", False) is True:
-            stale = datetime.datetime.now(tz=datetime.UTC) + datetime.timedelta(
-                seconds=30
-            )
-            self.contact["cmd"] = "POST"
-            self.contact["expire"] = stale.isoformat()
-            self.server_commands.append(self.contact)
-            try:
-                self.server_channel.send_as_json(self.contact)
-            except OSError as err:
-                logger.warning("%s", err)
-        self.clearinputs()
-        self.update_rtc_xml()
-        cmd = {}
-        cmd["cmd"] = "UPDATELOG"
-        if self.log_window:
-            self.log_window.msg_from_main(cmd)
-        if self.check_window:
-            self.check_window.msg_from_main(cmd)
-        if self.statistics_window:
-            self.statistics_window.msg_from_main(cmd)
-        if self.dxcc_window:
-            self.dxcc_window.msg_from_main(cmd)
-        if self.zone_window:
-            self.zone_window.msg_from_main(cmd)
-        if self.multiplier_window:
-            self.multiplier_window.msg_from_main(cmd)
-        if self.rate_window:
-            self.rate_window.msg_from_main(cmd)
+        parts = []
+        if self.contest and self.contest.name:
+            parts.append(self.contest.name)
+        station = str(self.station.get("Call", "") or "").strip()
+        operator = str(self.pref.get("current_op", "") or "").strip()
+        if station:
+            parts.append(station)
+        if operator and operator.upper() != station.upper():
+            parts.append(f"Op: {operator}")
+        if self.spaceweather:
+            parts.append(self.spaceweather)
+        parts.append(f"Not1MM v{__version__}")
+        self.setWindowTitle(" - ".join(parts))
 
     def update_n1mm_score(self) -> None:
         if self.n1mm and self.n1mm.send_score_packets:
@@ -3834,155 +3126,6 @@ class MainWindow(QtWidgets.QMainWindow):
                 return rst.replace("9", "N")
         return rst
 
-    def process_macro(self, macro: str, cut: bool = True) -> str:
-        """
-        Process CW macro substitutions for contest.
-
-        Parameters
-        ----------
-        macro : str
-        Macro to process.
-        cut : bool
-        Whether the serial and the RST get CW cut numbers, which is only what
-        goes over the air.  ``cut=False`` is the logged form, for the contest
-        prefill: the serial stays digits.
-
-        Returns
-        -------
-        str
-        Processed macro.
-        """
-
-        if self.current_sn is not None:
-            next_serial = str(self.current_sn)
-        else:
-            next_serial = ""
-
-        result = self.database.get_last_serial()
-        prev_serial = str(result.get("serial_nr", "1")).zfill(3)
-        macro = macro.upper()
-        macro = macro.replace(  # handle EXCH first so it can contain more macros
-            "{EXCH}", self.contest_settings.get("SentExchange", "xxx")
-        )
-        # UDC spells the serial marker "001"; accept it as "#".
-        if macro.split(" ", 1)[0] == "001":
-            macro = macro.replace("001", "#", 1)
-        macro = macro.replace("#", self.format_serial(next_serial, cut))
-        macro = macro.replace("{MYCALL}", self.station.get("Call", ""))
-        macro = macro.replace("{MYGRID}", self.station.get("GridSquare", ""))
-        macro = macro.replace("{HISCALL}", self.callsign.text())
-        # Per-box placeholders, named after the field.  {SNT} and {SENTNR}
-        # keep their RST/serial formatting below; these are the raw text.
-        for box_name, token in (
-            ("RCVText", "{RCV}"),
-            ("RcvNrText", "{RCVNR}"),
-            ("Exchange1Text", "{EXCHANGE1}"),
-            ("MiscText", "{MISC}"),
-            ("SectText", "{SECT}"),
-            ("GridSquareText", "{GRID}"),
-            ("NameText", "{NAME}"),
-            ("CommentText", "{COMMENT}"),
-        ):
-            edit = self.fields.edit(box_name)
-            if edit is not None and token in macro:
-                macro = macro.replace(token, edit.text())
-        # {OTHER1}/{OTHER2} are the first/second box after the reports;
-        # {SENTNR} follows the box that carries SentNr, wherever the contest
-        # put it (the first extra box when it has no dedicated one).
-        extras = self.extra_edits()
-        other1 = extras[0].text() if extras else ""
-        other2 = extras[1].text() if len(extras) > 1 else ""
-        macro = macro.replace("{OTHER1}", other1)
-        macro = macro.replace("{OTHER2}", other2)
-        snt = self.fields.edit("SNTText")
-        macro = macro.replace(
-            "{SNT}", self.format_rst(snt.text() if snt is not None else "", cut)
-        )
-        sent_nr = self.fields.by_column("SentNr")
-        sent_nr_text = sent_nr.edit.text() if sent_nr is not None else other1
-        macro = macro.replace("{SENTNR}", self.format_serial(sent_nr_text, cut))
-        macro = macro.replace("{PREVNR}", self.format_serial(str(prev_serial), cut))
-        macro = macro.replace("{PREVCALL}", self.previous_contact.get("Call", ""))
-
-        if "{TX}" in macro:
-            macro = macro.replace("{TX}", "")
-            self.ptt_on()
-        if "{RX}" in macro:
-            macro = macro.replace("{RX}", "")
-            self.ptt_off()
-        if "{TX/RX}" in macro:
-            macro = macro.replace("{TX/RX}", "")
-            if self.rig_control:
-                ptt_state = self.rig_control.get_ptt()
-                logger.debug(f"PTT State: {ptt_state} (type={type(ptt_state)})")
-                if str(ptt_state) == "0":
-                    self.ptt_on()
-                else:
-                    self.ptt_off()
-        if "{LOGIT}" in macro:
-            macro = macro.replace("{LOGIT}", "")
-            self.save_contact()
-        if "{MARK}" in macro:
-            macro = macro.replace("{MARK}", "")
-            self.mark_spot(comment=self.current_mode, marked=True)
-        if "{SPOT}" in macro:
-            macro = macro.replace("{SPOT}", "")
-            self.spot_dx()
-        if "{RUN}" in macro:
-            macro = macro.replace("{RUN}", "")
-            self.set_running(True)
-        if "{SANDP}" in macro:
-            macro = macro.replace("{SANDP}", "")
-            self.set_running(False)
-        if "{WIPE}" in macro:
-            macro = macro.replace("{WIPE}", "")
-            self.clearinputs()
-        if "{VOICE0}" in macro:
-            macro = macro.replace("{VOICE0}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=0)
-        if "{VOICE1}" in macro:
-            macro = macro.replace("{VOICE1}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=1)
-        if "{VOICE2}" in macro:
-            macro = macro.replace("{VOICE2}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=2)
-        if "{VOICE3}" in macro:
-            macro = macro.replace("{VOICE3}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=3)
-        if "{VOICE4}" in macro:
-            macro = macro.replace("{VOICE4}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=4)
-        if "{VOICE5}" in macro:
-            macro = macro.replace("{VOICE5}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=5)
-        if "{VOICE6}" in macro:
-            macro = macro.replace("{VOICE6}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=6)
-        if "{VOICE7}" in macro:
-            macro = macro.replace("{VOICE7}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=7)
-        if "{VOICE8}" in macro:
-            macro = macro.replace("{VOICE8}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=8)
-        if "{VOICE9}" in macro:
-            macro = macro.replace("{VOICE9}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=9)
-        if "{VOICE10}" in macro:
-            macro = macro.replace("{VOICE10}", "")
-            if self.rig_control:
-                self.rig_control.sendvoicememory(memoryspot=10)
-        return macro
-
     def ptt_on(self) -> None:
         """
         Turn on ptt for rig.
@@ -3999,7 +3142,7 @@ class MainWindow(QtWidgets.QMainWindow):
         logger.debug("PTT On")
 
         if self.rig_control:
-            # self.leftdot.setPixmap(self.greendot)
+            # self.log_entry.leftdot.setPixmap(self.greendot)
             # app.processEvents()
             self.rig_control.ptt_on()
 
@@ -4018,110 +3161,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
         logger.debug("PTT Off")
         if self.rig_control:
-            # self.leftdot.setPixmap(self.reddot)
+            # self.log_entry.leftdot.setPixmap(self.reddot)
             # app.processEvents()
             self.rig_control.ptt_off()
-
-    @pyqtSlot()
-    def process_function_key(
-        self, function_key: QPushButton = None, rttysendrx: bool = True
-    ) -> None:
-        """
-        Called when a function key is clicked. This is marked @pyqtSlot() so
-        when invoked via `fkey.clicked.connect(self.process_function_key)`, it
-        does *not* get "clicked" passed and function_key=None doesn't get
-        overwritten.
-
-        Parameters
-        ----------
-        function_key : QPushButton
-        Function key to process.
-        When None, the originating button is determined by self.sender().
-
-        rttysendrx : bool
-        Should a '^r' be appended.
-
-        Returns
-        -------
-        None
-        """
-
-        if function_key is None:
-            function_key = self.sender()
-
-        logger.debug("Function Key: %s", function_key.text())
-        if function_key is self.F1 and self.pref["run_state"]:
-            self.mark_cq()
-        if self._is_phone_mode():
-            self.voice_output_available = has_output_device(
-                self.pref.get("sounddevice", "default")
-            )
-            if not self.voice_output_available:
-                self.show_CW_macros()
-                logger.warning("No available output sound device for voice keying.")
-                return
-        if function_key.toolTip()[0:3] == "RI:":
-            self.rig_control.cat.send_cat_string(function_key.toolTip()[3:])
-            return
-        if self.n1mm:
-            self.n1mm.radio_info["FunctionKeyCaption"] = function_key.text()
-        if self._is_phone_mode():
-            self.voice_process.voice_string(self.process_macro(function_key.toolTip()))
-            return
-        if self.radio_state.get("mode") in [
-            "RTTY",
-            "USB-D",
-            "LSB-D",
-            "PKTLSB",
-            "PKTUSB",
-            "DIGI-U",
-            "DIGI-L",
-        ]:
-            self.fldigi_util.send_string(
-                self.process_macro(function_key.toolTip()), rxafter=rttysendrx
-            )
-            return
-        if self.cw:
-            macro_contests = self.process_macro(function_key.toolTip())
-            if macro_contests == "":
-                return
-            if self.pref.get("cwtype") == 3 and self.rig_control is not None:
-                self.rig_control.sendcw(macro_contests + " ")
-                return
-            self.cw.sendcw(macro_contests + " ")
-            if self.pref.get("cwtype") == 2:
-                # I put this back in 'cause no one will know to update winkeyerserial.
-                time.sleep(0.2)
-
-    def set_running(self, run: bool) -> None:
-        """Set Run/S&P. Avoid re-reading all state when nothing changed."""
-        if run != self.pref["run_state"]:
-            if run:
-                self.radioButton_run.setChecked(True)
-            else:
-                self.radioButton_sp.setChecked(True)
-            self.run_sp_buttons_clicked()
-
-    def toggle_run_sp(self) -> None:
-        """Toggles the radioButton_run and radioButton_sp."""
-        self.set_running(not self.pref["run_state"])
-
-    def run_sp_buttons_clicked(self) -> None:
-        """
-        Handle Run/S&P mode changes.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-        self.pref["run_state"] = self.radioButton_run.isChecked()
-        Preferences.save()
-        self.macros.read()
-        self.check_esm()
 
     def apply_preferences(self) -> None:
         """
@@ -4143,10 +3185,7 @@ class MainWindow(QtWidgets.QMainWindow):
             current_contest=self.pref.get("contest", None),
         )
 
-        if self.pref.get("run_state", False) is True:
-            self.radioButton_run.setChecked(True)
-        else:
-            self.radioButton_sp.setChecked(True)
+        self.log_entry.apply_cw_preferences()
 
         if self.pref.get("command_buttons", False) is True:
             self.actionCommand_Buttons_2.setChecked(True)
@@ -4185,11 +3224,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.rtc_pass = self.pref.get("rtc_pass", "")
         self.rtc_interval = self.pref.get("rtc_interval", 2)
 
-        try:
-            self.auto_cq_delay = int(self.pref.get("auto_cq_interval", 15)) * 1000
-        except ValueError:
-            self.auto_cq_delay = 15000
-
         if self.pref.get("send_rtc_scores", False) is True:
             self.rtc_service = RTCService()
             self.rtc_service.moveToThread(self.rtc_thread)
@@ -4198,79 +3232,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.rtc_thread.start()
             self.rtc_service.rtc_callback.connect(self.rtc_response)
 
-        try:
-            if self.radio_thread.isRunning():
-                self.rig_control.time_to_quit = True
-                self.radio_thread.quit()
-                self.radio_thread.wait(1000)
-
-        except (RuntimeError, AttributeError):
-            ...
-
-        self.rig_control = None
         self.fldigi_util = FlDigi_Comm()
-
-        if self.pref.get("useflrig", False) is True:
-            logger.debug(
-                "Using flrig: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "flrig",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 12345)),
-            )
-
-        elif self.pref.get("userigctld", False) is True:
-            logger.debug(
-                "Using rigctld: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "rigctld",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 4532)),
-            )
-
-        elif self.pref.get("usetci", False) is True:
-            logger.debug(
-                "Using TCI: %s",
-                f"{self.pref.get('CAT_ip')} {self.pref.get('CAT_port')}",
-            )
-            self.rig_control = Radio(
-                "tci",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 50001)),
-            )
-
-        else:
-            self.rig_control = Radio(
-                "fake",
-                self.pref.get("CAT_ip", "127.0.0.1"),
-                int(self.pref.get("CAT_port", 0000)),
-            )
-        self.rig_control.delta = int(self.pref.get("CAT_polldelta", 555))
-        self.rig_control.moveToThread(self.radio_thread)
-        self.radio_thread.started.connect(self.rig_control.run)
-        self.radio_thread.finished.connect(self.rig_control.deleteLater)
-        self.rig_control.poll_callback.connect(self.poll_radio)
-        self.radio_thread.start()
-
-        self.cw = None
-        if (
-            self.pref.get("cwport")
-            and self.pref.get("cwip")
-            and self.pref.get("cwtype")
-        ):
-            self.cw = CW(
-                int(self.pref.get("cwtype")),
-                self.pref.get("cwip"),
-                int(self.pref.get("cwport")),
-            )
-            self.cw_speed.setValue(int(self.pref.get("cw_speed", 20)))
-            self.cw.speed = int(self.pref.get("cw_speed", 20))
-            if self.cw.servertype == 2:
-                self.cw.set_winkeyer_speed(int(self.pref.get("cw_speed", 20)))
+        self._apply_active_radio()
 
         self.n1mm = None
         if self.pref.get("send_n1mm_packets", False):
@@ -4297,83 +3260,32 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             self.server_channel.ready_read_connect(self.server_message)
 
-        self.show_command_buttons()
-        self.show_CW_macros()
+        self.log_entry.show_command_buttons()
+        self.log_entry.show_CW_macros()
 
-        # If bands list is empty fill it with HF.
-        if self.pref.get("bands", []) == []:
-            self.pref["bands"] = [
-                "160m",
-                "80m",
-                "40m",
-                "20m",
-                "15m",
-                "10m",
-            ]
-
-        # Hide all the bands and then show only the wanted bands.
-        for _indicator in [
-            self.band_indicators_cw,
-            self.band_indicators_ssb,
-            self.band_indicators_rtty,
-            self.band_indicators_fm,
-        ]:
-            for _bandind in _indicator.values():
-                _bandind.hide()
-            for band_to_show in self.pref.get("bands", []):
-                if band_to_show in _indicator:
-                    _indicator[band_to_show].show()
+        self.log_entry.configure_band_modes()
 
         self.use_call_history = self.pref.get("use_call_history", False)
-        if self.use_call_history:
-            self.history_info.show()
-        else:
-            self.history_info.hide()
+        self.log_entry.set_call_history_visible(self.use_call_history)
         self.use_esm = self.pref.get("use_esm", False)
-        self.esm_dict["CQ"] = self.fkey_widgets.get(
-            self.pref.get("esm_cq", "DISABLED"), None
-        )
-        self.esm_dict["EXCH"] = self.fkey_widgets.get(
-            self.pref.get("esm_exch", "DISABLED"), None
-        )
-        self.esm_dict["QRZ"] = self.fkey_widgets.get(
-            self.pref.get("esm_qrz", "DISABLED"), None
-        )
-        self.esm_dict["AGN"] = self.fkey_widgets.get(
-            self.pref.get("esm_agn", "DISABLED"), None
-        )
-        self.esm_dict["HISCALL"] = self.fkey_widgets.get(
-            self.pref.get("esm_hiscall", "DISABLED"), None
-        )
-        self.esm_dict["MYCALL"] = self.fkey_widgets.get(
-            self.pref.get("esm_mycall", "DISABLED"), None
-        )
-        self.esm_dict["QSOB4"] = self.fkey_widgets.get(
-            self.pref.get("esm_qsob4", "DISABLED"), None
-        )
+        self.log_entry.update_esm_dict()
 
         self.update_rtc_xml()
 
-        if self.pref.get("useserver", False) is True:
-            self.server_icon.show()
-            self.server_icon.setPixmap(self.redserver)
-        else:
-            self.server_icon.hide()
+        self.log_entry.set_server_icon(
+            self.pref.get("useserver", False) is True, self.redserver
+        )
 
         if isinstance(self.rotator_window, RotatorWindow):
-            self.rotator_window.set_host_port(
-                host=self.pref.get(
-                    "rotctld_address",
-                    "127.0.0.1",
-                ),
-                port=self.pref.get("rotctld_port", 4533),
-            )
+            self.rotator_window.refresh_config()
+        if isinstance(self.cluster_window, ClusterWindow):
+            self.cluster_window.refresh_config()
 
         # widgets outside the settings window
         sync_vfos = self.pref.get("synchronize_vfos", False)
         self.actionSynchronize_VFOs.setChecked(sync_vfos)
         if self.rig_control is not None:
-            self.rig_control.cat.set_sync_vfos(sync_vfos)
+            self.rig_control.set_sync_vfos(sync_vfos)
 
     def rtc_response(self, response: dict) -> None:
         print(f"{response=}")
@@ -4393,35 +3305,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.pref["cw_macros"] = self.actionCW_Macros.isChecked()
         Preferences.save()
-        self.show_CW_macros()
-
-    def show_CW_macros(self) -> None:
-        """
-        Show/Hide the macro buttons.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-        self.voice_output_available = has_output_device(
-            self.pref.get("sounddevice", "default")
-        )
-        is_phone_mode = self._is_phone_mode()
-        hide_for_missing_audio = is_phone_mode and not self.voice_output_available
-
-        for function_key in self.fkey_widgets.values():
-            function_key.setEnabled(not hide_for_missing_audio)
-
-        if self.pref.get("cw_macros") and not hide_for_missing_audio:
-            self.Button_Row1.show()
-            self.Button_Row2.show()
-        else:
-            self.Button_Row1.hide()
-            self.Button_Row2.hide()
+        self.log_entry.show_CW_macros()
 
     def _is_phone_mode(self) -> bool:
         """Return True when the current operating mode is phone/voice."""
@@ -4448,25 +3332,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.pref["command_buttons"] = self.actionCommand_Buttons_2.isChecked()
         Preferences.save()
-        self.show_command_buttons()
-
-    def show_command_buttons(self) -> None:
-        """
-        Show/Hide the command buttons depending on the preference.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-
-        """
-
-        if self.pref.get("command_buttons", False) is True:
-            self.Command_Buttons.show()
-        else:
-            self.Command_Buttons.hide()
+        self.log_entry.show_command_buttons()
 
     def is_floatable(self, item: str) -> bool:
         """
@@ -4490,136 +3356,6 @@ class MainWindow(QtWidgets.QMainWindow):
         except ValueError:
             return False
         return True
-
-    def entry_field_changed(self) -> None:
-        """Update the live contact status after an exchange box changes."""
-        self._refresh_live_contact_status()
-
-    def callsign_changed(self) -> None:
-        """
-        Called when text in the callsign field has changed.
-        Upper-case it, strip out any spaces, and update the dupe state.
-
-        Commands and lookups run when the operator ends the call with SPACE
-        or leaves the field, see callsign_command() and callsign_commit().
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        None
-        """
-        if self.auto_cq is True:
-            self.stop_cw()
-            self.voice_process.stop_voice()
-        self.get_sn()
-        if self.pref.get("sandpqsy") is True and self.radioButton_sp.isChecked():
-            self.sandpfreq = int(self.radio_state.get("vfoa", 0))
-        text = self.callsign.text()
-        text = text.upper()
-        position = self.callsign.cursorPosition()
-        stripped_text = text.strip().replace(" ", "")
-        self.callsign.setText(stripped_text)
-        self.callsign.setCursorPosition(position)
-
-        cmd = {}
-        cmd["cmd"] = "CALLCHANGED"
-        cmd["call"] = stripped_text
-        if self.bandmap_window:
-            self.bandmap_window.msg_from_main(cmd)
-        if self.log_window:
-            self.log_window.msg_from_main(cmd)
-        if self.check_window:
-            self.check_window.msg_from_main(cmd)
-        if stripped_text:
-            self.check_callsign(stripped_text)
-        else:
-            self._refresh_live_contact_status()
-        if (
-            self.contest
-            and self.use_call_history
-            and hasattr(self.contest, "populate_history_info_line")
-        ):
-            self.contest.populate_history_info_line()
-
-    def callsign_command(self) -> None:
-        """Run the callsign that was just typed, ended by a SPACE.
-
-        The callsign box doubles as a command line: a mode, a frequency, or
-        one of the "OPON"/"ROVE"/"HELP" commands.  An empty box first takes
-        the spot near the VFO.  Anything else is a call, and that just steps
-        into the first exchange field -- looking it up is the focus handler's
-        business, see callsign_commit().
-        """
-        stripped_text = self.callsign.text().upper().strip()
-        if not stripped_text and self.grab_spot():
-            stripped_text = self.callsign.text().upper().strip()
-        if stripped_text in ["CW", "RTTY", "SSB", "FM", "AM", "LSB", "USB"]:
-            self.change_mode(stripped_text)
-            return
-        if stripped_text == "OPON":
-            not1mm.actions.OPON(self)
-            self.clearinputs()
-            return
-        if stripped_text == "ROVE":
-            self.get_rover()
-            self.clearinputs()
-            return
-        if stripped_text == "HELP":
-            self.show_help_dialog()
-            self.clearinputs()
-            return
-        if self.is_floatable(stripped_text):
-            self.change_freq(stripped_text)
-            self.clearinputs()
-            return
-        # Not a command: step into the first exchange field.  The lookup runs
-        # when the callsign loses focus (see entry_focus_out).
-        self.next_field.setFocus()
-
-    def callsign_commit(self) -> None:
-        """Look up the call the operator has left behind in the callsign box.
-
-        Runs on the way out of the field, whether the operator left it with
-        SPACE, TAB or a mouse click, and pre-fills what the contest can from
-        the answer.
-        """
-        text = self.callsign.text().upper()
-        if not text:
-            return
-        cmd = {}
-        cmd["cmd"] = "LOOKUP_CALL"
-        cmd["call"] = text
-        if self.lookup_service:
-            self.lookup_service.msg_from_main(cmd)
-        if self.contest:
-            if self.use_call_history and hasattr(self.contest, "check_call_history"):
-                self.contest.check_call_history()
-                self._refresh_live_contact_status()
-
-    def grab_spot(self) -> bool:
-        """
-        Put the call of the spot near the VFO in the empty callsign field.
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        bool
-        True if the call was put in the field.
-        """
-        # Do not take the CQ marker as a call.
-        if self.spot_near and self.spot_near != "CQ" and not self.callsign.text():
-            cmd = {}
-            cmd["cmd"] = "CHANGECALL"
-            cmd["call"] = self.spot_near
-            self.dockwidget_message(cmd)
-            return True
-        return False
 
     def change_freq(self, stripped_text: str) -> None:
         """
@@ -4645,12 +3381,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
         band = getband(str(vfo))
         band_changed = self.radio_state.get("band", "") != band
-        self.set_band_indicator(band)
+        self.log_entry.set_band_indicator(band)
         self.radio_state["vfoa"] = vfo
         self.radio_state["band"] = band
-        self.contact["Band"] = get_logged_band(str(vfo))
+        self.log_entry.contact["Band"] = self.radio_state["logged_band"]
         self.set_window_title()
-        self.clearinputs()
+        self.log_entry.clearinputs()
         if band_changed:
             self.mark_multiplier_windows_dirty()
 
@@ -4683,16 +3419,16 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.rig_control:
                 if self.rig_control.online:
                     self.rig_control.set_mode(self.rig_control.last_cw_mode)
-                    if self.pref.get("cwtype") == 3 and self.rig_control is not None:
-                        self.cwspeed_spinbox_changed()
+                    if self._radio_cw_type() == "cat" and self.rig_control is not None:
+                        self.log_entry.cwspeed_spinbox_changed()
                         self.rig_control.set_cw_send(True)
             else:
                 self.setmode("CW")
                 self.radio_state["mode"] = "CW"
                 band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                self.set_band_indicator(band)
+                self.log_entry.set_band_indicator(band)
             self.set_window_title()
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.macros.read()
             return
         if mode in (
@@ -4712,9 +3448,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.radio_state["mode"] = "RTTY"
             self.setmode("RTTY")
             band = getband(str(self.radio_state.get("vfoa", "0.0")))
-            self.set_band_indicator(band)
+            self.log_entry.set_band_indicator(band)
             self.set_window_title()
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.macros.read()
             return
         if mode in ("FM", "NFM"):
@@ -4723,9 +3459,9 @@ class MainWindow(QtWidgets.QMainWindow):
                 self.rig_control.set_mode("FM")
             self.setmode("FM")
             band = getband(str(self.radio_state.get("vfoa", "0.0")))
-            self.set_band_indicator(band)
+            self.log_entry.set_band_indicator(band)
             self.set_window_title()
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.macros.read()
             return
         if mode == "SSB":
@@ -4745,9 +3481,9 @@ class MainWindow(QtWidgets.QMainWindow):
             else:
                 self.setmode("SSB")
                 band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                self.set_band_indicator(band)
+                self.log_entry.set_band_indicator(band)
             self.set_window_title()
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.macros.read()
             return
         if mode in ["AM", "FM", "LSB", "USB"]:
@@ -4757,225 +3493,10 @@ class MainWindow(QtWidgets.QMainWindow):
             else:
                 self.setmode(mode)
                 band = getband(str(self.radio_state.get("vfoa", "0.0")))
-                self.set_band_indicator(band)
+                self.log_entry.set_band_indicator(band)
             self.set_window_title()
-            self.clearinputs()
+            self.log_entry.clearinputs()
             self.macros.read()
-
-    @property
-    def is_dupe(self) -> bool:
-        """Whether the call in the entry window is a dupe right now.
-
-        The answer lives in the last :class:`ContactInfo`; the call field, the
-        ESM logic and the logger read it from here.
-        """
-        info = getattr(self, "_contact_info", None)
-        return bool(info.is_dupe) if info is not None else False
-
-    def set_dupe_indicator(self, text: str, stylesheet: str = "") -> None:
-        """Show the dupe/invalid/mult status."""
-        self.dupe_indicator.setText(text)
-        self.dupe_indicator.setStyleSheet(stylesheet)
-        self.callsign.setStyleSheet(stylesheet)
-
-    def _show_contact_status(self, info) -> None:
-        """Paint the status in priority order: invalid, dupe, new mult, blank.
-
-        Invalid and dupe use the alert (red) color here because the operator
-        is about to work a contact that does not count. In the bandmap and
-        cluster window those states use the unobtrusive worked color instead
-        so they do not distract from the more interesting spots.
-        """
-        if info is None or self.spot_colors is None:
-            self.set_dupe_indicator("")
-            return
-
-        colors = self.spot_colors
-        message, style = "", ""
-        if info.is_invalid:
-            message, style = "Invalid", f"color: {colors.alert.name()};"
-        elif info.is_dupe:
-            message, style = "Dupe", f"color: {colors.alert.name()};"
-        else:
-            new_mults = [str(mult.value) for mult in info.mults if mult.is_new]
-            if new_mults:
-                if len(new_mults) >= 3:
-                    prefix, style = (
-                        "Triple Mult",
-                        f"color: {colors.mult3.name()};",
-                    )
-                elif len(new_mults) == 2:
-                    prefix, style = (
-                        "Double Mult",
-                        f"color: {colors.mult2.name()};",
-                    )
-                else:
-                    prefix, style = "New Mult", f"color: {colors.mult1.name()};"
-                message = f"{prefix}: {', '.join(new_mults)}"
-        self.set_dupe_indicator(info.reason or message, style)
-
-    def _entry_contact_snapshot(self, callsign: str) -> dict:
-        """A contact dict projected from the current entry window."""
-        empty = getattr(getattr(self, "database", None), "empty_contact", None)
-        snapshot = dict(empty) if isinstance(empty, dict) else {}
-        radio = getattr(self, "radio_state", None) or {}
-        try:
-            vfo = float(radio.get("vfoa", 0.0) or 0.0)
-        except (TypeError, ValueError):
-            vfo = 0.0
-        freq = round(vfo / 1000, 2)
-        station = getattr(self, "station", None) or {}
-        pref = getattr(self, "pref", None) or {}
-        is_run = False
-        button = getattr(self, "radioButton_run", None)
-        if button is not None:
-            checker = getattr(button, "isChecked", None)
-            if callable(checker):
-                result = checker()
-                is_run = result if isinstance(result, bool) else False
-        snapshot.update(
-            {
-                "TS": datetime.datetime.now(datetime.UTC).isoformat(" ")[:19],
-                "Call": callsign,
-                "Freq": freq,
-                "QSXFreq": freq,
-                "Band": float(get_logged_band(str(vfo))),
-                "Mode": radio.get("mode", ""),
-                "StationPrefix": station.get("Call", ""),
-                "Operator": pref.get("current_op", ""),
-                "ContestNR": pref.get("contest", "0"),
-                "IsRunQSO": is_run,
-                "RoverLocation": getattr(self, "RoverLocation", "") or "",
-            }
-        )
-        contest = getattr(self, "contest", None)
-        if contest is None:
-            contact_info.fill_country_facts(self, callsign, snapshot, "CQ")
-            return snapshot
-        snapshot["ContestName"] = contest.cabrillo_name
-        contact_info.fill_country_facts(self, callsign, snapshot, contest.ZoneType)
-        contest.set_contact_vars(snapshot, self.fields)
-        contest.fill_fixed_sent_exchange(snapshot, self.fields)
-        contest.prepare_contact(snapshot)
-        return snapshot
-
-    def _live_contact_info(self, callsign: str) -> contact_info.ContactInfo:
-        """ContactInfo built from the current callsign and exchange boxes."""
-        snapshot = self._entry_contact_snapshot(callsign)
-        return contact_info.build(
-            self,
-            self.contest,
-            callsign,
-            contact=snapshot,
-        )
-
-    def _refresh_live_contact_status(self) -> None:
-        """Recompute the contact status after an exchange-box keystroke."""
-        callsign = self.callsign.text().strip()
-        if not callsign:
-            self._contact_info = None
-            self._entry_prefill = ({}, frozenset())
-            self._show_contact_status(None)
-            return
-        self._contact_info = self._live_contact_info(callsign)
-        self._show_contact_status(self._contact_info)
-
-    def check_callsign(self, callsign: str) -> None:
-        """
-        Check callsign as it's being entered in the big_cty index.
-
-        Everything about the call comes from the contest's contact_info():
-        where it is (the country, the zones, a bearing), whether it is a dupe,
-        whether it is valid, and whether it is a new multiplier.  With no
-        contest loaded there is still the country and the bearing.
-
-        Parameters
-        ----------
-        callsign : str
-        Callsign to check.
-
-        Returns
-        -------
-        None
-        """
-
-        band = float(get_logged_band(str(self.radio_state.get("vfoa", 0.0))))
-        mode = self.radio_state.get("mode", "")
-        prefill, mismatched = contact_info.recall_prefill(
-            self,
-            self.contest,
-            callsign,
-            band=band,
-            mode=mode,
-        )
-        self._entry_prefill = (prefill, mismatched)
-        self.fields.apply_prefill(prefill, mismatched)
-        info = self._live_contact_info(callsign)
-        self._contact_info = info
-
-        self.contact["CountryPrefix"] = info.prefix
-        self.contact["ZN"] = info.zone
-        self.contact["Continent"] = info.continent
-
-        if info.prefix:
-            self.dx_entity.setText(
-                f"{info.prefix}: {info.continent}/{info.entity} "
-                f"cq:{info.cq_zone} itu:{info.itu_zone}"
-            )
-        else:
-            self.dx_entity.setText("")
-
-        if (
-            self.dxcc_window or self.zone_window or self.multiplier_window
-        ) and self.contest is not None:
-            mults = {}
-            for (slot, _name, _key, _per), mult in zip(
-                self.contest.multiplier_slots(), info.mults
-            ):
-                mults[str(slot)] = "" if mult.value is None else str(mult.value)
-            cmd = {
-                "cmd": "SCROLLTOMULT",
-                "mults": mults,
-                "dxcc": "" if info.prefix is None else str(info.prefix),
-                "cq": "" if info.cq_zone is None else str(info.cq_zone),
-                "itu": "" if info.itu_zone is None else str(info.itu_zone),
-            }
-            if self.dxcc_window:
-                self.dxcc_window.msg_from_main(cmd)
-            if self.zone_window:
-                self.zone_window.msg_from_main(cmd)
-            if self.multiplier_window:
-                self.multiplier_window.msg_from_main(cmd)
-
-        if info.beam is not None and info.distance is not None:
-            self.heading_distance.setText(
-                f"Regional Hdg {info.beam}° LP {reciprocal(info.beam)}° / "
-                f"distance {int(info.distance * 0.621371)}mi {info.distance}km"
-            )
-            if self.rotator_window is not None:
-                self.rotator_window.set_requested_azimuth(float(info.beam))
-        else:
-            self.heading_distance.setText("")
-
-        if (
-            self.pref.get("useserver", False) is True
-            and self.contest_settings.get("OperatorCategory", "") in ("MULTI-OP")
-            and self.contest_settings.get("TransmitterCategory", "")
-            not in ("ONE", "SWL")
-        ):
-            cmd = {}
-            cmd["cmd"] = "ISDUPE"
-            cmd["Operator"] = self.pref.get("current_op", "")
-            cmd["NetBiosName"] = socket.gethostname()
-            cmd["Call"] = callsign
-            cmd["Band"] = band
-            cmd["Mode"] = mode
-            try:
-                self.server_channel.send_as_json(cmd)
-            except OSError as err:
-                logger.warning("%s", err)
-
-        self._show_contact_status(info)
 
     def setmode(self, mode: str) -> None:
         """Call when the mode changes."""
@@ -4983,31 +3504,34 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.current_mode != "CW":
                 self.current_mode = "CW"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
-                    self.set_rst("599")
+                    self.log_entry.set_rst("599")
                     self.macros.read()
                     if (
                         self.contest.name == "ICWC Medium Speed Test"
-                        and self.callsign.text()
+                        and self.log_entry.callsign.text()
                     ):
-                        self.check_callsign(self.callsign.text())
-                self.show_CW_macros()
+                        self.log_entry.check_callsign(self.log_entry.callsign.text())
+                self.log_entry.show_CW_macros()
+                self.log_entry.configure_band_modes()
             return
 
         if mode in ("FM", "NFM"):
             if self.current_mode != "FM":
                 self.current_mode = "FM"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
-                    self.set_rst("59")
+                    self.log_entry.set_rst("59")
                 self.macros.read()
-                self.show_CW_macros()
+                self.log_entry.show_CW_macros()
+                self.log_entry.configure_band_modes()
             return
         if mode in ("LSB", "USB", "SSB", "AM"):
             if self.current_mode != "SSB":
                 self.current_mode = "SSB"
                 if self.contest and self.contest.name != "QSO_PARTY_SN":
-                    self.set_rst("59")
+                    self.log_entry.set_rst("59")
                 self.macros.read()
-                self.show_CW_macros()
+                self.log_entry.show_CW_macros()
+                self.log_entry.configure_band_modes()
             return
 
         if (
@@ -5031,9 +3555,10 @@ class MainWindow(QtWidgets.QMainWindow):
         ):
             self.current_mode = "RTTY"
             if self.contest and self.contest.name != "QSO_PARTY_SN":
-                self.set_rst("599")
+                self.log_entry.set_rst("599")
             self.macros.read()
-            self.show_CW_macros()
+            self.log_entry.show_CW_macros()
+            self.log_entry.configure_band_modes()
 
     # TODO
     def get_rover(self) -> None:
@@ -5080,93 +3605,105 @@ class MainWindow(QtWidgets.QMainWindow):
                         logger.debug("Destination: %s", str(destination_file))
                         destination_file.write_bytes(child.read_bytes())
 
-    def poll_radio(self, the_dict: dict) -> None:
-        """
-        Gets called by thread worker radio.py
-        Passing in a dictionary object with the
-        vfo freq, mode, bandwidth, and online state of the radio.
-        """
-        # This section has nothing to do with polling the radio
-        # It's here because it gets called often enough to be useful.
-        if self.auto_cq is True:
-            now = datetime.datetime.now(tz=datetime.UTC)
-            total_duration = self.auto_cq_time - self.auto_cq_then
-            elapsed_duration = now - self.auto_cq_then
-            if total_duration.total_seconds() > 0:
-                percentage_complete = int(
-                    (elapsed_duration.total_seconds() / total_duration.total_seconds())
-                    * 100
-                )
-                percentage_complete = min(100, percentage_complete)
-                self.cwprogressBar.setValue(100 - percentage_complete)
+    def _radio_housekeeping(self) -> None:
+        """Periodic UI work that does not depend on VFO state changing."""
+        now = datetime.datetime.now(tz=datetime.UTC)
+        self.log_entry.radio_housekeeping(now)
+        if now > self.server_seen:
+            self.log_entry.set_server_icon_pixmap(self.redserver)
+        self._send_bandmap_state()
 
-            if now > self.auto_cq_time:
-                self.auto_cq_then = now
-                self.auto_cq_time = now + datetime.timedelta(
-                    milliseconds=self.auto_cq_delay
-                )
-                self.process_function_key(self.F1)
-            if now > self.server_seen:
-                self.server_icon.setPixmap(self.redserver)
+    def _send_bandmap_state(self) -> None:
+        """Compatibility update for the bandmap until it consumes VFO signals."""
+        if not self.bandmap_window:
+            return
+        vfo = self._active_vfo()
+        if vfo is None or vfo.freq <= 0:
+            return
+        self.bandmap_window.msg_from_main(
+            {
+                "cmd": "RADIO_STATE",
+                "band": vfo.band,
+                "vfoa": str(vfo.freq),
+                "mode": vfo.mode,
+                "bw": str(vfo.bw),
+            }
+        )
 
-        # The following pertains to radio polling.
-        logger.debug(f"{the_dict=}")
-        info_dirty = False
-        vfo = the_dict.get("vfoa", "")
-        mode = the_dict.get("mode", "")
-        bw = the_dict.get("bw", "")
-        if bw == "NONE":
-            bw = "0"
-        online = the_dict.get("online", False)
+    def _update_radio_icon(self, vfo) -> None:
+        if self.rig_control is None:
+            return
         if self.rig_control.interface == "fake":
             self.set_radio_icon(0)
-        elif online is False:
+        elif not vfo.is_online:
             self.set_radio_icon(1)
         else:
             self.set_radio_icon(2)
 
-        if vfo == "":
+    def _unbind_active_vfo(self) -> None:
+        vfo = self._bound_vfo
+        if vfo is None:
             return
-        if self.radio_state.get("vfoa") != vfo:
-            info_dirty = True
-            self.radio_state["vfoa"] = vfo
-            if (
-                self.pref.get("sandpqsy") is True
-                and self.radioButton_sp.isChecked()
-                and max(int(vfo), self.sandpfreq) - min(int(vfo), self.sandpfreq) > 500
-            ):
-                self.clearinputs()
-            if (
-                self.pref.get("run_to_sp_on_qsy", False) is True
-                and self.radioButton_run.isChecked()
-                and self.cq_freq
-                and abs(int(vfo) - self.cq_freq) > 500
-            ):
-                self.set_running(False)
-        band = getband(str(vfo))
-        band_changed = self.radio_state.get("band", "") != band
-        self.radio_state["band"] = band
-        self.contact["Band"] = get_logged_band(str(vfo))
-        self.set_band_indicator(band)
-        if band_changed:
-            self.mark_multiplier_windows_dirty()
+        for signal, slot in (
+            (vfo.freq_change, self._on_active_vfo_freq_change),
+            (vfo.band_change, self._on_active_vfo_band_change),
+            (vfo.mode_change, self._on_active_vfo_mode_change),
+            (vfo.bw_change, self._on_active_vfo_bw_change),
+            (vfo.online, self._on_active_vfo_online),
+        ):
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                ...
+        self._bound_vfo = None
 
-        if self.radio_state.get("mode") != mode:
-            info_dirty = True
-            if "set_freq:" not in mode and not mode.isnumeric():
-                self.radio_state["mode"] = mode
+    def _bind_active_vfo(self, vfo) -> None:
+        self._bound_vfo = vfo
+        vfo.freq_change.connect(self._on_active_vfo_freq_change)
+        vfo.band_change.connect(self._on_active_vfo_band_change)
+        vfo.mode_change.connect(self._on_active_vfo_mode_change)
+        vfo.bw_change.connect(self._on_active_vfo_bw_change)
+        vfo.online.connect(self._on_active_vfo_online)
 
-        if self.radio_state.get("bw") != bw:
-            info_dirty = True
-            self.radio_state["bw"] = bw
+    def _on_vfos_changed(self) -> None:
+        if self.rig_control is not None:
+            self.vfo = self.rig_control.vfos
+        self._update_vfo_label(self._active_vfo())
 
+    def _on_active_vfo_changed(self, _old, new) -> None:
+        self._unbind_active_vfo()
+        if new is None:
+            self._update_vfo_label(None)
+            return
+        self._bind_active_vfo(new)
+        self._refresh_from_active_vfo(new)
+
+    def _refresh_from_active_vfo(self, vfo) -> None:
+        """Project a newly selected VFO without treating selection as a QSY."""
+        if vfo.mode:
+            self._apply_vfo_mode(vfo.mode)
+        if vfo.freq > 0:
+            self.log_entry.contact["Band"] = vfo.logged_band
+            self.update_band_memory(
+                self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band
+            )
+        self._active_vfo_band = vfo.band
+        self.log_entry.set_band_indicator(vfo.band)
+        self._update_radio_icon(vfo)
+        self._update_vfo_label(vfo)
+        if vfo.freq > 0 or vfo.mode:
+            self._publish_active_vfo(vfo)
+
+    def _apply_vfo_mode(self, mode: str) -> None:
+        if not mode or "set_freq:" in mode or mode.isnumeric():
+            return
         if mode in ("CW", "CW-U", "CW-L", "CWR"):
             self.setmode(mode)
-        if mode in ("FM", "NFM"):
+        elif mode in ("FM", "NFM"):
             self.setmode("FM")
-        if mode in ("LSB", "USB", "AM"):
+        elif mode in ("LSB", "USB", "AM"):
             self.setmode("SSB")
-        if mode in (
+        elif mode in (
             "RTTY",
             "RTTY-R",
             "LSB-D",
@@ -5184,51 +3721,103 @@ class MainWindow(QtWidgets.QMainWindow):
         ):
             self.setmode("RTTY")
 
-        self.update_band_memory("vfoa", vfo)
-
-        if self.bandmap_window:
-            cmd = {}
-            cmd["cmd"] = "RADIO_STATE"
-            cmd["band"] = band
-            cmd["vfoa"] = vfo
-            cmd["mode"] = mode
-            cmd["bw"] = bw
-            self.bandmap_window.msg_from_main(cmd)
-        if info_dirty:
-            try:
-                logger.debug("VFO: %s  MODE: %s BW: %s", vfo, mode, bw)
-                self.set_window_title()
-                # cmd = {}
-                # cmd["cmd"] = "RADIO_STATE"
-                # cmd["band"] = band
-                # cmd["vfoa"] = vfo
-                # cmd["mode"] = mode
-                # cmd["bw"] = bw
-                # if self.bandmap_window:
-                #     self.bandmap_window.msg_from_main(cmd)
-                if self.n1mm:
-                    self.n1mm.radio_info["Freq"] = vfo[:-1]
-                    self.n1mm.radio_info["TXFreq"] = vfo[:-1]
-                    self.n1mm.radio_info["Mode"] = mode
-                    self.n1mm.radio_info["OpCall"] = self.pref.get("current_op", "")
-                    self.n1mm.radio_info["IsRunning"] = str(
-                        self.pref.get("run_state", False)
+    def _publish_active_vfo(self, vfo) -> None:
+        """Update titles, N1MM, server state and the bandmap compatibility path."""
+        try:
+            logger.debug(
+                "VFO %s: %s  MODE: %s BW: %s",
+                vfo.id,
+                vfo.freq,
+                vfo.mode,
+                vfo.bw,
+            )
+            self._update_vfo_label(vfo)
+            self.set_window_title()
+            if self.n1mm:
+                freq = str(vfo.freq)
+                self.n1mm.radio_info["Freq"] = freq[:-1]
+                self.n1mm.radio_info["TXFreq"] = freq[:-1]
+                self.n1mm.radio_info["Mode"] = vfo.mode
+                self.n1mm.radio_info["OpCall"] = self.pref.get("current_op", "")
+                self.n1mm.radio_info["IsRunning"] = str(self.log_entry.run_state)
+                if self.n1mm.send_radio_packets:
+                    self.n1mm.send_radio()
+            if self.pref.get("useserver", False) is True:
+                try:
+                    self.server_channel.send_as_json(
+                        {
+                            "cmd": "STATION_STATE",
+                            "Band": vfo.band,
+                            "Mode": vfo.mode,
+                            "NetBiosName": socket.gethostname(),
+                            "Operator": self.pref.get("current_op", ""),
+                        }
                     )
-                    if self.n1mm.send_radio_packets:
-                        self.n1mm.send_radio()
-                if self.pref.get("useserver", False) is True:
-                    cmd = {}
-                    cmd["cmd"] = "STATION_STATE"
-                    cmd["Band"] = band
-                    cmd["Mode"] = mode
-                    cmd["NetBiosName"] = socket.gethostname()
-                    cmd["Operator"] = self.pref.get("current_op", "")
-                    try:
-                        self.server_channel.send_as_json(cmd)
-                    except OSError as err:
-                        logger.warning("%s", err)
-            except TypeError as err:
-                logger.debug(f"{err=} {vfo=} {the_dict=}")
+                except OSError as err:
+                    logger.warning("%s", err)
+            self._send_bandmap_state()
+        except TypeError as err:
+            logger.debug("%s", err)
+
+    def _on_active_vfo_freq_change(self, freq: int) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        if (
+            self.pref.get("sandpqsy") is True
+            and not self.log_entry.run_state
+            and max(int(freq), self.log_entry.sandpfreq)
+            - min(int(freq), self.log_entry.sandpfreq)
+            > 500
+        ):
+            self.log_entry.clearinputs()
+        if (
+            self.pref.get("run_to_sp_on_qsy", False) is True
+            and self.log_entry.run_state
+            and self.cq_freq
+            and abs(int(freq) - self.cq_freq) > 500
+        ):
+            self.log_entry.set_running(False)
+        self.log_entry.contact["Band"] = vfo.logged_band
+        self.log_entry.set_band_indicator(vfo.band)
+        self._update_vfo_label(vfo)
+        self.update_band_memory(self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band)
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_band_change(self, band: str) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        if self._active_vfo_band != band:
+            self._active_vfo_band = band
+            self.log_entry.set_band_indicator(band)
+            self.mark_multiplier_windows_dirty()
+
+    def _on_active_vfo_mode_change(self, mode: str) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._apply_vfo_mode(mode)
+        self.log_entry.set_band_indicator(vfo.band)
+        self._update_vfo_label(vfo)
+        if vfo.freq > 0:
+            self.update_band_memory(
+                self._vfo_memory_key(vfo), str(vfo.freq), band=vfo.band
+            )
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_bw_change(self, _bw: int) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._publish_active_vfo(vfo)
+
+    def _on_active_vfo_online(self, _online: bool) -> None:
+        vfo = self._active_vfo()
+        if vfo is None or vfo is not self._bound_vfo:
+            return
+        self._update_radio_icon(vfo)
+        self._update_vfo_label(vfo)
 
     def setup_language_menu(self) -> None:
         """Populate the Language menu with one checkable action per language."""
@@ -5255,6 +3844,7 @@ class MainWindow(QtWidgets.QMainWindow):
         Preferences.save()
         install_language(app, code)
         retranslate_all()
+        self.log_entry_window.retranslate()
         self.macros.read()
         self.retranslate_contest_labels()
         for key, action in self.language_actions.items():
@@ -5271,7 +3861,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if contest is None or not hasattr(contest, "interface"):
             return
         try:
-            contest.interface()
+            contest.interface(self.log_entry)
         except AttributeError as exc:
             logger.warning("Could not re-apply plugin interface: %s", exc)
 
@@ -5442,7 +4032,7 @@ def run() -> None:
     # families = load_fonts_from_dir(os.fspath(fsutils.APP_DATA_PATH))
     # logger.info(f"font families {families}")
     window = MainWindow()
-    window.callsign.setFocus()
+    window.log_entry.callsign.setFocus()
     window.show()
     wait_for_expose(window)
 

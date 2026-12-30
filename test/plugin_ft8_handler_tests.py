@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from contest_harness import EntryFacade
 from not1mm.lib.contact_info import ContactInfo
 from not1mm.lib.contest import load_contest
 
@@ -80,6 +81,7 @@ class FakeMainWindow:
         self.is_dupe = 0
         self.database = FakeDatabase()
         self.saved = None
+        self.entry = EntryFacade(self)
         self.contest = load_contest(contest_name, self)
         declared = {box.spec.name for box in self.contest.entry_boxes()}
         for name in list(vars(self.fields)):
@@ -88,8 +90,8 @@ class FakeMainWindow:
 
     def save_contact(self):
         """Mimic the part of the real save_contact() the plugins rely on."""
-        self.contest.set_contact_vars(self.contact, self.fields)
-        self.contest.fill_fixed_sent_exchange(self.contact, self.fields)
+        self.contest.set_contact_vars(self.contact, self.entry)
+        self.contest.fill_fixed_sent_exchange(self.contact, self.entry)
         info = ContactInfo(
             call=self.contact.get("Call", ""),
             mults=self.contest.contact_mults(self.contact),
@@ -102,7 +104,7 @@ class FakeMainWindow:
 def log_packet(contest_name, **fields):
     """Feed one ADIF packet to the plugin and return the stored contact."""
     window = FakeMainWindow(contest_name)
-    window.contest.ft8_handler({**BASE_PACKET, **fields})
+    window.contest.ft8_handler(window.entry, {**BASE_PACKET, **fields})
     return window.saved
 
 
@@ -221,13 +223,13 @@ def test_cwo_does_not_leak_previous_exchange():
     """A partial packet must not reuse the exchange left over from the last QSO."""
     window = FakeMainWindow("cwo")
     window.contest.ft8_handler(
-        {**BASE_PACKET, "NAME": "BOB", "SRX": "1234", "STX": "5678"}
+        window.entry, {**BASE_PACKET, "NAME": "BOB", "SRX": "1234", "STX": "5678"}
     )
     assert window.saved["Name"] == "BOB"
     assert window.saved["NR"] == "1234"
 
     window.contest.ft8_handler(
-        {**BASE_PACKET, "CALL": "K6GTE", "NAME": "MIKE", "STX": "5679"}
+        window.entry, {**BASE_PACKET, "CALL": "K6GTE", "NAME": "MIKE", "STX": "5679"}
     )
     assert window.other_2.text() == ""
     assert window.saved["Call"] == "K6GTE"
@@ -247,3 +249,76 @@ def test_mst_srx_string_number_first():
     contact = log_packet("icwc_mst", SRX_STRING="1234 BOB", STX="5678")
     assert contact["Name"] == "BOB"
     assert contact["NR"] == "1234"
+
+
+def test_every_ft8_handler_takes_entry_and_avoids_parent_proxies():
+    import ast
+
+    from contest_harness import ENTRY_PROXY_NAMES
+    from not1mm.lib.contest import PLUGIN_PATH
+
+    for path in sorted(PLUGIN_PATH.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.FunctionDef) and node.name == "ft8_handler"):
+                continue
+            args = [arg.arg for arg in node.args.args]
+            assert args[0:2] == ["self", "entry"], path.name
+            assert len(args) == 3, path.name
+            for attr in ast.walk(node):
+                if not (
+                    isinstance(attr, ast.Attribute) and attr.attr in ENTRY_PROXY_NAMES
+                ):
+                    continue
+                receiver = attr.value
+                is_parent = isinstance(receiver, ast.Name) and receiver.id == "parent"
+                is_self_parent = (
+                    isinstance(receiver, ast.Attribute)
+                    and receiver.attr == "parent"
+                    and isinstance(receiver.value, ast.Name)
+                    and receiver.value.id == "self"
+                )
+                assert not (is_parent or is_self_parent), (path.name, attr.attr)
+
+
+def test_ft8_handler_writes_to_the_passed_entry():
+    contest = load_contest("cwt", SimpleNamespace())
+    entry = SimpleNamespace(
+        callsign=FakeLineEdit(),
+        fields=SimpleNamespace(
+            NameText=FakeLineEdit(),
+            RcvNrText=FakeLineEdit(),
+            SntNrText=FakeLineEdit(),
+        ),
+        contact={},
+        saved=[],
+    )
+    entry.save_contact = lambda: entry.saved.append(dict(entry.contact))
+
+    contest.ft8_handler(
+        entry,
+        {**BASE_PACKET, "NAME": "BOB", "SRX_STRING": "1234", "STX": "5678"},
+    )
+
+    assert entry.callsign.text() == "DL2DSL"
+    assert entry.saved[0]["Name"] == "BOB"
+    assert entry.saved[0]["NR"] == "BOB 1234"
+
+
+def test_mainwindow_ft8_wrapper_passes_the_current_entry():
+    from not1mm.__main__ import MainWindow
+
+    entry = object()
+    packet = {"CALL": "W1AW"}
+    calls = []
+    contest = SimpleNamespace(
+        SupportsFT8=True,
+        ft8_handler=lambda passed_entry, passed_packet: calls.append(
+            (passed_entry, passed_packet)
+        ),
+    )
+    host = SimpleNamespace(log_entry=entry, contest=contest)
+
+    MainWindow.ft8_handler(host, packet)
+
+    assert calls == [(entry, packet)]

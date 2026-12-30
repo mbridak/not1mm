@@ -16,6 +16,7 @@ from not1mm.lib.contact_info import ContactInfo
 from not1mm.lib.contest import load_contest
 from not1mm.lib.database import DataBase
 from not1mm.plugins import na_sprint_cw
+from contest_harness import EntryFacade
 
 CTY = json.loads(
     (Path(not1mm.__file__).parent / "data" / "cty.json").read_text(encoding="utf-8")
@@ -81,6 +82,7 @@ class Harness:
         self.pref = {"run_state": False}
         self.serial = 0
         self.ts = datetime.datetime(2026, 9, 13, 0, 0, 0)
+        self.entry = EntryFacade(self)
         self.plugin = self.contest = load_contest(plugin, self)
 
     def log(self, call, exch, band="14.0", freq=14040.0, run=False):
@@ -113,7 +115,7 @@ class Harness:
                 "ID": uuid.uuid4().hex,
             }
         )
-        self.plugin.set_contact_vars(self.contact, self.fields)
+        self.plugin.set_contact_vars(self.contact, self.entry)
         info = ContactInfo(
             call=self.contact.get("Call", ""),
             mults=self.plugin.contact_mults(self.contact),
@@ -121,7 +123,7 @@ class Harness:
         self.plugin.mark_multipliers(self.contact, info)
         self.contact["Points"] = 0 if self.is_dupe else self.plugin.points(self.contact)
         self.database.log_contact(self.contact)
-        self.plugin.after_log_contact(self.contact)
+        self.plugin.after_log_contact(self.contact, self.entry)
         return dict(self.contact)
 
 
@@ -258,15 +260,18 @@ def test_recalculate_matches_live(h):
 
 
 def test_qsy_rule(h):
-    h.plugin._after_log(True, 14040.0)
+    runs = []
+    h.set_running = runs.append
+    h.plugin._after_log(True, 14040.0, h.entry)
     h.radio_state["vfoa"] = 14040500  # moved only 0.5 kHz
     assert h.plugin.qsy_needed()
     h.radio_state["vfoa"] = 14041000  # moved 1 kHz
     assert not h.plugin.qsy_needed()
     # an S&P QSO means we now own that frequency
-    h.plugin._after_log(False, 14041.0)
+    h.plugin._after_log(False, 14041.0, h.entry)
     h.radio_state["vfoa"] = 14041000
     assert not h.plugin.qsy_needed()
+    assert runs == [False, True]
 
 
 def test_cabrillo(h, tmp_path):
@@ -304,7 +309,7 @@ def test_rtty_udp_adif(tmp_path):
     saved = {}
 
     def save_contact():
-        h.plugin.set_contact_vars(h.contact, h.fields)
+        h.plugin.set_contact_vars(h.contact, h.entry)
         info = ContactInfo(
             call=h.contact.get("Call", ""),
             mults=h.plugin.contact_mults(h.contact),
@@ -314,6 +319,7 @@ def test_rtty_udp_adif(tmp_path):
 
     h.save_contact = save_contact
     h.plugin.ft8_handler(
+        h.entry,
         {
             "CALL": "N6TR",
             "MODE": "RTTY",
@@ -322,7 +328,7 @@ def test_rtty_udp_adif(tmp_path):
             "STATE": "NC",
             "SRX": "154",
             "STX": "12",
-        }
+        },
     )
     assert (saved["Call"], saved["NR"], saved["Name"], saved["Sect"]) == (
         "N6TR",

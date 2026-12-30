@@ -117,7 +117,7 @@ Please make sure you set the Mode to RTTY Above."""
             )
         return super().mult_sql(slot)
 
-    def prefill_contact(self, call, band=None, mode=None, fields=None):
+    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the recalled zone and, for W/VE, the QTH in their boxes.
 
         N1MM's zone box is ``Exchange1Text`` and the QTH box is ``SectText``,
@@ -141,16 +141,16 @@ Please make sure you set the Mode to RTTY Above."""
             "SectText": qth,
         }
 
-    def set_contact_vars(self, contact, fields):
+    def set_contact_vars(self, contact, entry):
         """The reports, the zone, the state/VE area and the sent exchange.
 
         A station outside W/VE has no QTH, so ``Exchange1`` stays blank; the
         Cabrillo line writes the ``DX`` placeholder the sponsor wants.
         """
-        contact["SNT"] = fields.SNTText.text()
-        contact["RCV"] = fields.RCVText.text()
-        contact["ZN"] = fields.Exchange1Text.text()
-        contact["Exchange1"] = fields.SectText.text().strip()
+        contact["SNT"] = entry.fields.SNTText.text()
+        contact["RCV"] = entry.fields.RCVText.text()
+        contact["ZN"] = entry.fields.Exchange1Text.text()
+        contact["Exchange1"] = entry.fields.SectText.text().strip()
 
     def sent_exchange(self, contact=None) -> str:
         """The CQ WW RTTY Cabrillo sent exchange: zone plus QTH or DX."""
@@ -186,29 +186,26 @@ Please make sure you set the Mode to RTTY Above."""
             f"{str(exchange1).ljust(2)}"
         )
 
-    def ft8_handler(self, the_packet: dict):
+    def ft8_handler(self, entry, the_packet: dict):
         """Log an FT8 packet as a contact, as the module's handler did."""
-        parent = self.parent
         logger.debug(f"{the_packet=}")
-        parent.callsign.setText(the_packet.get("CALL"))
-        parent.contact["Call"] = the_packet.get("CALL", "")
-        parent.contact["SNT"] = parent.fields.SNTText.text()
-        parent.contact["RCV"] = parent.fields.RCVText.text()
-        parent.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip().upper()
-        parent.contact["ZN"] = the_packet.get("CQZ", "")
-        parent.contact["Mode"] = the_packet.get("MODE", "ERR")
-        parent.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
-        parent.contact["QSXFreq"] = round(
-            float(the_packet.get("FREQ", "0.0")) * 1000, 2
-        )
-        parent.contact["Band"] = get_logged_band(
+        entry.callsign.setText(the_packet.get("CALL"))
+        entry.contact["Call"] = the_packet.get("CALL", "")
+        entry.contact["SNT"] = entry.fields.SNTText.text()
+        entry.contact["RCV"] = entry.fields.RCVText.text()
+        entry.contact["Exchange1"] = f"{the_packet.get('STATE', '')}".strip().upper()
+        entry.contact["ZN"] = the_packet.get("CQZ", "")
+        entry.contact["Mode"] = the_packet.get("MODE", "ERR")
+        entry.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["QSXFreq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
+        entry.contact["Band"] = get_logged_band(
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
-        parent.fields.Exchange1Text.setText(str(the_packet.get("CQZ", "ERR")))
-        parent.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip().upper())
-        parent.save_contact()
+        entry.fields.Exchange1Text.setText(str(the_packet.get("CQZ", "ERR")))
+        entry.fields.SectText.setText(f"{the_packet.get('STATE', '')}".strip().upper())
+        entry.save_contact()
 
-    def process_esm(self, new_focused_widget=None, with_enter=False):
+    def process_esm(self, entry, new_focused_widget=None, with_enter=False):
         """ESM state machine: the zone and, inside North America, the QTH.
 
         The RTTY macros go to fldigi as one string, and a W/VE station has to
@@ -216,127 +213,114 @@ Please make sure you set the Mode to RTTY Above."""
         """
         parent = self.parent
         if new_focused_widget is not None:
-            parent.current_widget_object = new_focused_widget
-        focused = getattr(parent, "current_widget_object", None)
+            entry.current_widget_object = new_focused_widget
+        focused = getattr(entry, "current_widget_object", None)
 
-        for a_button in (
-            parent.F1,
-            parent.F2,
-            parent.F3,
-            parent.F4,
-            parent.F5,
-            parent.F6,
-            parent.F7,
-            parent.F8,
-            parent.F9,
-            parent.F10,
-            parent.F11,
-            parent.F12,
-        ):
-            parent.restore_button_color(a_button)
+        for a_button in entry.fkey_widgets.values():
+            entry.restore_button_color(a_button)
 
         buttons_to_send = []
         if parent.pref.get("run_state"):
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) < 3:
-                    parent.make_button_green(parent.esm_dict["CQ"])
-                    buttons_to_send.append(parent.esm_dict["CQ"])
-                    parent.esm_call_sent = ""
-                elif len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["HISCALL"])
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["HISCALL"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) < 3:
+                    entry.make_button_green(entry.esm_dict["CQ"])
+                    buttons_to_send.append(entry.esm_dict["CQ"])
+                    entry.esm_call_sent = ""
+                elif len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["HISCALL"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["HISCALL"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
 
-            elif focused in (parent.fields.Exchange1Text, parent.fields.SectText):
+            elif focused in (entry.fields.Exchange1Text, entry.fields.SectText):
                 # Only a continental USA or Canadian station sends a QTH;
                 # Alaska, Hawaii and the rest of North America send only the
                 # zone.
-                sends_qth = parent.contact.get("CountryPrefix", "") in ("K", "VE")
-                needs_qth = sends_qth and parent.fields.SectText.text() == ""
-                if needs_qth or parent.fields.Exchange1Text.text() == "":
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
-                elif parent.fields.Exchange1Text.text().isnumeric() and (
-                    parent.fields.SectText.text().isalpha() or not sends_qth
+                sends_qth = entry.contact.get("CountryPrefix", "") in ("K", "VE")
+                needs_qth = sends_qth and entry.fields.SectText.text() == ""
+                if needs_qth or entry.fields.Exchange1Text.text() == "":
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
+                elif entry.fields.Exchange1Text.text().isnumeric() and (
+                    entry.fields.SectText.text().isalpha() or not sends_qth
                 ):
-                    self._resend_corrected_call(buttons_to_send)
-                    parent.make_button_green(parent.esm_dict["QRZ"])
-                    buttons_to_send.append(parent.esm_dict["QRZ"])
+                    self._resend_corrected_call(entry, buttons_to_send)
+                    entry.make_button_green(entry.esm_dict["QRZ"])
+                    buttons_to_send.append(entry.esm_dict["QRZ"])
                     buttons_to_send.append("LOGIT")
                 else:
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
 
             if with_enter is True and bool(len(buttons_to_send)):
                 sendstring = ""
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
-                            parent.esm_call_sent = ""
+                            entry.save_contact()
+                            entry.esm_call_sent = ""
                             continue
-                        if button == parent.esm_dict.get("HISCALL"):
-                            parent.esm_call_sent = parent.callsign.text()
+                        if button == entry.esm_dict.get("HISCALL"):
+                            entry.esm_call_sent = entry.callsign.text()
                         sendstring = (
-                            f"{sendstring}{parent.process_macro(button.toolTip())} "
+                            f"{sendstring}{entry.process_macro(button.toolTip())} "
                         )
                 parent.fldigi_util.send_string(sendstring)
         else:
-            if focused is parent.callsign:
-                if len(parent.callsign.text()) > 2:
-                    parent.make_button_green(parent.esm_dict["MYCALL"])
-                    buttons_to_send.append(parent.esm_dict["MYCALL"])
+            if focused is entry.callsign:
+                if len(entry.callsign.text()) > 2:
+                    entry.make_button_green(entry.esm_dict["MYCALL"])
+                    buttons_to_send.append(entry.esm_dict["MYCALL"])
 
-            elif focused in (parent.fields.Exchange1Text, parent.fields.SectText):
-                sends_qth = parent.contact.get("CountryPrefix", "") in ("K", "VE")
-                needs_qth = sends_qth and parent.fields.SectText.text() == ""
-                if needs_qth or parent.fields.Exchange1Text.text() == "":
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
-                elif parent.fields.Exchange1Text.text().isnumeric() and (
-                    parent.fields.SectText.text().isalpha() or not sends_qth
+            elif focused in (entry.fields.Exchange1Text, entry.fields.SectText):
+                sends_qth = entry.contact.get("CountryPrefix", "") in ("K", "VE")
+                needs_qth = sends_qth and entry.fields.SectText.text() == ""
+                if needs_qth or entry.fields.Exchange1Text.text() == "":
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
+                elif entry.fields.Exchange1Text.text().isnumeric() and (
+                    entry.fields.SectText.text().isalpha() or not sends_qth
                 ):
-                    parent.make_button_green(parent.esm_dict["EXCH"])
-                    buttons_to_send.append(parent.esm_dict["EXCH"])
+                    entry.make_button_green(entry.esm_dict["EXCH"])
+                    buttons_to_send.append(entry.esm_dict["EXCH"])
                     buttons_to_send.append("LOGIT")
                 else:
-                    parent.make_button_green(parent.esm_dict["AGN"])
-                    buttons_to_send.append(parent.esm_dict["AGN"])
+                    entry.make_button_green(entry.esm_dict["AGN"])
+                    buttons_to_send.append(entry.esm_dict["AGN"])
 
             if with_enter is True and bool(len(buttons_to_send)):
                 sendstring = ""
                 for button in buttons_to_send:
                     if button:
                         if button == "LOGIT":
-                            parent.save_contact()
+                            entry.save_contact()
                             continue
                         sendstring = (
-                            f"{sendstring}{parent.process_macro(button.toolTip())} "
+                            f"{sendstring}{entry.process_macro(button.toolTip())} "
                         )
                 parent.fldigi_util.send_string(sendstring)
 
-    def populate_history_info_line(self):
+    def populate_history_info_line(self, entry):
         """Show the call history entry for the callsign being typed."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(
+            entry.history_info.setText(
                 f"{result.get('Call', '')}, {result.get('CQZone', '')}, "
                 f"{result.get('State', '')}, {result.get('UserText', '...')}"
             )
         else:
-            parent.history_info.setText("")
+            entry.history_info.setText("")
 
-    def check_call_history(self):
+    def check_call_history(self, entry):
         """Fill the zone and the state/VE area from the call history entry."""
         parent = self.parent
-        result = parent.database.fetch_call_history(parent.callsign.text())
+        result = parent.database.fetch_call_history(entry.callsign.text())
         if result:
-            parent.history_info.setText(f"{result.get('UserText', '')}")
-            if parent.fields.Exchange1Text.text() == "":
-                parent.fields.Exchange1Text.setText(f"{result.get('CQZone', '')}")
-            if parent.fields.SectText.text() == "":
-                parent.fields.SectText.setText(
+            entry.history_info.setText(f"{result.get('UserText', '')}")
+            if entry.fields.Exchange1Text.text() == "":
+                entry.fields.Exchange1Text.setText(f"{result.get('CQZone', '')}")
+            if entry.fields.SectText.text() == "":
+                entry.fields.SectText.setText(
                     f"{result.get('State', '')}".strip().upper()
                 )

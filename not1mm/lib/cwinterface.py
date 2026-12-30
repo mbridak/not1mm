@@ -23,32 +23,43 @@ class CW:
 
     """
 
-    def __init__(self, servertype: int, host: str, port: int) -> None:
+    def __init__(self, entry: dict, speed: int = 20) -> None:
+        cw_type = str(entry.get("cw_type", "none")).lower()
+        servertype = {
+            "cwdaemon": 1,
+            "winkeyer": 2,
+            "cat": 3,
+        }.get(cw_type)
+        if servertype is None:
+            raise ValueError(f"Unsupported CW type: {cw_type!r}")
         self.servertype = servertype
         self.cat = None
-        self.host = host
-        self.port = port
-        self.speed = 20
+        self.host = str(entry.get("cw_host") or "localhost")
+        self.port = int(entry.get("cw_port") or 6789)
+        self.speed = int(speed)
         self.winkeyer_functions = []
         if self.servertype == 2:
             if not self.__check_sane_ip(self.host):
                 logger.critical(f"Bad IP: {self.host}")
-                return
-            with ServerProxy(f"http://{self.host}:{self.port}") as proxy:
-                try:
-                    self.winkeyer_functions = proxy.system.listMethods()
-                    logger.debug("%s", f"{self.winkeyer_functions}")
-                except Error as exception:
-                    logger.info(
-                        "http://%s:%s, xmlrpc error: %s",
-                        self.host,
-                        self.port,
-                        exception,
-                    )
-                except ConnectionRefusedError:
-                    logger.info(
-                        "http://%s:%s, xmlrpc Connection Refused", self.host, self.port
-                    )
+            else:
+                with ServerProxy(f"http://{self.host}:{self.port}") as proxy:
+                    try:
+                        self.winkeyer_functions = proxy.system.listMethods()
+                        logger.debug("%s", f"{self.winkeyer_functions}")
+                    except Error as exception:
+                        logger.info(
+                            "http://%s:%s, xmlrpc error: %s",
+                            self.host,
+                            self.port,
+                            exception,
+                        )
+                    except ConnectionRefusedError:
+                        logger.info(
+                            "http://%s:%s, xmlrpc Connection Refused",
+                            self.host,
+                            self.port,
+                        )
+            self.set_winkeyer_speed(self.speed)
 
     def __check_sane_ip(self, ip: str) -> bool:
         """check if IP address look normal"""

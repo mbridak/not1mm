@@ -10,7 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from contest_harness import ContestHarness, DummyProgress, discover_cases, points_of
+from contest_harness import (
+    ContestHarness,
+    DummyProgress,
+    EntryFacade,
+    discover_cases,
+    points_of,
+)
 
 from not1mm.lib import plugin_common
 from not1mm.lib.contest import load_contest
@@ -205,29 +211,30 @@ def test_new_multiplier_is_scoped_to_band(plugin):
             ),
             database=database,
         )
+        app.entry = EntryFacade(app)
         contest = load_contest(plugin, app)
 
-        contest.set_contact_vars(app.contact, app.fields)
+        contest.set_contact_vars(app.contact, app.entry)
         _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID0", "2026-09-01 16:00:00", "DL1AAA", "DL", 7.0)
-        contest.set_contact_vars(app.contact, app.fields)
+        contest.set_contact_vars(app.contact, app.entry)
         _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID1", "2026-09-02 16:00:00", "ON1AAB", "ON", 7.0)
-        contest.set_contact_vars(app.contact, app.fields)
+        contest.set_contact_vars(app.contact, app.entry)
         _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID2", "2026-09-03 16:00:00", "ON1AAC", "ON", 14.0)
-        contest.set_contact_vars(app.contact, app.fields)
+        contest.set_contact_vars(app.contact, app.entry)
         _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 1
 
         _insert(database, "ID3", "2026-09-04 16:00:00", "DL1AAD", "DL", 14.0)
-        contest.set_contact_vars(app.contact, app.fields)
+        contest.set_contact_vars(app.contact, app.entry)
         _mark(contest, app.contact)
         assert app.contact["IsMultiplier1"] == 0
     finally:
