@@ -68,6 +68,9 @@ generated, 'cause I'm lazy, list of those who've submitted PR's.
 ## Recent Changes
 
 
+- [2026-12-31] Christoph Berg: Add WW PMC contest UDC and sample log
+  - Christoph Berg: Consolidate call history prefill and UI cues
+  - Christoph Berg: Various UI fixes
 - [2026-12-30] Christoph Berg: Merge pull request #785 from mbridak/vfo
 - [2026-12-29] Christoph Berg: Extract the log entry into its own window and pass it to plugins explicitly
 - [2026-12-28] Christoph Berg: Support multiple configured radios, rotators and clusters

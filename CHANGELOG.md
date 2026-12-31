@@ -1,5 +1,8 @@
 # Changelog
 
+- [2026-12-31] Christoph Berg: Add WW PMC contest UDC and sample log
+  - Christoph Berg: Consolidate call history prefill and UI cues
+  - Christoph Berg: Various UI fixes
 - [2026-12-30] Christoph Berg: Merge pull request #785 from mbridak/vfo
 - [2026-12-29] Christoph Berg: Extract the log entry into its own window and pass it to plugins explicitly
 - [2026-12-28] Christoph Berg: Support multiple configured radios, rotators and clusters
@@ -3189,3 +3192,9 @@
   - Michael Bridak: Add some dots.
   - Michael Bridak: Renamed dotindicators. center alignment for bands.
   - Michael Bridak: Add default window size. and others.
+- [2023-02-09] Michael Bridak: trim
+  - Michael Bridak: remove
+  - Michael Bridak: hide crap
+  - Michael Bridak: Relative reference to images.
+  - Michael Bridak: Add pyc files.
+  - Michael Bridak: first commit
