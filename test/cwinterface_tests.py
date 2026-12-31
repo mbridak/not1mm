@@ -109,7 +109,7 @@ def test_cw_winkeyer_serial_mode_register(monkeypatch):
 
     monkeypatch.setattr("not1mm.lib.cwinterface.serial.Serial", FakeSerial)
     cw_b = CW({"cw_type": "winkeyer_serial", "cw_key_mode": "Iambic B"})
-    assert cw_b._build_mode_register() == 0b11001100
+    assert cw_b._build_mode_register() == 0b11000100
 
     cw_a = CW(
         {
@@ -120,4 +120,4 @@ def test_cw_winkeyer_serial_mode_register(monkeypatch):
             "cw_ct_spacing": True,
         }
     )
-    assert cw_a._build_mode_register() == 0b11010111
+    assert cw_a._build_mode_register() == 0b11011111

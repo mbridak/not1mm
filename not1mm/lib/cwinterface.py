@@ -150,7 +150,7 @@ class CW:
         # Bits 5-4: key mode, Bit 3: paddle swap, Bit 2: serial echo (1),
         # Bit 1: auto space, Bit 0: CT spacing
         reg = 0b11000100 | (mode_bits << 4)
-        if not self.paddle_swap:
+        if self.paddle_swap:
             reg |= 1 << 3
         if self.auto_space:
             reg |= 1 << 1
