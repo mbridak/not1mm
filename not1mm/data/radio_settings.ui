@@ -243,7 +243,20 @@
           <string>use pie win keyer.</string>
          </property>
          <property name="text">
-          <string>Winkeyer</string>
+          <string>Winkeyer (RPC)</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QRadioButton" name="usewinkeyerserial_radioButton">
+         <property name="accessibleName">
+          <string>winkeyer serial</string>
+         </property>
+         <property name="accessibleDescription">
+          <string>use winkeyer directly over serial port.</string>
+         </property>
+         <property name="text">
+          <string>Winkeyer (Serial)</string>
          </property>
         </widget>
        </item>
@@ -338,7 +351,89 @@
        </property>
       </widget>
      </item>
+     <item row="6" column="0">
+      <widget class="QLabel" name="cwserial_label">
+       <property name="text">
+        <string>CW Serial Port</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="6" column="1">
+      <widget class="QComboBox" name="cwserial_field">
+       <property name="editable">
+        <bool>true</bool>
+       </property>
+       <property name="accessibleName">
+        <string>c w serial port</string>
+       </property>
+       <property name="accessibleDescription">
+        <string>serial port device for direct WinKeyer keying.</string>
+       </property>
+      </widget>
+     </item>
      <item row="7" column="0">
+      <widget class="QLabel" name="cwkeymode_label">
+       <property name="text">
+        <string>WinKeyer Mode</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item row="7" column="1">
+      <layout class="QHBoxLayout" name="horizontalLayout_winkeyer_opts">
+       <item>
+        <widget class="QComboBox" name="cwkeymode_field">
+         <item>
+          <property name="text">
+           <string>Iambic B</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Iambic A</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Ultimatic</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Bug Mode</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="cwpaddleswap_check">
+         <property name="text">
+          <string>Paddle Swap</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="cwautospace_check">
+         <property name="text">
+          <string>Auto Space</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QCheckBox" name="cwctspacing_check">
+         <property name="text">
+          <string>CT Spacing</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="9" column="0">
       <widget class="QLabel" name="label_4">
        <property name="text">
         <string>TX Sound Device</string>
@@ -348,7 +443,7 @@
        </property>
       </widget>
      </item>
-     <item row="7" column="1">
+     <item row="9" column="1">
       <widget class="QComboBox" name="sounddevice_tx">
        <property name="enabled">
         <bool>true</bool>
@@ -361,14 +456,14 @@
        </property>
       </widget>
      </item>
-     <item row="8" column="0">
+     <item row="10" column="0">
       <widget class="QLabel" name="label_32">
        <property name="text">
         <string>RX Sound Device</string>
        </property>
       </widget>
      </item>
-     <item row="8" column="1">
+     <item row="10" column="1">
       <widget class="QComboBox" name="sounddevice_rx">
        <property name="enabled">
         <bool>true</bool>
@@ -388,7 +483,7 @@
        </property>
       </widget>
      </item>
-     <item row="6" column="0">
+     <item row="8" column="0">
       <widget class="Line" name="line_6">
        <property name="orientation">
         <enum>Qt::Orientation::Horizontal</enum>
