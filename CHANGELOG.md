@@ -1,6 +1,10 @@
 # Changelog
 
-- [2026-12-26] Michael Bridak: Merge pull request #782 from df7cb/stats
+- [2026-12-30] Christoph Berg: Merge pull request #785 from mbridak/vfo
+- [2026-12-29] Christoph Berg: Extract the log entry into its own window and pass it to plugins explicitly
+- [2026-12-28] Christoph Berg: Support multiple configured radios, rotators and clusters
+- [2026-12-26] Christoph Berg: Add a VFO model and drive radio state from discovered VFOs
+  - Michael Bridak: Merge pull request #782 from df7cb/stats
   - Christoph Berg: Run black formatter
   - Christoph Berg: Revamp the statistics window around per-band totals
   - Christoph Berg: Show qso and mult count and score in one place
