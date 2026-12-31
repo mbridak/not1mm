@@ -1,0 +1,33 @@
+[Author]
+AuthorName = Willy
+Callsign = PA3DRL
+Email =
+
+[File]
+Revision = 1.0.0
+LastUpdate = 2026-12-31
+Description = WW PMC Contest (World Wide Peace Messenger Contest). CW + SSB on 160-10m, 24 hours, first full weekend of January. Exchange: RS(T) + CQ zone (non-PMC) or RS(T) + PMC reference (PMC). Multipliers: each PMC reference once per band and mode. Rules: https://www.s59dcd.si/index.php/sl/ww-pmc/ww-pmc-contest-rules
+Note = PointsPerContact uses the non-PMC entrant's scoring (5 points a QSO, 25 for a PMC reference). The UDC format cannot tell whether the operator is a PMC station (5 or 10 points depending on the received reference), nor filter the numeric CQ zone out of the Exchange multiplier.
+
+[Contest]
+Name = WW-PMC
+DisplayName = WW PMC Contest
+CabrilloName = WW-PMC
+Mode = BOTH
+DupeType = 3
+ZoneType = CQ
+
+EntryWindowInfo = SNTText, 450, RCVText, 450, Exchange1Text, 900
+FrameText = Snt Rcv Zone/PMC
+QsoErrorString = Exchange1Text_Any_not_Empty
+LogInfo = SentReport, 500, ReceiveReport, 500, Exchange1, 900, IsMultiplier1, 500, Points, 400
+PointsPerContact = 5, ExchIsNotNum, 25
+
+NumMults = 1
+Multiplier1Name = PMC
+MultSqlString = Exchange
+IsMult1Per = 3
+
+; The keys below are not1mm extensions, not part of N1MM's UDC format.
+ExchangeHint = CQ Zone / PMC
+Bands = 160m, 80m, 40m, 20m, 15m, 10m

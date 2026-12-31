@@ -1,8 +1,8 @@
 """UDC discovery: the bundled and user directories, and the contest registry.
 
-The shipped files are ``not1mm/data/udc/sk_memorial.udc`` and
-``ok1wc.udc``; the tests point the user directory at a temporary one, so
-nothing touches the real home directory.
+The shipped files are ``not1mm/data/udc/sk_memorial.udc``,
+``ok1wc.udc`` and ``ww_pmc.udc``; the tests point the user directory at a
+temporary one, so nothing touches the real home directory.
 """
 
 from __future__ import annotations
@@ -146,6 +146,45 @@ def test_the_shipped_ok1wc_udc_is_the_memorial():
     assert contest_class.EXCHANGE_HINT == "#"
     assert contest_class.Bands == (3.5, 7.0)
     assert contest_class.UdcUnimplemented == ()
+
+
+def test_the_shipped_ww_pmc_udc_matches_the_rules():
+    from types import SimpleNamespace
+
+    path = udc_files()["ww_pmc"]
+    contest_class = parse_udc.contest_from_udc(parse_udc.parse_udc(path))
+    assert contest_class.DisplayName == "WW PMC Contest"
+    assert contest_class.CabrilloName == "WW-PMC"
+    assert contest_class.Mode == "BOTH"
+    assert contest_class.DupeType == 3
+    assert contest_class.ZoneType == "CQ"
+    assert contest_class.Bands == (1.8, 3.5, 7.0, 14.0, 21.0, 28.0)
+    assert contest_class.NumMults == 1
+    assert contest_class.MultSqlString == "Exchange"
+    assert contest_class.IsMult1Per == 3
+    assert contest_class.PointsRules == "5, ExchIsNotNum, 25"
+    assert contest_class.LogInfo == [
+        "YYYY-MM-DD HH:MM:SS",
+        "Call",
+        "Freq",
+        "Mode",
+        "Snt",
+        "Rcv",
+        "Exchange1",
+        "M1",
+        "PTS",
+    ]
+    assert contest_class.UdcUnimplemented == ()
+
+    parent = SimpleNamespace(
+        station={},
+        station_info={},
+        contest_settings={},
+        cty_lookup=None,
+    )
+    loaded = parse_udc.load_udc(path, parent)
+    assert loaded.points({"Exchange1": "3", "Band": "14.0", "Mode": "CW"}) == 5
+    assert loaded.points({"Exchange1": "LJA", "Band": "14.0", "Mode": "CW"}) == 25
 
 
 def test_the_picker_lists_the_udc():

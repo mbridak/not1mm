@@ -3628,7 +3628,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="5678",
                 NAME="BOB",
                 STATION_CALLSIGN="K6GTE",
@@ -3641,7 +3641,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="CWA",
                 NAME="HANS",
                 STATION_CALLSIGN="K6GTE",
@@ -3654,7 +3654,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="1111",
                 NAME="BOB",
                 STATION_CALLSIGN="K6GTE",
@@ -3667,7 +3667,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="2222",
                 NAME="BOB",
                 STATION_CALLSIGN="K6GTE",
@@ -3680,7 +3680,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="3333",
                 NAME="ANN",
                 STATION_CALLSIGN="K6GTE",
@@ -3693,7 +3693,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="4444",
                 NAME="KEN",
                 STATION_CALLSIGN="K6GTE",
@@ -3706,7 +3706,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="5555",
                 NAME="IVAN",
                 STATION_CALLSIGN="K6GTE",
@@ -3719,7 +3719,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="6666",
                 NAME="HANS",
                 STATION_CALLSIGN="K6GTE",
@@ -3732,7 +3732,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="7777",
                 NAME="BOB",
                 STATION_CALLSIGN="K6GTE",
@@ -3745,7 +3745,7 @@ FIXTURES["cwt"] = {
                 MODE="CW",
                 SNT="599",
                 RCV="599",
-                SENTEXCHANGE1="1234",
+                SENTNR="MIKE 1234",
                 EXCHANGE1="8888",
                 NAME="BOB",
                 STATION_CALLSIGN="K6GTE",
@@ -5238,6 +5238,53 @@ FIXTURES["sk_memorial"] = {
             sk("K3GHI", "7.015", "070500", "HA6NA"),
             # K1ABC again on 80m: a dupe, but its SK call adds no multiplier
             sk("K1ABC", "3.520", "070800", "HA6NA"),
+        ],
+    }
+}
+
+
+# -------------------------------------------------------------- ww_pmc
+# WW PMC Contest, defined by not1mm/data/udc/ww_pmc.udc.  CW + SSB on
+# 160-10m; non-PMC stations send RST + CQ zone, PMC stations send RST + PMC
+# reference.  Each PMC reference is a multiplier once per band and mode.
+# Points use the non-PMC entrant's rule: 5 points a QSO, 25 for a PMC.
+def ww_pmc(call, freq, time_on, mode, rcv):
+    """A WW PMC QSO; K6GTE is a non-PMC station sending CQ zone 3."""
+    return qso(
+        CALL=call,
+        QSO_DATE="20260103",
+        TIME_ON=time_on,
+        FREQ=freq,
+        MODE=mode,
+        SNT="599" if mode == "CW" else "59",
+        RCV="599" if mode == "CW" else "59",
+        STX_STRING="3",
+        EXCHANGE1=rcv,
+        STATION_CALLSIGN=STATION["Call"],
+    )
+
+
+FIXTURES["ww_pmc"] = {
+    "K6GTE": {
+        "station": STATION,
+        "contest_settings": {
+            **CATS,
+            "ModeCategory": "SSB+CW",
+            "SentExchange": "3",
+            "StartDate": "2026-01-03 12:00:00",
+        },
+        "qsos": [
+            ww_pmc("S59ABC", "14.025", "120000", "CW", "LJA"),
+            ww_pmc("DL1ABC", "14.025", "120300", "CW", "BER"),
+            # same call, band and mode: a dupe
+            ww_pmc("S59ABC", "14.030", "120600", "CW", "LJA"),
+            # same PMC on the other mode: a new multiplier
+            ww_pmc("DL1ABC", "14.250", "120900", "SSB", "BER"),
+            # same PMC on another band: a new multiplier
+            ww_pmc("S59ABC", "7.025", "121200", "CW", "LJA"),
+            # non-PMC station: a numeric CQ zone, worth 5 points (the UDC
+            # Exchange multiplier also counts it until the dialect can filter)
+            ww_pmc("OK2ABC", "14.030", "121500", "CW", "15"),
         ],
     }
 }
