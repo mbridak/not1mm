@@ -2,7 +2,7 @@
 
 from json import loads
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from not1mm.lib.ham_utility import gridtolatlon
 from not1mm.lib.i18n import load_ui
@@ -13,9 +13,10 @@ class EditStation(QtWidgets.QDialog):
 
     cty_file = {}  # noqa: RUF012
 
-    def __init__(self, app_data_path):
-        super().__init__(None)
+    def __init__(self, app_data_path, parent=None):
+        super().__init__(parent)
         load_ui(self, app_data_path / "settings.ui")
+        self.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, True)
         self.buttonBox.clicked.connect(self.store)
         self.GridSquare.textEdited.connect(self.gridchanged)
         self.Call.textEdited.connect(self.call_changed)

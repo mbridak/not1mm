@@ -99,7 +99,11 @@
        </widget>
       </item>
       <item>
-       <widget class="QComboBox" name="selected_cluster"/>
+       <widget class="QComboBox" name="selected_cluster">
+        <property name="focusPolicy">
+         <enum>Qt::FocusPolicy::ClickFocus</enum>
+        </property>
+       </widget>
       </item>
       <item>
        <widget class="QPushButton" name="connectButton">

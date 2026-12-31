@@ -1296,7 +1296,7 @@ def test_macro_buttons_bind_click_and_context_menu_to_entry(app):
     assert entry.fkey_widgets is not None
     assert entry.fkey_widgets["F1"] is buttons["F1"]
     assert entry_calls == [buttons["F1"]]
-    assert edit_calls == [(entry, "F1")]
+    assert edit_calls == [(entry, buttons["F1"])]
 
 
 def test_show_macro_and_command_buttons_follow_preferences(app, monkeypatch):

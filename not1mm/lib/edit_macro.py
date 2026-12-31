@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 from shutil import copyfile
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from not1mm import fsutils
 from not1mm.lib.i18n import load_ui
@@ -22,8 +22,18 @@ class EditMacro(QtWidgets.QDialog):
         load_ui(self, app_data_path / "editmacro.ui")
         self.macro_label.setText(function_key.text())
         self.the_macro.setText(function_key.toolTip())
+        self._focus_macro_at_end()
         self.old_macro = function_key.toolTip()
         self.old_label = function_key.text()
+
+    def _focus_macro_at_end(self) -> None:
+        self.the_macro.setFocus()
+        self.the_macro.setCursorPosition(len(self.the_macro.text()))
+        self.the_macro.deselect()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        QtCore.QTimer.singleShot(0, self._focus_macro_at_end)
 
 
 class Macros:

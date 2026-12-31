@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+from PyQt6 import QtWidgets
+
 from not1mm import fsutils
 from not1mm.lib import edit_macro as edit_macro_module
-from not1mm.lib.edit_macro import Macros
+from not1mm.lib.edit_macro import EditMacro, Macros
 
 
 class FakeButton:
@@ -186,6 +189,27 @@ def test_save_rewrites_the_label_and_macro(monkeypatch, tmp_path):
     assert (fsutils.USER_DATA_PATH / "cq_ww_cw" / "cwmacros.txt").read_text(
         encoding="utf-8"
     ) == "R|F1|CQ CQ|CQ CQ TEST\n"
+
+
+@pytest.fixture(scope="module")
+def app():
+    instance = QtWidgets.QApplication.instance()
+    return instance or QtWidgets.QApplication([])
+
+
+def test_edit_macro_dialog_focuses_the_macro_field(app):
+    button = QtWidgets.QPushButton("F1: CQ")
+    button.setToolTip("CQ TEST")
+    dialog = EditMacro(button, fsutils.APP_DATA_PATH)
+
+    dialog.show()
+    app.processEvents()
+
+    assert dialog.focusWidget() is dialog.the_macro
+    assert dialog.the_macro.cursorPosition() == len("CQ TEST")
+    assert dialog.the_macro.selectedText() == ""
+    dialog.close()
+    dialog.deleteLater()
 
 
 def test_edit_opens_a_modal_dialog_for_the_key(monkeypatch):

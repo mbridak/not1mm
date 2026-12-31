@@ -280,6 +280,7 @@ class Settings(QtWidgets.QDialog):
         super().__init__(parent)
         self.logger = logging.getLogger(__name__)
         load_ui(self, app_data_path / "configuration.ui")
+        self.setWindowFlag(QtCore.Qt.WindowType.WindowStaysOnTopHint, True)
         # self.tabWidget.setTabVisible(5, False)
         # self.group_tab.hide()
         self.buttonBox.accepted.connect(self._on_accept)

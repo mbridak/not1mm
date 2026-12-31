@@ -48,6 +48,10 @@ def test_logentry_window_loads_ui_and_builds_fields(app):
         is window.log_entry.callsign
     )
     assert window.dockWidgetContents.layout() is window.verticalLayout
+    assert (
+        window.dockWidgetContents.sizePolicy().verticalPolicy()
+        == QtWidgets.QSizePolicy.Policy.Fixed
+    )
     assert window.findChild(QtWidgets.QWidget, "layoutWidget") is None
     assert isinstance(window.dx_entity, QtWidgets.QLabel)
     assert not hasattr(window, "vfo_label")

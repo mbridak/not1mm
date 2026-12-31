@@ -3,10 +3,11 @@
 import json
 
 import pytest
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from not1mm import fsutils
 from not1mm.lib import settings as settings_module
+from not1mm.lib.edit_station import EditStation
 from not1mm.lib.preferences import (
     LEGACY_KEYS_TO_REMOVE,
     Preferences,
@@ -29,6 +30,22 @@ def pref(tmp_path, monkeypatch):
     monkeypatch.setattr(Preferences, "_data", {})
     monkeypatch.setattr(settings_module, "sd", None)
     return Preferences.load()
+
+
+def test_settings_dialog_stays_on_top(app, pref):
+    dialog = Settings(fsutils.APP_DATA_PATH, pref)
+    try:
+        assert dialog.windowFlags() & QtCore.Qt.WindowType.WindowStaysOnTopHint
+    finally:
+        dialog.close()
+
+
+def test_station_settings_dialog_stays_on_top(app):
+    dialog = EditStation(fsutils.APP_DATA_PATH)
+    try:
+        assert dialog.windowFlags() & QtCore.Qt.WindowType.WindowStaysOnTopHint
+    finally:
+        dialog.close()
 
 
 def test_default_settings_has_one_page_per_type_with_remove_disabled(app, pref):

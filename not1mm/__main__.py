@@ -1759,7 +1759,7 @@ class MainWindow(QtWidgets.QMainWindow):
         None
         """
 
-        self.configuration_dialog = Settings(fsutils.APP_DATA_PATH, self.pref)
+        self.configuration_dialog = Settings(fsutils.APP_DATA_PATH, self.pref, self)
         if self.current_palette:
             self.configuration_dialog.setPalette(self.current_palette)
         self.configuration_dialog.usehamdb_radioButton.hide()
@@ -1892,9 +1892,6 @@ class MainWindow(QtWidgets.QMainWindow):
 
             self.log_entry.clearinputs()
             self.open_contest()
-
-    def new_contest(self) -> None:
-        """Create new contest in existing database."""
 
     def open_contest(self) -> None:
         """
@@ -3003,7 +3000,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         logger.debug("Station Settings selected")
 
-        self.settings_dialog = EditStation(fsutils.APP_DATA_PATH)
+        self.settings_dialog = EditStation(fsutils.APP_DATA_PATH, self)
         if self.current_palette:
             self.settings_dialog.setPalette(self.current_palette)
 

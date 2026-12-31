@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>649</width>
-    <height>352</height>
+    <width>620</width>
+    <height>353</height>
    </rect>
   </property>
   <property name="font">
@@ -66,14 +66,6 @@
            <height>28</height>
           </size>
          </property>
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <bold>false</bold>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>rig control d</string>
          </property>
@@ -90,13 +82,6 @@
        </item>
        <item>
         <widget class="QRadioButton" name="useflrig_radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>f l rig</string>
          </property>
@@ -113,13 +98,6 @@
        </item>
        <item>
         <widget class="QRadioButton" name="usetci_radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>t c i</string>
          </property>
@@ -136,13 +114,6 @@
        </item>
        <item>
         <widget class="QRadioButton" name="radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>none</string>
          </property>
@@ -171,14 +142,6 @@
      </item>
      <item row="1" column="0">
       <widget class="QLabel" name="label_6">
-       <property name="font">
-        <font>
-         <family>JetBrains Mono</family>
-         <pointsize>12</pointsize>
-         <bold>false</bold>
-         <strikeout>false</strikeout>
-        </font>
-       </property>
        <property name="text">
         <string>Rig Control Address</string>
        </property>
@@ -191,14 +154,6 @@
       <layout class="QHBoxLayout" name="horizontalLayout_3">
        <item>
         <widget class="QLineEdit" name="rigcontrolip_field">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <bold>false</bold>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>cat control i p address</string>
          </property>
@@ -215,14 +170,6 @@
        </item>
        <item>
         <widget class="QLabel" name="label_7">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <bold>false</bold>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="text">
           <string>Port</string>
          </property>
@@ -233,14 +180,6 @@
        </item>
        <item>
         <widget class="QLineEdit" name="rigcontrolport_field">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <bold>false</bold>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>port number</string>
          </property>
@@ -271,13 +210,6 @@
       <layout class="QHBoxLayout" name="horizontalLayout_4">
        <item>
         <widget class="QRadioButton" name="usecwviacat_radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>CAT</string>
          </property>
@@ -291,13 +223,6 @@
        </item>
        <item>
         <widget class="QRadioButton" name="usecwdaemon_radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>cwdaemon</string>
          </property>
@@ -311,13 +236,6 @@
        </item>
        <item>
         <widget class="QRadioButton" name="usepywinkeyer_radioButton">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>pywinkeyer</string>
          </property>
@@ -365,13 +283,6 @@
       <layout class="QHBoxLayout" name="horizontalLayout_5">
        <item>
         <widget class="QLineEdit" name="cwip_field">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>c w address</string>
          </property>
@@ -388,13 +299,6 @@
        </item>
        <item>
         <widget class="QLabel" name="cwport_label">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="text">
           <string>Port</string>
          </property>
@@ -405,13 +309,6 @@
        </item>
        <item>
         <widget class="QLineEdit" name="cwport_field">
-         <property name="font">
-          <font>
-           <family>JetBrains Mono</family>
-           <pointsize>12</pointsize>
-           <strikeout>false</strikeout>
-          </font>
-         </property>
          <property name="accessibleName">
           <string>c w port number</string>
          </property>
@@ -433,13 +330,6 @@
      </item>
      <item row="5" column="0">
       <widget class="QLabel" name="cwaddress_label">
-       <property name="font">
-        <font>
-         <family>JetBrains Mono</family>
-         <pointsize>12</pointsize>
-         <strikeout>false</strikeout>
-        </font>
-       </property>
        <property name="text">
         <string>CW Keying Address</string>
        </property>

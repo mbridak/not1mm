@@ -1286,7 +1286,7 @@ class LogEntry(QtCore.QObject):
         self.fkey_widgets = {
             f"F{index}": getattr(self, f"F{index}", None) for index in range(1, 13)
         }
-        for key, button in self.fkey_widgets.items():
+        for button in self.fkey_widgets.values():
             if button is None:
                 continue
             button.clicked.connect(
@@ -1294,7 +1294,9 @@ class LogEntry(QtCore.QObject):
             )
             button.setContextMenuPolicy(QtCore.Qt.ContextMenuPolicy.CustomContextMenu)
             button.customContextMenuRequested.connect(
-                lambda _pos, name=key, entry=self: self.host.macros.edit(entry, name)
+                lambda _pos, widget=button, entry=self: self.host.macros.edit(
+                    entry, widget
+                )
             )
 
     def bind_command_buttons(self) -> None:
