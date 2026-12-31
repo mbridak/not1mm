@@ -1426,11 +1426,23 @@ class MainWindow(QtWidgets.QMainWindow):
         cw_type = entry.get("cw_type", "none")
         cw_host = entry.get("cw_host", "localhost")
         cw_port = int(entry.get("cw_port", 6789))
-        signature = (cw_type, cw_host, cw_port)
+        cw_serial_port = entry.get("cw_serial_port", "/dev/ttyUSB0")
+        signature = (
+            cw_type,
+            cw_host,
+            cw_port,
+            cw_serial_port,
+            entry.get("cw_key_mode", "Iambic B"),
+            bool(entry.get("cw_paddle_swap", False)),
+            bool(entry.get("cw_auto_space", False)),
+            bool(entry.get("cw_ct_spacing", False)),
+        )
         if signature == self._cw_signature:
             return
+        if self.cw is not None and hasattr(self.cw, "close"):
+            self.cw.close()
         speed = int(self.pref.get("cw_speed", 20))
-        if cw_type in ("cwdaemon", "winkeyer", "cat"):
+        if cw_type in ("cwdaemon", "winkeyer", "winkeyer_serial", "cat"):
             self.cw = CW(entry, speed)
             self.log_entry.set_cw_speed(speed)
         else:
@@ -1598,6 +1610,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
         if self.tray_icon is not None:
             self.tray_icon.hide()
+
+        try:
+            if self.cw is not None and hasattr(self.cw, "close"):
+                self.cw.close()
+        except (RuntimeError, AttributeError):
+            pass
 
         try:
             if self.rig_control is not None:
@@ -2684,7 +2702,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if self.cw.servertype == 1:
                 self.cw.sendcw("\x1b4")
                 return
-            if self.cw.servertype == 2:
+            if self.cw.servertype in (2, 4):
                 self.cw.winkeyer_stop()
                 return
         if (

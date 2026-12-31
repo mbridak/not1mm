@@ -47,7 +47,8 @@ LEGACY_KEYS_TO_REMOVE = (
 )
 
 CAT_TYPES = ("rigctld", "flrig", "tci", "none")
-CW_TYPES = ("none", "cwdaemon", "winkeyer", "cat")
+CW_TYPES = ("none", "cwdaemon", "winkeyer", "winkeyer_serial", "cat")
+CW_KEY_MODES = ("Iambic B", "Iambic A", "Ultimatic", "Bug Mode")
 _LEGACY_CW_TYPES = {0: "none", 1: "cwdaemon", 2: "winkeyer", 3: "cat"}
 
 
@@ -62,6 +63,11 @@ def default_radio_entry(name: str = "Radio 1") -> dict:
         "cw_type": "none",
         "cw_host": "localhost",
         "cw_port": 6789,
+        "cw_serial_port": "/dev/ttyUSB0",
+        "cw_key_mode": "Iambic B",
+        "cw_paddle_swap": False,
+        "cw_auto_space": False,
+        "cw_ct_spacing": False,
         "sound_output": "default",
         "sound_input": "default",
     }
@@ -157,6 +163,17 @@ def normalize_radio_entry(key: str, entry: object) -> dict:
         "cw_type": normalize_cw_type(entry.get("cw_type"), defaults["cw_type"]),
         "cw_host": _text(entry.get("cw_host"), defaults["cw_host"]),
         "cw_port": _integer(entry.get("cw_port"), defaults["cw_port"]),
+        "cw_serial_port": _text(
+            entry.get("cw_serial_port"), defaults["cw_serial_port"]
+        ),
+        "cw_key_mode": (
+            entry.get("cw_key_mode")
+            if entry.get("cw_key_mode") in CW_KEY_MODES
+            else defaults["cw_key_mode"]
+        ),
+        "cw_paddle_swap": bool(entry.get("cw_paddle_swap", False)),
+        "cw_auto_space": bool(entry.get("cw_auto_space", False)),
+        "cw_ct_spacing": bool(entry.get("cw_ct_spacing", False)),
         "sound_output": _text(entry.get("sound_output"), defaults["sound_output"]),
         "sound_input": _text(entry.get("sound_input"), defaults["sound_input"]),
     }

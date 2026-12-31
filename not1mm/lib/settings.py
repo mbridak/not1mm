@@ -120,10 +120,30 @@ class RadioSettingsPage(BaseInstancePage):
             "cat": self.usecwviacat_radioButton,
             "cwdaemon": self.usecwdaemon_radioButton,
             "winkeyer": self.usepywinkeyer_radioButton,
+            "winkeyer_serial": self.usewinkeyerserial_radioButton,
         }
         for button in self._cw_buttons.values():
             self.cw_group.addButton(button)
             button.toggled.connect(self._update_cw_fields)
+        self._populate_serial_ports()
+
+    @staticmethod
+    def _serial_port_options() -> list[str]:
+        options = []
+        try:
+            from serial.tools import list_ports
+
+            for port in sorted(list_ports.comports(), key=lambda p: p.device):
+                if port.device and port.device not in options:
+                    options.append(port.device)
+        except Exception:
+            pass
+        return options
+
+    def _populate_serial_ports(self) -> None:
+        self.cwserial_field.clear()
+        for dev in self._serial_port_options():
+            self.cwserial_field.addItem(dev)
 
     @staticmethod
     def _device_options(devices) -> list[str]:
@@ -159,27 +179,43 @@ class RadioSettingsPage(BaseInstancePage):
         if cw_type == "cwdaemon":
             self.cwip_field.setEnabled(True)
             self.cwport_field.setEnabled(True)
+            self.cwserial_field.setEnabled(False)
             self.cwip_field.setPlaceholderText("localhost")
             self.cwport_field.setPlaceholderText("6789")
             tooltip = "Usually 6789 for cwdaemon."
         elif cw_type == "winkeyer":
             self.cwip_field.setEnabled(True)
             self.cwport_field.setEnabled(True)
+            self.cwserial_field.setEnabled(False)
             self.cwip_field.setPlaceholderText("localhost")
             self.cwport_field.setPlaceholderText("8000")
-            tooltip = "Usually 8000 for Winkeyer."
+            tooltip = "Usually 8000 for Winkeyer (RPC)."
+        elif cw_type == "winkeyer_serial":
+            self.cwip_field.setEnabled(False)
+            self.cwport_field.setEnabled(False)
+            self.cwserial_field.setEnabled(True)
+            self.cwip_field.setPlaceholderText("")
+            self.cwport_field.setPlaceholderText("")
+            tooltip = "CW keying goes directly to the WinKeyer serial port (1200 8N2)."
         elif cw_type == "cat":
             self.cwip_field.setEnabled(False)
             self.cwport_field.setEnabled(False)
+            self.cwserial_field.setEnabled(False)
             self.cwip_field.setPlaceholderText("")
             self.cwport_field.setPlaceholderText("")
             tooltip = "CW keying goes through the CAT connection."
         else:
             self.cwip_field.setEnabled(False)
             self.cwport_field.setEnabled(False)
+            self.cwserial_field.setEnabled(False)
             self.cwip_field.setPlaceholderText("")
             self.cwport_field.setPlaceholderText("")
             tooltip = "CW keying is disabled for this radio."
+        is_serial = cw_type == "winkeyer_serial"
+        self.cwkeymode_field.setEnabled(is_serial)
+        self.cwpaddleswap_check.setEnabled(is_serial)
+        self.cwautospace_check.setEnabled(is_serial)
+        self.cwctspacing_check.setEnabled(is_serial)
         self.cwport_field.setToolTip(tooltip)
 
     def load(self, key: str, entry: object) -> None:
@@ -193,6 +229,11 @@ class RadioSettingsPage(BaseInstancePage):
         self._set_checked_cw_type(entry["cw_type"])
         self.cwip_field.setText(entry["cw_host"])
         self.cwport_field.setText(str(entry["cw_port"]))
+        _set_combo_text(self.cwserial_field, entry["cw_serial_port"])
+        _set_combo_text(self.cwkeymode_field, entry["cw_key_mode"])
+        self.cwpaddleswap_check.setChecked(entry["cw_paddle_swap"])
+        self.cwautospace_check.setChecked(entry["cw_auto_space"])
+        self.cwctspacing_check.setChecked(entry["cw_ct_spacing"])
         _set_combo_text(self.sounddevice_tx, entry["sound_output"])
         _set_combo_text(self.sounddevice_rx, entry["sound_input"])
 
@@ -207,6 +248,12 @@ class RadioSettingsPage(BaseInstancePage):
             "cw_type": self._checked_cw_type(),
             "cw_host": self.cwip_field.text().strip() or defaults["cw_host"],
             "cw_port": _parse_port(self.cwport_field.text(), defaults["cw_port"]),
+            "cw_serial_port": self.cwserial_field.currentText().strip()
+            or defaults["cw_serial_port"],
+            "cw_key_mode": self.cwkeymode_field.currentText() or defaults["cw_key_mode"],
+            "cw_paddle_swap": self.cwpaddleswap_check.isChecked(),
+            "cw_auto_space": self.cwautospace_check.isChecked(),
+            "cw_ct_spacing": self.cwctspacing_check.isChecked(),
             "sound_output": self.sounddevice_tx.currentText() or "default",
             "sound_input": self.sounddevice_rx.currentText() or "default",
         }

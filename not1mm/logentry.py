@@ -1173,7 +1173,7 @@ class LogEntry(QtCore.QObject):
         host.cw.speed = speed
         if host.cw.servertype == 1:
             host.cw.sendcw(f"\x1b2{host.cw.speed}")
-        if host.cw.servertype == 2:
+        if host.cw.servertype in (2, 4):
             host.cw.set_winkeyer_speed(host.cw.speed)
         if host.rig_control and host._radio_cw_type() == "cat":
             host.rig_control.set_cw_speed(host.cw.speed)
