@@ -299,28 +299,3 @@ Please make sure you set the Mode to RTTY Above."""
                             f"{sendstring}{entry.process_macro(button.toolTip())} "
                         )
                 parent.fldigi_util.send_string(sendstring)
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('CQZone', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the zone and the state/VE area from the call history entry."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('CQZone', '')}")
-            if entry.fields.SectText.text() == "":
-                entry.fields.SectText.setText(
-                    f"{result.get('State', '')}".strip().upper()
-                )

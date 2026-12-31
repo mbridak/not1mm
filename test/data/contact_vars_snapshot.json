@@ -250,7 +250,7 @@
   },
   "cwt": {
    "columns": {
-    "NR": "other_2:CC DD",
+    "Exchange1": "other_2:DD",
     "Name": "other_1:CC",
     "RCV": "receive:BB",
     "SNT": "sent:AA"

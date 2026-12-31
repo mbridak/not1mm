@@ -36,6 +36,9 @@ If you’re exchange is (RST + State/Province/ITU), you should edit your exchang
         "Sent Number",
         "State Province Serial Number or I T U Section",
     )
+    HistoryPrefill = {
+        "NR": "State",
+    }
     # A state/province (or a serial), a /MM and a DXCC country, each once per
     # mode; the two halves are counted separately (see show_mults).
     NumMults = 1
@@ -77,24 +80,3 @@ If you’re exchange is (RST + State/Province/ITU), you should edit your exchang
 
     def recalculate_mults(self):
         """No marks: this contest never set ``IsMultiplier1`` (see §28)."""
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('State', '')}")

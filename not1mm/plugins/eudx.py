@@ -39,6 +39,9 @@ class Contest(ContestBase):
         "Sent Number",
         "I T U Section or E U Union Region",
     )
+    HistoryPrefill = {
+        "NR": "State",
+    }
     # Each DXCC country and each EU region once per band.
     NumMults = 2
     Multiplier1Name = "CountryPrefix"
@@ -84,24 +87,3 @@ class Contest(ContestBase):
 
     def recalculate_mults(self):
         """Nothing to mark: the count comes from the log, not the M column."""
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('State', '')}")

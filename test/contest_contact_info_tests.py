@@ -16,7 +16,7 @@ import pytest
 
 from not1mm.lib import contact_info, plugin_common
 from not1mm.lib.contact_info import ContactInfo, MultInfo, bearing_to
-from not1mm.lib.contest import load_contest
+from not1mm.lib.contest import ContestBase, load_contest
 
 from contest_harness import ContestHarness, DummyProgress, discover_cases
 
@@ -430,42 +430,62 @@ def test_build_runs_prefill_then_validity(headless, monkeypatch):
 
 @pytest.mark.parametrize("plugin", ["wag", "darc_xmas", "darc_schwaben"])
 def test_wag_and_darc_offer_a_previous_fixed_code(plugin):
-    """The last DOK/PROV is a stable recall and belongs in the box."""
+    """Recalled NR in a declared RcvNr box needs no HistoryPrefill map."""
     contest = load_contest(
         plugin,
         SimpleNamespace(
             contest_settings={}, process_macro=lambda macro, cut=True: macro
         ),
     )
-    assert contest.prefill_contact("DL1ABC", 3.5, "CW", {"NR": "L16"})["NR"] == "L16"
+    assert contest.HistoryPrefill == {}
+    prefill = contact_info._contest_prefill(
+        contest, "DL1ABC", 3.5, "CW", {"NR": "L16"}, None
+    )
+    assert prefill["NR"] == "L16"
 
 
 @pytest.mark.parametrize("plugin", ["wag", "darc_xmas", "darc_schwaben"])
-def test_wag_and_darc_clear_an_absent_fixed_code(plugin):
-    """The managed key is still present, so an old value is cleared."""
+def test_wag_and_darc_do_not_offer_an_absent_fixed_code(plugin):
     contest = load_contest(
         plugin,
         SimpleNamespace(
             contest_settings={}, process_macro=lambda macro, cut=True: macro
         ),
     )
-    assert contest.prefill_contact("DL1ABC", 3.5, "CW", {"NR": ""})["NR"] == ""
+    prefill = contact_info._contest_prefill(
+        contest, "DL1ABC", 3.5, "CW", {"NR": ""}, None
+    )
+    assert "NR" not in prefill
 
 
-def test_cwt_splits_the_recalled_name_and_number():
+def test_cwt_prefills_call_history_name_and_number():
+    """CWT's history row has separate Name and Exch1 columns."""
+
+    class Database:
+        def fetch_previous_qso(self, call):
+            return {}
+
+        def fetch_call_history(self, call):
+            return {"Call": call, "Name": "MIKE", "Exch1": "123"}
+
+    parent = SimpleNamespace(
+        pref={"use_call_history": True},
+        database=Database(),
+        radio_state={"vfoa": 7010000, "mode": "CW"},
+    )
+    contest = load_contest("cwt", parent)
+    prefill, _mismatch, line, name, location = contact_info.recall_prefill_details(
+        parent, contest, "K1ABC", band=7.0, mode="CW"
+    )
+    assert prefill == {"Name": "MIKE", "Exchange1": "123"}
+    assert line == "K1ABC, MIKE, 123"
+    assert (name, location) == ("MIKE", "")
+
+
+def test_cwt_needs_no_history_mapping_or_contact_override():
     contest = load_contest("cwt", SimpleNamespace())
-    assert contest.prefill_contact("K1ABC", 7.0, "CW", {"NR": "MIKE 123"}) == {
-        "Name": "MIKE",
-        "NR": "123",
-    }
-
-
-def test_cwt_clears_both_boxes_when_the_recall_is_incomplete():
-    contest = load_contest("cwt", SimpleNamespace())
-    assert contest.prefill_contact("K1ABC", 7.0, "CW", {"NR": "MIKE"}) == {
-        "Name": "",
-        "NR": "",
-    }
+    assert contest.HistoryPrefill == {}
+    assert type(contest).set_contact_vars is ContestBase.set_contact_vars
 
 
 def test_build_reports_wags_invalid_status(headless, monkeypatch):

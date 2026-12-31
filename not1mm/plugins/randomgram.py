@@ -129,24 +129,3 @@ class Contest(ContestBase):
                             entry.save_contact()
                             continue
                         entry.process_function_key(button)
-
-    def populate_history_info_line(self, entry):
-        """Show the call, name and user text for the typed callsign."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the name from the call history file when it is empty."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.SntNrText.text() == "":
-                entry.fields.SntNrText.setText(f"{result.get('Name', '')}")

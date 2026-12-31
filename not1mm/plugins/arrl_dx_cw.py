@@ -34,6 +34,9 @@ class Contest(ContestBase):
         "RST Received",
         "Power or state or province",
     )
+    HistoryPrefill = {
+        "Exchange1": ("Power", "State"),
+    }
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
         "Call",
@@ -100,28 +103,3 @@ class Contest(ContestBase):
         contact["SNT"] = entry.fields.SNTText.text()
         contact["RCV"] = entry.fields.RCVText.text()
         contact["NR"] = entry.fields.Exchange1Text.text()
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('Power', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                if result.get("State", ""):
-                    entry.fields.Exchange1Text.setText(f"{result.get('State', '')}")
-                if result.get("Power", ""):
-                    entry.fields.Exchange1Text.setText(f"{result.get('Power', '')}")

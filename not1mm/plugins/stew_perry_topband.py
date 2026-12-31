@@ -28,6 +28,9 @@ class Contest(ContestBase):
     EntryWindowInfo = ("SNTText", 450, "RCVText", 450, "RcvNrText", 625)
     FrameText = ("SNT", "RCV", "Grid")
     AccessibleNames = ("RST Sent", "RST Received", "Grid")
+    HistoryPrefill = {
+        "NR": "Loc1",
+    }
     # After a call lookup the focus goes straight to the grid.
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
@@ -79,24 +82,3 @@ class Contest(ContestBase):
             f"{str(contact.get('NR', '')).ljust(3)} "
             f"{str(contact.get('Sect', '')).ljust(6)}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Show the call history file's entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Loc1', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the grid from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")

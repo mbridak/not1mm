@@ -27,8 +27,8 @@ class Contest(ContestBase):
     SupportsFT8 = True
     SendsRTCScore = True
     # The reports are hidden; only the two exchange fields are shown.
-    EntryWindowInfo = ("NameText", 855, "RcvNrText", 625)
-    QsoErrorString = "NameText_Any_not_Empty, RcvNrText_Any_not_Empty"
+    EntryWindowInfo = ("NameText", 855, "Exchange1Text", 615)
+    QsoErrorString = "NameText_Any_not_Empty, Exchange1Text_Any_not_Empty"
     FrameText = ("Name", "Number or State")
     AccessibleNames = (
         "Name",
@@ -41,7 +41,8 @@ class Contest(ContestBase):
         "Snt",
         "Rcv",
         "SentNr",
-        "RcvNr",
+        "Name",
+        "Exchange1",
         "M1",
         "PTS",
     ]
@@ -52,22 +53,6 @@ class Contest(ContestBase):
     MultSqlString = "CallSign"
     IsMult1Per = 4
 
-    def set_contact_vars(self, contact, entry):
-        """The member's name and number; the sent exchange is a setting."""
-        contact["SNT"] = self.report_default()
-        contact["RCV"] = self.report_default()
-        contact["Name"] = entry.fields.NameText.text().upper()
-        contact["NR"] = (
-            entry.fields.NameText.text().upper() + " " + entry.fields.RcvNrText.text()
-        )
-
-    def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
-        """Recall the name and number from an earlier CWT QSO."""
-        parts = str(fields.get("NR", "") or "").upper().split()
-        if len(parts) != 2:
-            return {"Name": "", "NR": ""}
-        return {"Name": parts[0], "NR": parts[1]}
-
     def ft8_handler(self, entry, the_packet: dict):
         """Process a logged QSO packet from WSJT-X or FlDigi."""
         their_name = the_packet.get("NAME", "").upper()
@@ -76,12 +61,12 @@ class Contest(ContestBase):
         ).upper()
         entry.callsign.setText(the_packet.get("CALL", ""))
         entry.fields.NameText.setText(their_name)
-        entry.fields.RcvNrText.setText(their_nr)
+        entry.fields.Exchange1Text.setText(their_nr)
         entry.contact["Call"] = the_packet.get("CALL", "")
         entry.contact["SNT"] = self.report_default()
         entry.contact["RCV"] = self.report_default()
         entry.contact["Name"] = their_name
-        entry.contact["NR"] = f"{their_name} {their_nr}"
+        entry.contact["Exchange1"] = their_nr
         entry.contact["Mode"] = the_packet.get("MODE", "ERR")
         entry.contact["Freq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
         entry.contact["QSXFreq"] = round(float(the_packet.get("FREQ", "0.0")) * 1000, 2)
@@ -90,25 +75,24 @@ class Contest(ContestBase):
         )
         entry.save_contact()
 
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the exchange from the call history file, if it has one."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.NameText.text() == "":
-                entry.fields.NameText.setText(f"{result.get('Name', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")
+    def cabrillo_qso_line(self, contact):
+        """The CW-OPS line: the received member number/state is Exchange1."""
+        the_date_and_time = contact.get("TS", "")
+        loggeddate = the_date_and_time[:10]
+        loggedtime = the_date_and_time[11:13] + the_date_and_time[14:16]
+        frequency = str(round(contact.get("Freq", "0"))).rjust(5)
+        received = " ".join(
+            str(part)
+            for part in (contact.get("Name", ""), contact.get("Exchange1", ""))
+            if part
+        )
+        return (
+            f"QSO: {frequency} {self.cabrillo_mode(contact.get('Mode', ''))} "
+            f"{loggeddate} {loggedtime} "
+            f"{contact.get('StationPrefix', '').ljust(13)} "
+            f"{str(contact.get('SNT', '')).ljust(3)} "
+            f"{str(contact.get('SentNr', '')).ljust(6)} "
+            f"{contact.get('Call', '').ljust(13)} "
+            f"{str(contact.get('RCV', '')).ljust(3)} "
+            f"{received.ljust(6)}"
+        )

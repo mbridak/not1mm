@@ -338,6 +338,7 @@ class Fields:
         self._font: tuple | None = None
         self._palette = None
         self._edit_font = edit_font
+        self._prefill_keys: set[str] = set()
         self._callsign = self._build_callsign(callsign_frame)
         self.callsign = self._callsign.edit
         self.callsign_label = self._callsign.label
@@ -373,8 +374,31 @@ class Fields:
             edit_font=self._edit_font,
         )
         field.set_label(None)
+        # A separate label beside "Callsign" shows recalled operator details
+        # (Name, Location) without touching the translatable field label.
+        info_label = QtWidgets.QLabel(field.frame)
+        info_label.setObjectName("CallSignInfoLabel")
+        info_label.setText("")
+        self.callsign_info_label = info_label
+        layout = field.frame.layout()
+        layout.removeWidget(field.label)
+        header = QtWidgets.QHBoxLayout()
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(0)
+        header.addWidget(field.label)
+        header.addWidget(info_label)
+        header.addStretch(1)
+        layout.insertLayout(0, header)
         self.layout.insertWidget(0, field.frame, CALLSIGN_SPEC.width)
         return field
+
+    def set_callsign_info(self, name: str = "", location: str = "") -> None:
+        """Show recalled operator name/location beside the Callsign title."""
+        label = getattr(self, "callsign_info_label", None)
+        if label is None:
+            return
+        parts = [str(part).strip() for part in (name, location) if str(part).strip()]
+        label.setText(f" - {', '.join(parts)}" if parts else "")
 
     # -- building ----------------------------------------------------------
     def configure(self, boxes) -> bool:
@@ -514,7 +538,17 @@ class Fields:
         the zone in ``ZN`` but N1MM's zone box is ``Exchange1Text``).
         """
         mismatched = frozenset(mismatched or ())
-        for column, value in (values or {}).items():
+        values = dict(values or {})
+        keys = set(values)
+        # Clear a field that a previous prefill managed but the new one does
+        # not, unless the operator owns it.  This keeps partial/default maps
+        # from leaving stale prefills behind on a callsign change.
+        for previous in tuple(self._prefill_keys - keys):
+            field = self.field(previous) or self.by_column(previous)
+            if field is not None and not field.user_filled:
+                field.set_prefill("")
+        self._prefill_keys = keys
+        for column, value in values.items():
             field = self.field(column) or self.by_column(column)
             if field is not None:
                 field.set_prefill(
@@ -544,6 +578,7 @@ class Fields:
 
     def clear_exchange(self) -> None:
         """Clear every exchange box except the two reports."""
+        self._prefill_keys.clear()
         for field in self._boxes.values():
             if field.name not in ("SNTText", "RCVText"):
                 field.clear()

@@ -30,6 +30,9 @@ class Contest(ContestBase):
         "RST Received",
         "Received Exchange",
     )
+    HistoryPrefill = {
+        "Exchange1": "State",
+    }
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
         "Call",
@@ -86,24 +89,3 @@ class Contest(ContestBase):
         cmd = {"cmd": "UPDATELOG"}
         if self.parent.log_window:
             self.parent.log_window.msg_from_main(cmd)
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the received exchange from the call history entry."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('State', '')}")

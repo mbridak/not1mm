@@ -171,24 +171,3 @@ class Contest(ContestBase):
         The module never wrote ``IsMultiplierN`` and its replay was empty, so
         the column stays unmarked and the score keeps its own queries.
         """
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received province from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

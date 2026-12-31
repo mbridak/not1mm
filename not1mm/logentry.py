@@ -429,12 +429,6 @@ class LogEntry(QtCore.QObject):
             self.check_callsign(stripped_text)
         else:
             self._refresh_live_contact_status()
-        if (
-            host.contest
-            and host.use_call_history
-            and hasattr(host.contest, "populate_history_info_line")
-        ):
-            host.contest.populate_history_info_line(self)
 
     def callsign_command(self) -> None:
         """Run the callsign that was just typed, ended by a SPACE."""
@@ -477,10 +471,6 @@ class LogEntry(QtCore.QObject):
         cmd["call"] = text
         if host.lookup_service:
             host.lookup_service.msg_from_main(cmd)
-        if host.contest:
-            if host.use_call_history and hasattr(host.contest, "check_call_history"):
-                host.contest.check_call_history(self)
-                self._refresh_live_contact_status()
 
     def grab_spot(self) -> bool:
         """Put the call of the spot near the VFO in the empty callsign field."""
@@ -602,6 +592,13 @@ class LogEntry(QtCore.QObject):
         if not callsign:
             self._contact_info = None
             self._entry_prefill = ({}, frozenset())
+            history = getattr(self, "history_info", None)
+            if history is not None:
+                history.setText("")
+            fields = self.__dict__.get("fields")
+            set_info = getattr(fields, "set_callsign_info", None)
+            if callable(set_info):
+                set_info("", "")
             self._show_contact_status(None)
             return
         self._contact_info = self._live_contact_info(callsign)
@@ -616,7 +613,13 @@ class LogEntry(QtCore.QObject):
             logged_band = get_logged_band(str(radio.get("vfoa", 0.0)))
         band = float(logged_band)
         mode = radio.get("mode", "")
-        prefill, mismatched = contact_info.recall_prefill(
+        (
+            prefill,
+            mismatched,
+            history_line,
+            operator_name,
+            operator_location,
+        ) = contact_info.recall_prefill_details(
             host,
             host.contest,
             callsign,
@@ -627,7 +630,20 @@ class LogEntry(QtCore.QObject):
         self._entry_prefill = (prefill, mismatched)
         self.fields.apply_prefill(prefill, mismatched)
         info = self._live_contact_info(callsign)
+        info = replace(
+            info,
+            history_line=history_line,
+            operator_name=operator_name,
+            operator_location=operator_location,
+        )
         self._contact_info = info
+        history = getattr(self, "history_info", None)
+        if history is not None:
+            history.setText(info.history_line)
+        fields = self.__dict__.get("fields")
+        set_info = getattr(fields, "set_callsign_info", None)
+        if callable(set_info):
+            set_info(info.operator_name, info.operator_location)
 
         self.contact["CountryPrefix"] = info.prefix
         self.contact["ZN"] = info.zone
@@ -702,6 +718,10 @@ class LogEntry(QtCore.QObject):
         self._entry_prefill = ({}, frozenset())
         self._show_contact_status(None)
         self.clear_status_text()
+        fields = self.__dict__.get("fields")
+        set_info = getattr(fields, "set_callsign_info", None)
+        if callable(set_info):
+            set_info("", "")
 
         if host.contest:
             mults = host.contest.show_mults()

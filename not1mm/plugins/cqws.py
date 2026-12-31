@@ -119,9 +119,3 @@ class Contest(ContestBase):
         result = self.parent.database.fetch_points()
         points = int(result.get("Points") or 0) if result is not None else 0
         return points * (1 + self.show_mults())
-
-    def populate_history_info_line(self, entry):
-        """Not used: this contest has no call history entry."""
-
-    def check_call_history(self, entry):
-        """Not used: this contest has no call history entry."""

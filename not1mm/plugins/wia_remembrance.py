@@ -209,15 +209,3 @@ A station may be worked once per band every three hours.  FM counts as SSB and R
             f"{str(contact.get('RCV', '')).ljust(3)} "
             f"{str(contact.get('NR', '')).rjust(3, '0').ljust(6)}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Show the history info for the typed call."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")

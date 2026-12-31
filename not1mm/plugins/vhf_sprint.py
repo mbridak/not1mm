@@ -43,6 +43,9 @@ class Contest(ContestBase):
         "Sent Grid",
         "Gridsquare",
     )
+    HistoryPrefill = {
+        "NR": "Loc1",
+    }
     NumMults = 1
     Multiplier1Name = "Grid"
     MultSqlString = "NR"
@@ -132,24 +135,3 @@ class Contest(ContestBase):
         entry.fields.SntNrText.setText(my_grid)
         entry.fields.RcvNrText.setText(their_grid)
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('Loc1', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received locator from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Loc1', '')}")

@@ -154,6 +154,9 @@ class Contest(ContestBase):
         "Received Serial Number",
         "Received Locator",
     )
+    HistoryPrefill = {
+        "Exchange1": "Loc1",
+    }
     # Each contacted locator square -- the first four characters of the
     # exchange -- once per band.
     NumMults = 1
@@ -423,27 +426,3 @@ class Contest(ContestBase):
                         entry.process_function_key(button)
                 if focused is entry.callsign:
                     entry.fields.RcvNrText.setFocus()
-
-    def populate_history_info_line(self, entry):
-        """Fill history info label from call history"""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            name = result.get("Name", "") or ""
-            loc = result.get("Loc1", "") or ""
-            usertext = result.get("UserText", "") or ""
-            info = ", ".join(
-                x for x in [result.get("Call", ""), name, loc, usertext] if x
-            )
-            entry.history_info.setText(info)
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Pre-fill locator from call history if available"""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('Loc1', '')}")

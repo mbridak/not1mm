@@ -349,24 +349,3 @@ class Contest(ContestBase):
                     w(l)
             saved.append(f"{os.path.basename(fn)} ({len(qs)} QSO, {tot_pts} pts)")
         parent.show_message_box("EDI logs saved:\n" + "\n".join(saved))
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('Exch1', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the sent locator from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.SntNrText.text() == "":
-                entry.fields.SntNrText.setText(f"{result.get('Exch1', '')}")

@@ -52,6 +52,9 @@ class Contest(ContestBase):
     EntryWindowInfo = ("NameText", 855, "SectText", 600)
     FrameText = ("Name", "State")
     AccessibleNames = ("Name", "State")
+    HistoryPrefill = {
+        "Sect": "State",
+    }
     # The module focused the name field after a lookup, not the location.
     LogInfo = [
         "YYYY-MM-DD HH:MM:SS",
@@ -282,26 +285,3 @@ class Contest(ContestBase):
         )
         logger.debug("%s", f"{entry.contact=}")
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the name and location from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.NameText.text() == "":
-                entry.fields.NameText.setText(f"{result.get('Name', '')}")
-            if entry.fields.SectText.text() == "":
-                entry.fields.SectText.setText(f"{result.get('State', '')}")

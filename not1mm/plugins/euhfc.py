@@ -42,6 +42,9 @@ class Contest(ContestBase):
         "RST Received",
         "License Year",
     )
+    HistoryPrefill = {
+        "Exchange1": "Sect",
+    }
     # Each licence year once per band, whatever the mode.
     NumMults = 1
     Multiplier1Name = "NR"
@@ -91,24 +94,3 @@ class Contest(ContestBase):
             f"{str(contact.get('RCV', '')).ljust(3)} "
             f"{str(contact.get('NR', '')).ljust(3)}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Sect', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the licence year from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('Sect', '')}")

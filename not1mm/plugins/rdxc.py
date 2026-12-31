@@ -204,24 +204,3 @@ class Contest(ContestBase):
         if mycontinent == hiscontinent:
             return 3  # QSO with a different country on your continent
         return 5  # QSO with another continent
-
-    def populate_history_info_line(self, entry):
-        """Show what call history knows about the station."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received oblast from call history."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

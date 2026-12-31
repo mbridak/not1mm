@@ -201,25 +201,3 @@ class Contest(ContestBase):
             f"{exch1.ljust(10)} "
             f"{exch2.ljust(5)} "
         )
-
-    def populate_history_info_line(self, entry):
-        """Show what the call history file knows about this call."""
-        result = self.parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('Sect', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the exchange from the call history file when it is empty."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.NameText.text() == "":
-                entry.fields.NameText.setText(f"{result.get('Name', '')}")
-            if entry.fields.SectText.text() == "":
-                entry.fields.SectText.setText(f"{result.get('Sect', '')}")

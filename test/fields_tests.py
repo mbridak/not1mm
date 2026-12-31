@@ -216,6 +216,64 @@ def test_rebuild_keeps_the_callsign_and_the_same_row_keeps_its_text(app, window)
     assert fields.edit("SntNrText") is None
 
 
+def test_callsign_info_label_is_separate_from_the_callsign_label(app, window):
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(DEFAULT_ENTRY_WINDOW))
+
+    assert fields.callsign_label.text() == "Callsign"
+    assert fields.callsign_info_label.text() == ""
+
+    fields.set_callsign_info("Mike", "CA")
+    assert fields.callsign_label.text() == "Callsign"
+    assert fields.callsign_info_label.text() == " - Mike, CA"
+
+    fields.set_callsign_info("Mike", "")
+    assert fields.callsign_info_label.text() == " - Mike"
+
+    fields.set_callsign_info("", "")
+    assert fields.callsign_info_label.text() == ""
+
+
+def test_cwt_history_prefill_survives_reapplication(app, window):
+    """The cached prefill map keeps both CWT history fields on focus changes."""
+    from types import SimpleNamespace
+
+    from not1mm.lib import contact_info
+
+    class Database:
+        def fetch_previous_qso(self, call):
+            return {}
+
+        def fetch_call_history(self, call):
+            return {"Call": call, "Name": "MIKE", "Exch1": "123"}
+
+    parent = SimpleNamespace(
+        pref={"use_call_history": True},
+        database=Database(),
+        radio_state={"vfoa": 7010000, "mode": "CW"},
+    )
+    contest = load_contest("cwt", parent)
+    prefill, _mismatch, *_ = contact_info.recall_prefill_details(
+        parent, contest, "K1ABC", band=7.0, mode="CW"
+    )
+    layout, callsign_frame = window
+    fields = Fields(layout, callsign_frame)
+    fields.configure(parse_entry_window_info(("NameText", 855, "Exchange1Text", 615)))
+
+    fields.apply_prefill(prefill)
+    fields.apply_prefill(prefill)
+
+    assert fields.NameText.text() == "MIKE"
+    assert fields.Exchange1Text.text() == "123"
+    assert fields.field("NameText").user_filled is False
+    assert fields.field("Exchange1Text").user_filled is False
+
+    fields.apply_prefill({})
+    assert fields.NameText.text() == ""
+    assert fields.Exchange1Text.text() == ""
+
+
 def test_prefill_fills_the_matching_column(app, window):
     layout, callsign_frame = window
     fields = Fields(layout, callsign_frame)

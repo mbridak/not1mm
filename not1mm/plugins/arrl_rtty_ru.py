@@ -29,6 +29,9 @@ class Contest(ContestBase):
     EntryWindowInfo = DEFAULT_ENTRY_WINDOW
     FrameText = ("SNT", "RCV", "SentNR", "State|Prov|SN")
     AccessibleNames = ("RST Sent", "", "Sent Number", "State Province or Serial Number")
+    HistoryPrefill = {
+        "NR": "State",
+    }
     # A state/province (or serial) and a DXCC country, each once per band.
     NumMults = 1
     Multiplier1Name = "CountryPrefix"
@@ -162,24 +165,3 @@ class Contest(ContestBase):
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('State', '')}")

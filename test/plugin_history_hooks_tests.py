@@ -1,88 +1,64 @@
-"""Call-history hooks take the invoking entry explicitly."""
+"""Call history is declarative and no longer bypasses prefill."""
 
 from __future__ import annotations
 
 import ast
-from types import SimpleNamespace
 
 from not1mm.lib.contest import PLUGIN_PATH, load_contest
+from not1mm.lib.contact_info import history_prefill
 
 HISTORY_METHODS = {"populate_history_info_line", "check_call_history"}
-ENTRY_ATTRS = {"callsign", "history_info", "fields"}
 
 
-def test_every_history_hook_takes_entry_and_does_not_use_parent_proxies():
+def test_no_plugin_defines_the_old_history_hooks():
     for path in sorted(PLUGIN_PATH.glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if not (isinstance(node, ast.FunctionDef) and node.name in HISTORY_METHODS):
-                continue
-            assert [arg.arg for arg in node.args.args] == [
-                "self",
-                "entry",
-            ], (path.name, node.name)
-            for attr in ast.walk(node):
-                if not (isinstance(attr, ast.Attribute) and attr.attr in ENTRY_ATTRS):
-                    continue
-                receiver = attr.value
-                is_parent = isinstance(receiver, ast.Name) and receiver.id == "parent"
-                is_self_parent = (
-                    isinstance(receiver, ast.Attribute)
-                    and receiver.attr == "parent"
-                    and isinstance(receiver.value, ast.Name)
-                    and receiver.value.id == "self"
-                )
-                assert not (is_parent or is_self_parent), (
-                    path.name,
-                    node.name,
-                    attr.attr,
-                )
+            if isinstance(node, ast.FunctionDef):
+                assert node.name not in HISTORY_METHODS, (path.name, node.name)
 
 
-class TextEdit:
-    def __init__(self, text=""):
-        self._text = text
+def test_history_line_and_prefill_are_declarative():
+    from not1mm.lib import contact_info
 
-    def text(self):
-        return self._text
+    contest = load_contest("naqp_cw", None)
+    row = {
+        "Call": "W1AW",
+        "Name": "Dave",
+        "State": "MN",
+        "UserText": "note",
+    }
+    fields = {"Name": "Dave", "State": "MN", "_history": row}
+    assert contest.HistoryPrefill == {"Sect": "State"}
+    assert contest.history_line(row) == "W1AW, Dave, MN, note"
+    assert contact_info._contest_prefill(contest, "W1AW", 14.0, "CW", fields, None) == {
+        "Name": "Dave",
+        "Sect": "MN",
+    }
 
-    def setText(self, text):  # noqa: N802
-        self._text = text
+
+def test_history_line_skips_zero_valued_fields():
+    contest = load_contest("cq_ww_cw", None)
+    row = {
+        "Call": "K1ABC",
+        "Name": "Mike",
+        "CQZone": 0,
+        "ITUZone": "0",
+        "CK": 0,
+        "UserText": "note",
+    }
+    assert contest.history_line(row) == "K1ABC, Mike, note"
 
 
-class Fields:
-    def __init__(self):
-        self.NameText = TextEdit()
-        self.SectText = TextEdit()
+def test_history_prefill_uses_previous_qso_before_history():
+    mapping = {"NR": "Exch1", "Name": "Name"}
+    fields = {
+        "_previous": {"NR": "111", "Exchange1": "111", "Name": "Ann"},
+        "_history": {"Exch1": "222", "Name": "History"},
+    }
+    assert history_prefill(fields, mapping) == {"NR": "111", "Name": "Ann"}
 
 
-def test_history_hooks_use_the_passed_entry_and_parent_database():
-    calls = []
-
-    class Database:
-        def fetch_call_history(self, call):
-            calls.append(call)
-            return {
-                "Call": call,
-                "Name": "Dave",
-                "State": "MN",
-                "UserText": "note",
-            }
-
-    parent = SimpleNamespace(database=Database())
-    contest = load_contest("naqp_cw", parent)
-    entry = SimpleNamespace(
-        callsign=TextEdit("W1AW"),
-        history_info=TextEdit(),
-        fields=Fields(),
-    )
-
-    contest.populate_history_info_line(entry)
-    assert calls == ["W1AW"]
-    assert entry.history_info.text() == "W1AW, Dave, MN, note"
-
-    contest.check_call_history(entry)
-    assert calls == ["W1AW", "W1AW"]
-    assert entry.history_info.text() == "note"
-    assert entry.fields.NameText.text() == "Dave"
-    assert entry.fields.SectText.text() == "MN"
+def test_history_prefill_returns_complete_managed_map():
+    mapping = {"NR": "Exch1", "Name": "Name"}
+    assert history_prefill({}, mapping) == {"NR": "", "Name": ""}

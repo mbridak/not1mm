@@ -156,24 +156,3 @@ And in the exchange macro put '# {EXCH}'.
             f"{str(contact.get('NR', '')).ljust(6)}"
             f"{str(contact.get('Exchange1', '')).ljust(14)} "
         )
-
-    def populate_history_info_line(self, entry):
-        """Show what call history knows about the station."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the coordinates from call history."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")

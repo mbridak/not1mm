@@ -159,8 +159,13 @@ See the Contest Specific Notes section of the manual for more info.
         contact["Call"] = call
 
     def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
-        """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial(entry)}
+        """Offer the next serial and any recalled check/section."""
+        fields = fields or {}
+        prefill = {"SentNr": self.sent_serial(entry)}
+        ck = str(fields.get("CK", "") or "").strip()
+        sect = str(fields.get("Sect", "") or "").strip().upper()
+        prefill["Exchange1"] = f"{ck}{sect}" if (ck or sect) else ""
+        return prefill
 
     def cabrillo_qso_line(self, contact):
         """The Sweepstakes line: the operator's own exchange, then the received.

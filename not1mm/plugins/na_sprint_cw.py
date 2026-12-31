@@ -375,8 +375,23 @@ S&P  F5:      {MYCALL}
 
     # -- logging -------------------------------------------------------------
     def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
-        """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial(entry)}
+        """Offer the next serial and the recalled name/location exchange."""
+        fields = fields or {}
+        history = fields.get("_history") or {}
+        prefill = {"SentNr": self.sent_serial(entry)}
+        name = str(fields.get("Name", "") or "").strip().upper()
+        location = (
+            str(
+                fields.get("Sect")
+                or fields.get("State")
+                or _history_location(history)
+                or ""
+            )
+            .strip()
+            .upper()
+        )
+        prefill["Exchange1"] = f"{name} {location}".strip()
+        return prefill
 
     def points(self, contact):
         """1 point for a valid QSO; a non-NA operator scores only NA contacts."""
@@ -586,30 +601,6 @@ S&P  F5:      {MYCALL}
                         entry.process_function_key(button)
 
     # -- call history --------------------------------------------------------
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{_history_location(result)}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill name and location from call history."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                prefill_text = f"{result.get('Name', '')} {_history_location(result)}"
-                prefill_text = prefill_text.strip().upper()
-                if prefill_text:
-                    entry.fields.Exchange1Text.setText(prefill_text + " ")
-
     # -- FT8 / digital -------------------------------------------------------
     def ft8_handler(self, entry, packet: dict):
         """Log a QSO sent as an ADIF UDP packet (fldigi, MMTTY bridges, etc).

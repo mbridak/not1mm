@@ -69,6 +69,9 @@ class ContactInfo:
     mults: tuple[MultInfo, ...] = ()
     prefill: Mapping[str, str] = field(default_factory=dict)
     mismatched: frozenset[str] = frozenset()
+    history_line: str = ""
+    operator_name: str = ""
+    operator_location: str = ""
 
 
 def usable_grid(grid) -> str:
@@ -138,6 +141,44 @@ _PREFILL_BOX_COLUMNS = {
     "NameText": "Name",
     "CommentText": "Comment",
 }
+
+
+# How a CALLHISTORY field maps to previous-QSO columns when looking for a
+# more-specific value from the last QSO in this contest.
+_PREVIOUS_ALIASES = {
+    "Exch1": ("NR", "Exchange1"),
+    "Loc1": ("GridSquare",),
+    "Sect": ("Sect",),
+    "State": ("State", "Sect"),
+    "Name": ("Name",),
+    "CQZone": ("ZN", "CQZone"),
+    "ITUZone": ("ITUZone",),
+    "CK": ("CK",),
+    "Power": ("Power",),
+    "Misc": ("MiscText",),
+    "Loc2": ("Loc2",),
+}
+
+
+# Contact columns recall() may fill from a previous QSO or CALLHISTORY.  A
+# declared entry box carrying one of these columns gets its recalled value
+# without a contest-specific HistoryPrefill mapping.
+_RECALL_PREFILL_COLUMNS = frozenset(
+    {
+        "Name",
+        "Exchange1",
+        "NR",
+        "GridSquare",
+        "Sect",
+        "State",
+        "Loc2",
+        "CK",
+        "Power",
+        "MiscText",
+        "CQZone",
+        "ITUZone",
+    }
+)
 
 
 def _prefill_mismatches(prefill, fields, zone_type) -> frozenset[str]:
@@ -237,11 +278,14 @@ def _recall_call_history(parent, call, contact) -> dict:
     if not result:
         return {}
     _fill(contact, "GridSquare", result.get("Loc1", ""))
+    _fill(contact, "Loc2", result.get("Loc2", ""))
     _fill(contact, "Sect", result.get("Sect", ""))
     _fill(contact, "State", result.get("State", ""))
     _fill(contact, "Name", result.get("Name", ""))
     _fill(contact, "CQZone", _as_int(result.get("CqZone")))
     _fill(contact, "ITUZone", _as_int(result.get("ITUZone")))
+    _fill(contact, "CK", result.get("CK", ""))
+    _fill(contact, "Power", result.get("Power", ""))
     _fill(contact, "NR", result.get("Exch1", ""))
     _fill(contact, "Exchange1", result.get("Exch1", ""))
     _fill(contact, "MiscText", result.get("Misc", ""))
@@ -261,6 +305,9 @@ def _recall_previous_qso(parent, call, contact) -> dict:
         "Exchange1",
         "MiscText",
         "Name",
+        "Prec",
+        "CK",
+        "Power",
         "ZN",
     ):
         _fill(contact, key, result.get(key))
@@ -283,6 +330,104 @@ def recall(parent, call, zone_type="CQ", band=None, mode=None) -> dict:
     if contact.get("ZN") in (None, ""):
         contact["ZN"] = _zone_of(contact, zone_type)
     return contact
+
+
+def _prefill_text(value) -> str:
+    if value in (None, "", 0):
+        return ""
+    return str(value).strip()
+
+
+def history_prefill(fields, mapping) -> dict[str, str]:
+    """Build a complete managed prefill map from a contest's field mapping.
+
+    ``mapping`` is ``{target contact column: CALLHISTORY field}``; a target may
+    also map to a tuple of source fields, tried in order.  Previous-QSO values
+    win over the call-history row.
+    """
+    if not mapping:
+        return {}
+    fields = fields or {}
+    previous = fields.get("_previous") or {}
+    history = fields.get("_history") or {}
+    result = {}
+    for target, source in mapping.items():
+        value = _prefill_text(previous.get(target))
+        sources = (source,) if isinstance(source, str) else tuple(source)
+        if not value:
+            for key in sources:
+                for alias in _PREVIOUS_ALIASES.get(key, ()):
+                    value = _prefill_text(previous.get(alias))
+                    if value:
+                        break
+                if value:
+                    break
+        if not value:
+            for key in sources:
+                value = _prefill_text(history.get(key))
+                if value:
+                    break
+        if not value:
+            value = _prefill_text(fields.get(target))
+        result[target] = value
+    return result
+
+
+def _default_prefill(contest, fields, skip_columns) -> dict[str, str]:
+    """Recalled values for declared boxes whose columns match a recall column."""
+    boxes = getattr(contest, "entry_boxes", None)
+    if not callable(boxes):
+        return {}
+    fields = fields or {}
+    result = {}
+    for box in boxes():
+        column = getattr(getattr(box, "spec", None), "column", "")
+        if (
+            not column
+            or column in skip_columns
+            or column in result
+            or column not in _RECALL_PREFILL_COLUMNS
+        ):
+            continue
+        value = _prefill_text(fields.get(column))
+        if value and value != "0":
+            result[column] = value
+    return result
+
+
+def _target_columns(contest, mapping) -> set[str]:
+    """Map prefill keys (columns or box names) to the columns they target."""
+    boxes = getattr(contest, "entry_boxes", None)
+    names = {}
+    if callable(boxes):
+        for box in boxes():
+            names[box.spec.name] = box.spec.column
+    return {names.get(key, key) for key in (mapping or {})}
+
+
+def _contest_prefill(contest, call, band, mode, fields, entry) -> dict[str, str]:
+    """Merge generic recall/history prefill with the contest's own prefill."""
+    if contest is None:
+        return {}
+    method = getattr(contest, "history_prefill", None)
+    if callable(method):
+        history = method(fields) or {}
+    else:
+        history = history_prefill(fields, getattr(contest, "HistoryPrefill", None))
+    custom = contest.prefill_contact(call, band, mode, fields, entry=entry) or {}
+    skip = _target_columns(contest, history) | _target_columns(contest, custom)
+    merged = _default_prefill(contest, fields, skip)
+    merged.update(history)
+    merged.update(custom)
+    return merged
+
+
+def _display_operator(fields) -> tuple[str, str]:
+    name = str(fields.get("Name", "") or "").strip()
+    location = str(fields.get("State", "") or "").strip()
+    if not location:
+        location = str(fields.get("Sect", "") or "").strip()
+    return name, location
 
 
 def station_facts(lookup, station) -> dict:
@@ -327,8 +472,8 @@ def current_band_mode(parent, band=None, mode=None):
     return band, mode
 
 
-def recall_prefill(parent, contest, call, band=None, mode=None, entry=None):
-    """The prefill map and disputed columns for *call*, without scoring."""
+def recall_prefill_details(parent, contest, call, band=None, mode=None, entry=None):
+    """Prefill, disputed columns, history line and display info for *call*."""
     zone_type = "CQ" if contest is None else contest.ZoneType
     if parent is None or getattr(parent, "database", None) is None:
         fields = {"Call": call}
@@ -344,11 +489,27 @@ def recall_prefill(parent, contest, call, band=None, mode=None, entry=None):
     fields.setdefault("Call", call)
     fields["Band"] = band
     fields["Mode"] = mode
-    prefill = {}
-    if contest is not None:
-        prefill = contest.prefill_contact(call, band, mode, fields, entry=entry) or {}
-        fields.update(prefill)
+    prefill = _contest_prefill(contest, call, band, mode, fields, entry)
+    fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
+    history_line = ""
+    if contest is not None and callable(getattr(contest, "history_line", None)):
+        history_line = str(contest.history_line(fields.get("_history") or {}) or "")
+    operator_name, operator_location = _display_operator(fields)
+    return (
+        prefill,
+        mismatched,
+        history_line,
+        operator_name,
+        operator_location,
+    )
+
+
+def recall_prefill(parent, contest, call, band=None, mode=None, entry=None):
+    """The prefill map and disputed columns for *call*, without scoring."""
+    prefill, mismatched, *_rest = recall_prefill_details(
+        parent, contest, call, band=band, mode=mode, entry=entry
+    )
     return prefill, mismatched
 
 
@@ -411,9 +572,13 @@ def build(
     fields["Mode"] = mode
     prefill = {}
     if contest is not None and contact is None:
-        prefill = contest.prefill_contact(call, band, mode, fields, entry=entry) or {}
+        prefill = _contest_prefill(contest, call, band, mode, fields, entry)
         fields.update(prefill)
     mismatched = _prefill_mismatches(prefill, fields, zone_type)
+    history_line = ""
+    if contest is not None and callable(getattr(contest, "history_line", None)):
+        history_line = str(contest.history_line(fields.get("_history") or {}) or "")
+    operator_name, operator_location = _display_operator(fields)
 
     station = getattr(parent, "station", None) or {}
     if contest is None:
@@ -468,6 +633,9 @@ def build(
         mults=mults,
         prefill=prefill,
         mismatched=mismatched,
+        history_line=history_line,
+        operator_name=operator_name,
+        operator_location=operator_location,
     )
     logger.debug(f"call={call} band={band} mode={mode} {str(info)}")
     return info

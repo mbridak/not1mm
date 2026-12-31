@@ -280,7 +280,7 @@ def test_esm_checks_pass_the_entry(app):
     ]
 
 
-def test_callsign_history_hooks_receive_the_entry(app):
+def test_callsign_changes_do_not_use_removed_history_hooks(app):
     calls = []
 
     class Contest:
@@ -317,11 +317,8 @@ def test_callsign_history_hooks_receive_the_entry(app):
     entry._refresh_live_contact_status = lambda: None
 
     entry.callsign_changed()
-    assert calls == [("populate", entry)]
-
-    calls.clear()
     entry.callsign_commit()
-    assert calls == [("check", entry)]
+    assert calls == []
 
 
 def test_entry_owns_next_field_and_tab_next_state(app):

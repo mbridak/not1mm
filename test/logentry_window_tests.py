@@ -49,6 +49,10 @@ def test_logentry_window_loads_ui_and_builds_fields(app):
     )
     assert window.dockWidgetContents.layout() is window.verticalLayout
     assert (
+        window.findChild(QtWidgets.QLabel, "CallSignInfoLabel")
+        is window.log_entry.fields.callsign_info_label
+    )
+    assert (
         window.dockWidgetContents.sizePolicy().verticalPolicy()
         == QtWidgets.QSizePolicy.Policy.Fixed
     )

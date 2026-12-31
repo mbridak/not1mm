@@ -123,26 +123,31 @@ def test_common_fields(contest_name):
 
 
 def test_cwt_name_and_number():
-    """CWT stores the name in Name and 'name number' in NR."""
+    """CWT stores the name in Name and the member number/state in Exchange1."""
     contact = log_packet("cwt", NAME="BOB", SRX_STRING="1234")
     assert contact["Name"] == "BOB"
-    assert contact["NR"] == "BOB 1234"
+    assert contact["Exchange1"] == "1234"
     assert contact["SentNr"] == "JOE 5678"
     assert contact["IsMultiplier1"] == 1
     assert contact["SNT"] == "599"
     assert contact["RCV"] == "599"
 
 
+def test_cwt_log_columns_include_name():
+    contest = load_contest("cwt", SimpleNamespace())
+    assert "Name" in contest.LogInfo
+
+
 def test_cwt_falls_back_to_srx():
     """CWT accepts the member number in SRX when SRX_STRING is absent."""
     contact = log_packet("cwt", NAME="BOB", SRX="1234")
-    assert contact["NR"] == "BOB 1234"
+    assert contact["Exchange1"] == "1234"
 
 
 def test_cwt_cwa():
     """CWT accepts a non member 'CWA' or state in place of the number."""
     contact = log_packet("cwt", NAME="BOB", SRX_STRING="CWA")
-    assert contact["NR"] == "BOB CWA"
+    assert contact["Exchange1"] == "CWA"
 
 
 def test_sst_name_and_spc():
@@ -287,7 +292,7 @@ def test_ft8_handler_writes_to_the_passed_entry():
         callsign=FakeLineEdit(),
         fields=SimpleNamespace(
             NameText=FakeLineEdit(),
-            RcvNrText=FakeLineEdit(),
+            Exchange1Text=FakeLineEdit(),
             SntNrText=FakeLineEdit(),
         ),
         contact={},
@@ -302,7 +307,7 @@ def test_ft8_handler_writes_to_the_passed_entry():
 
     assert entry.callsign.text() == "DL2DSL"
     assert entry.saved[0]["Name"] == "BOB"
-    assert entry.saved[0]["NR"] == "BOB 1234"
+    assert entry.saved[0]["Exchange1"] == "1234"
 
 
 def test_mainwindow_ft8_wrapper_passes_the_current_entry():

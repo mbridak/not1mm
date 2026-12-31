@@ -144,6 +144,9 @@ class Contest(ContestBase):
     EntryWindowInfo = DEFAULT_ENTRY_WINDOW
     FrameText = ("SNT", "RCV", "SentNR", "Prov or SN")
     AccessibleNames = ("RST Sent", "", "Sent Number", "Province or Serial Number")
+    HistoryPrefill = {
+        "NR": "State",
+    }
 
     def points(self, contact):
         """Two points inside EA, three into it and one otherwise."""
@@ -328,24 +331,3 @@ class Contest(ContestBase):
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('State', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received province from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('State', '')}")

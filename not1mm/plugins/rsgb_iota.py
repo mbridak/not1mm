@@ -36,6 +36,9 @@ class Contest(ContestBase):
     EntryWindowInfo = DEFAULT_ENTRY_WINDOW
     FrameText = ("SNT", "RCV", "Sent Nr", "# and Dist")
     AccessibleNames = ("RST Sent", "", "Sent Number", "Number and District")
+    HistoryPrefill = {
+        "NR": "Sect",
+    }
     # The sent and received exchanges both hold a serial and an IOTA reference
     # separated by a space, so the space in either field is part of the text.
     SpaceKeepsFocus = ("SntNrText", "RcvNrText")
@@ -148,24 +151,3 @@ class Contest(ContestBase):
             f"{str(contact.get('RCV', '')).ljust(3)} "
             f"{nr}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Fill the history line from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Sect', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Populate the exchange field from past QSO information."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Sect', '')}")

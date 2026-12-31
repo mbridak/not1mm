@@ -367,21 +367,3 @@ input each county separated by a '/'.
                     f"{the_qth.ljust(5)}"
                 )
         return lines
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Exch1', '')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result and entry.fields.Exchange1Text.text() == "":
-            entry.fields.Exchange1Text.setText(f"{result.get('Exch1', '')}")

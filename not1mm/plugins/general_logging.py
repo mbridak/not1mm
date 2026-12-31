@@ -144,24 +144,3 @@ class Contest(ContestBase):
             str(int(float(packet.get("FREQ", "0.0")) * 1000000))
         )
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show the call, name and user text for the typed callsign."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the name from the call history file when it is empty."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.NameText.text() == "":
-                entry.fields.NameText.setText(f"{result.get('Name', '')}")

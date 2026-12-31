@@ -225,24 +225,3 @@ class Contest(ContestBase):
             f"{str(contact.get('RCV', '')).ljust(3)} "
             f"{_received_serial(contact.get('NR', ''))}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Show the history info for the typed call."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Exch1', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Exch1', '')}")

@@ -95,7 +95,13 @@ class Contest(ContestBase):
 
     def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
         """Offer the recalled zone in the received-exchange box."""
+        fields = fields or {}
+        previous = fields.get("_previous") or {}
         zone = fields.get("ZN")
+        if not previous.get("ZN"):
+            sect = str((fields.get("_history") or {}).get("Sect", "") or "").strip()
+            if sect:
+                zone = sect
         return {"Exchange1": str(zone) if zone else ""}
 
     def points(self, contact):
@@ -134,24 +140,3 @@ class Contest(ContestBase):
         societies are counted from the log, and the M column is not in
         :attr:`LogInfo`.  The base would otherwise start marking rows.
         """
-
-    def populate_history_info_line(self, entry):
-        """Show what call history knows about the station."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Sect', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received ITU zone from call history."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('Sect', '')}")

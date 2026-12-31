@@ -159,8 +159,13 @@ See the Contest Specific Notes section of the manual for more info.
         contact["Call"] = call
 
     def prefill_contact(self, call, band=None, mode=None, fields=None, entry=None):
-        """Offer the next serial for the sent-exchange box."""
-        return {"SentNr": self.sent_serial(entry)}
+        """Offer the next serial and any recalled check/section."""
+        fields = fields or {}
+        prefill = {"SentNr": self.sent_serial(entry)}
+        ck = str(fields.get("CK", "") or "").strip()
+        sect = str(fields.get("Sect", "") or "").strip().upper()
+        prefill["Exchange1"] = f"{ck}{sect}" if (ck or sect) else ""
+        return prefill
 
     def cabrillo_qso_line(self, contact):
         """The Sweepstakes line: the operator's own exchange, then the received.
@@ -189,26 +194,3 @@ See the Contest Specific Notes section of the manual for more info.
             f"{str(contact.get('CK', '')).zfill(2)} "
             f"{contact.get('Sect', '')}"
         )
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('CK', '')}, "
-                f"{result.get('Sect', '')}, {result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(
-                    f" {result.get('CK', '')}{result.get('Sect', '')}"
-                )

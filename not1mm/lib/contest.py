@@ -49,7 +49,7 @@ import importlib
 import json
 import logging
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -524,6 +524,15 @@ class ContestBase:
     FrameText = ()
     # Screen-reader names, one per box; an empty string uses the box default.
     AccessibleNames = ()
+    # Call-history support.  ``HistoryPrefill`` maps entry/contact columns to
+    # CALLHISTORY fields (a tuple tries sources in order).  ``HistoryLine`` is
+    # the comma-separated template for the history_info widget; empty template
+    # hides it and empty fields are omitted.
+    HistoryPrefill: dict = {}  # noqa: RUF012
+    HistoryLine = (
+        "{Call}, {Name}, {Exch1}, {Loc1}, {Loc2}, {Sect}, {State}, "
+        "{CK}, {Power}, {CQZone}, {ITUZone}, {Misc}, {UserText}"
+    )
     # Where the focus goes once a lookup has run on the callsign.  None means
     # the first exchange box the operator still has to fill: the first box
     # that is neither a report nor the sent-exchange box (which is usually
@@ -900,6 +909,33 @@ class ContestBase:
             return "001"
         return serial
 
+    def history_prefill(self, fields=None) -> dict[str, str]:
+        """The complete call-history prefill map for the recalled *fields*."""
+        return contact_info.history_prefill(
+            fields or {}, getattr(self, "HistoryPrefill", None)
+        )
+
+    def history_line(self, history) -> str:
+        """Format one CALLHISTORY row for the entry window's history label."""
+        if not history:
+            return ""
+        template = getattr(self, "HistoryLine", "") or ""
+        if not template:
+            return ""
+        if isinstance(template, (tuple, list)):
+            template = ", ".join("{%s}" % name for name in template)
+        values = {}
+        for key, value in history.items():
+            text = str(value).strip() if value not in (None, "") else ""
+            if text and text != "0":
+                values[key] = text
+        parts = []
+        for segment in str(template).split(","):
+            rendered = segment.strip().format_map(defaultdict(str, values)).strip()
+            if rendered:
+                parts.append(rendered)
+        return ", ".join(parts)
+
     def prefill_contact(
         self, call, band=None, mode=None, fields=None, entry=None
     ) -> dict[str, str]:
@@ -972,11 +1008,20 @@ class ContestBase:
 
         The base mapping is the N1MM one (SNTText -> SNT, RcvNrText -> NR, …);
         a contest whose exchange is parsed, normalised or derived overrides
-        this.  Multipliers are marked after the columns are filled.
+        this.  A window without report boxes gets the mode's default reports.
+        Multipliers are marked after the columns are filled.
         """
-        for field in entry.fields:
-            if field.spec.column:
-                contact[field.spec.column] = field.edit.text()
+        columns = set()
+        for box in self.entry_boxes():
+            edit = getattr(entry.fields, box.spec.name, None)
+            if edit is None or not box.spec.column:
+                continue
+            contact[box.spec.column] = edit.text()
+            columns.add(box.spec.column)
+        if "SNT" not in columns:
+            contact["SNT"] = self.report_default()
+        if "RCV" not in columns:
+            contact["RCV"] = self.report_default()
 
     # -- multipliers --------------------------------------------------------
     def _mult_slots(self):

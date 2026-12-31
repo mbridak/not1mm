@@ -78,6 +78,9 @@ class Contest(ContestBase):
         "Sent Number",
         "Province or Serial Number",
     )
+    HistoryPrefill = {
+        "NR": "Sect",
+    }
     # An Italian province once per band, and a DXCC country (Italy excepted)
     # once per band.  Both keys are conditional, so they are methods.
     NumMults = 2
@@ -175,23 +178,3 @@ class Contest(ContestBase):
         )
         logger.debug("%s", f"{entry.contact=}")
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show history info if available."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Sect', '')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the received exchange from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Sect', '')}")

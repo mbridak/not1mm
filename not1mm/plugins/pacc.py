@@ -64,6 +64,9 @@ class Contest(ContestBase):
         "Sent Number",
         "Province code or Serial Number",
     )
+    HistoryPrefill = {
+        "NR": "Sect",
+    }
     # The country for a Dutch entrant, the provinces for everyone else.
     NumMults = 1
     Multiplier1Name = "State"
@@ -101,24 +104,3 @@ class Contest(ContestBase):
 
     def recalculate_mults(self):
         """Nothing to mark: the count comes from the log, not the M column."""
-
-    def populate_history_info_line(self, entry):
-        """Show what call history knows about the station."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Sect', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Prefill the province from call history."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.RcvNrText.text() == "":
-                entry.fields.RcvNrText.setText(f"{result.get('Sect', '')}")

@@ -32,6 +32,9 @@ class Contest(ContestBase):
         "Sent Serial Number",
         "Name and Serial Number",
     )
+    HistoryPrefill = {
+        "Exchange1": "Name",
+    }
     # The exchange is "name number", which contains a space.
     SpaceKeepsFocus = ("Exchange1Text",)
     LogInfo = [
@@ -121,24 +124,3 @@ class Contest(ContestBase):
             str(int(float(the_packet.get("FREQ", "0.0")) * 1000000))
         )
         entry.save_contact()
-
-    def populate_history_info_line(self, entry):
-        """Show the call history entry for the callsign being typed."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, {result.get('Name', '')}, "
-                f"{result.get('UserText', '...')}"
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Fill the received name/number field from the call history file."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(f"{result.get('UserText', '')}")
-            if entry.fields.Exchange1Text.text() == "":
-                entry.fields.Exchange1Text.setText(f"{result.get('Name', '')}")

@@ -122,25 +122,3 @@ class Contest(ContestBase):
                     f"{the_qth.ljust(5)}"
                 )
         return lines
-
-    def populate_history_info_line(self, entry):
-        """Show what the call history file knows about the call."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            entry.history_info.setText(
-                f"{result.get('Call', '')}, "
-                f"{result.get('Exch1', '')} {result.get('UserText', '')}".strip()
-            )
-        else:
-            entry.history_info.setText("")
-
-    def check_call_history(self, entry):
-        """Show the history and prefill the county field."""
-        parent = self.parent
-        result = parent.database.fetch_call_history(entry.callsign.text())
-        if result:
-            county = result.get("Exch1", "")
-            entry.history_info.setText(f"{county} {result.get('UserText', '')}".strip())
-            if county and not entry.fields.Exchange1Text.text():
-                entry.fields.Exchange1Text.setText(county)
