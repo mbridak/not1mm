@@ -808,6 +808,13 @@ class LogEntry(QtCore.QObject):
         self.contact["Mode"] = mode
         self.contact["Freq"] = round(float(radio.get("vfoa", 0.0)) / 1000, 2)
         self.contact["QSXFreq"] = round(float(radio.get("vfoa", 0.0)) / 1000, 2)
+        # The band is only set when the VFO changes, and clearinputs() resets it.
+        # Keep one that is set: ft8_handler() takes it from the packet.
+        if not float(self.contact.get("Band") or 0.0):
+            logged_band = radio.get("logged_band")
+            if logged_band is None:
+                logged_band = get_logged_band(str(radio.get("vfoa", 0.0)))
+            self.contact["Band"] = float(logged_band)
         # DXLOG.ContestName is the Cabrillo name; ContestInstance.ContestName
         # is the contest's basename (see not1mm.lib.contest.ContestBase).
         self.contact["ContestName"] = host.contest.cabrillo_name
