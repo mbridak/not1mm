@@ -1,6 +1,15 @@
 # Changelog
 
-- [2026-12-31] Christoph Berg: Add WW PMC contest UDC and sample log
+- [2027-01-01] Michael Bridak: Merge pull request #791 from SanzarRehman/fix/missing-band-on-save
+  - SanzarRehman: fix(logentry): set a missing band when saving a contact
+  - Christoph Berg: Merge pull request #788 from individu42/feat/winkeyer-keyout
+  - Stephane Montpetit: feat(cw): add WinKeyer Key Out 1/2/Both selector
+- [2026-12-31] Michael Bridak: @mbridak fix(cw): specify serial exception handling for WinKeyer operations
+  - Michael Bridak: @mbridak corrected keyout 1 bit and added sidetone.
+  - Michael Bridak: Merge pull request #786 from individu42/feat/winkeyer-serial
+  - Stephane Montpetit: fix(cw): use standard K1EL paddle_swap bit polarity
+  - Stephane Montpetit: feat(cw): add direct serial WinKeyer backend and mode options
+  - Christoph Berg: Add WW PMC contest UDC and sample log
   - Christoph Berg: Consolidate call history prefill and UI cues
   - Christoph Berg: Various UI fixes
 - [2026-12-30] Christoph Berg: Merge pull request #785 from mbridak/vfo

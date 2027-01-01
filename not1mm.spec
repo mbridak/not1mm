@@ -21,7 +21,7 @@
 # network access to PyPI.
 
 Name:           not1mm
-Version:        26.12.31
+Version:        27.1.1
 Release:        1%{?dist}
 Summary:        Amateur radio contest logger
 License:        GPL-3.0-or-later
