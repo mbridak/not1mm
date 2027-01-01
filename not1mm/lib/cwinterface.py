@@ -103,7 +103,9 @@ class CW:
             ser.rts = False
             self._serial = ser
         except Exception as exc:
-            logger.warning("Unable to open WinKeyer serial port %s: %s", self.serial_port, exc)
+            logger.warning(
+                "Unable to open WinKeyer serial port %s: %s", self.serial_port, exc
+            )
             self._serial = None
             return
 
@@ -126,9 +128,9 @@ class CW:
             try:
                 if self._serial.in_waiting:
                     self._serial.read(self._serial.in_waiting)
-                # POTSET (5-55 WPM), KeyOut 1 + PTT (0x09 0x05), Farnsworth off (0x0D 0x00), mode (0x0E)
+                # POTSET (5-55 WPM), KeyOut 1 + PTT + sidetone (0x09 0x0B), Farnsworth off (0x0D 0x00), mode (0x0E)
                 self._serial.write(
-                    b"\x05\x05\x32\x00\x09\x05\x0d\x00\x0e"
+                    b"\x05\x05\x32\x00\x09\x0b\x0d\x00\x0e"
                     + bytes([self._build_mode_register()])
                 )
                 self._serial_ready = True
