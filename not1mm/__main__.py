@@ -1433,6 +1433,7 @@ class MainWindow(QtWidgets.QMainWindow):
             cw_port,
             cw_serial_port,
             entry.get("cw_key_mode", "Iambic B"),
+            entry.get("cw_key_out", "Key Out 1"),
             bool(entry.get("cw_paddle_swap", False)),
             bool(entry.get("cw_auto_space", False)),
             bool(entry.get("cw_ct_spacing", False)),

@@ -115,9 +115,13 @@ def test_cw_winkeyer_serial_mode_register(monkeypatch):
         {
             "cw_type": "winkeyer_serial",
             "cw_key_mode": "Iambic A",
+            "cw_key_out": "Key Out 2",
             "cw_paddle_swap": True,
             "cw_auto_space": True,
             "cw_ct_spacing": True,
         }
     )
     assert cw_a._build_mode_register() == 0b11011111
+    assert cw_b._build_pin_config() == 0x07
+    assert cw_a._build_pin_config() == 0x0B
+    assert CW({"cw_type": "winkeyer_serial", "cw_key_out": "Both"})._build_pin_config() == 0x0F

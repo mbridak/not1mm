@@ -42,6 +42,7 @@ class CW:
         self.port = int(entry.get("cw_port") or 6789)
         self.serial_port = str(entry.get("cw_serial_port") or "/dev/ttyUSB0")
         self.key_mode = str(entry.get("cw_key_mode") or "Iambic B")
+        self.key_out = str(entry.get("cw_key_out") or "Key Out 1")
         self.paddle_swap = bool(entry.get("cw_paddle_swap", False))
         self.auto_space = bool(entry.get("cw_auto_space", False))
         self.ct_spacing = bool(entry.get("cw_ct_spacing", False))
@@ -128,9 +129,11 @@ class CW:
             try:
                 if self._serial.in_waiting:
                     self._serial.read(self._serial.in_waiting)
-                # POTSET (5-55 WPM), KeyOut 1 + PTT + sidetone (0x09 0x0B), Farnsworth off (0x0D 0x00), mode (0x0E)
+                # POTSET (5-55 WPM), PINCONFIG (0x09), Farnsworth off (0x0D 0x00), mode (0x0E)
                 self._serial.write(
-                    b"\x05\x05\x32\x00\x09\x0b\x0d\x00\x0e"
+                    b"\x05\x05\x32\x00\x09"
+                    + bytes([self._build_pin_config()])
+                    + b"\x0d\x00\x0e"
                     + bytes([self._build_mode_register()])
                 )
                 self._serial_ready = True
@@ -139,6 +142,16 @@ class CW:
                 logger.warning("WinKeyer serial init failed: %s", exc)
 
         QTimer.singleShot(1000, send_host_open)
+
+    def _build_pin_config(self) -> int:
+        """Build the WinKeyer 0x09 PINCONFIG byte (PTT + Sidetone + KeyOut)."""
+        keyout_bits = {
+            "Key Out 1": 1 << 2,
+            "Key Out 2": 1 << 3,
+            "Both": (1 << 2) | (1 << 3),
+        }.get(self.key_out, 1 << 2)
+        # Bit 0: PTT enable, Bit 1: Sidetone enable
+        return 0b00000011 | keyout_bits
 
     def _build_mode_register(self) -> int:
         """Build the WinKeyer 0x0E mode register byte."""

@@ -213,6 +213,7 @@ class RadioSettingsPage(BaseInstancePage):
             tooltip = "CW keying is disabled for this radio."
         is_serial = cw_type == "winkeyer_serial"
         self.cwkeymode_field.setEnabled(is_serial)
+        self.cwkeyout_field.setEnabled(is_serial)
         self.cwpaddleswap_check.setEnabled(is_serial)
         self.cwautospace_check.setEnabled(is_serial)
         self.cwctspacing_check.setEnabled(is_serial)
@@ -231,6 +232,7 @@ class RadioSettingsPage(BaseInstancePage):
         self.cwport_field.setText(str(entry["cw_port"]))
         _set_combo_text(self.cwserial_field, entry["cw_serial_port"])
         _set_combo_text(self.cwkeymode_field, entry["cw_key_mode"])
+        _set_combo_text(self.cwkeyout_field, entry["cw_key_out"])
         self.cwpaddleswap_check.setChecked(entry["cw_paddle_swap"])
         self.cwautospace_check.setChecked(entry["cw_auto_space"])
         self.cwctspacing_check.setChecked(entry["cw_ct_spacing"])
@@ -251,6 +253,7 @@ class RadioSettingsPage(BaseInstancePage):
             "cw_serial_port": self.cwserial_field.currentText().strip()
             or defaults["cw_serial_port"],
             "cw_key_mode": self.cwkeymode_field.currentText() or defaults["cw_key_mode"],
+            "cw_key_out": self.cwkeyout_field.currentText() or defaults["cw_key_out"],
             "cw_paddle_swap": self.cwpaddleswap_check.isChecked(),
             "cw_auto_space": self.cwautospace_check.isChecked(),
             "cw_ct_spacing": self.cwctspacing_check.isChecked(),
