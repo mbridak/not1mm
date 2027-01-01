@@ -102,7 +102,7 @@ class CW:
             ser.dtr = True
             ser.rts = False
             self._serial = ser
-        except Exception as exc:
+        except serial.SerialException as exc:
             logger.warning(
                 "Unable to open WinKeyer serial port %s: %s", self.serial_port, exc
             )
@@ -117,7 +117,7 @@ class CW:
                 return
             try:
                 self._serial.write(b"\x00\x02")
-            except Exception as exc:
+            except serial.SerialException as exc:
                 logger.warning("WinKeyer host open failed: %s", exc)
                 return
             QTimer.singleShot(500, finish_init)
@@ -135,7 +135,7 @@ class CW:
                 )
                 self._serial_ready = True
                 self.set_winkeyer_speed(self.speed)
-            except Exception as exc:
+            except serial.serialutil.SerialException as exc:
                 logger.warning("WinKeyer serial init failed: %s", exc)
 
         QTimer.singleShot(1000, send_host_open)
@@ -169,7 +169,7 @@ class CW:
                 if self._serial.is_open:
                     self._serial.write(b"\x00\x03")
                     self._serial.close()
-            except Exception:
+            except serial.SerialException:
                 pass
             self._serial = None
 
@@ -195,7 +195,7 @@ class CW:
             return
         try:
             self._serial.write(payload)
-        except Exception as exc:
+        except serial.SerialException as exc:
             logger.warning("WinKeyer serial write failed: %s", exc)
 
     def _sendcw_xmlrpc(self, texttosend):
@@ -248,7 +248,7 @@ class CW:
             if self._serial is not None and self._serial_ready:
                 try:
                     self._serial.write(bytes([0x02, wpm]))
-                except Exception as exc:
+                except serial.SerialException as exc:
                     logger.warning("WinKeyer serial speed failed: %s", exc)
             return
         if not self.__check_sane_ip(self.host):
@@ -273,7 +273,7 @@ class CW:
             if self._serial is not None and self._serial_ready:
                 try:
                     self._serial.write(b"\x0a")
-                except Exception as exc:
+                except serial.SerialException as exc:
                     logger.warning("WinKeyer serial clear failed: %s", exc)
             return
         if not self.__check_sane_ip(self.host):
