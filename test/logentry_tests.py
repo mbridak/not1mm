@@ -785,7 +785,19 @@ def test_clearinputs_resets_entry_and_notifies_windows(app):
     assert host.check_window.messages == [message]
 
 
-def test_save_contact_builds_persists_and_clears_entry(app, monkeypatch):
+@pytest.mark.parametrize(
+    ("entry_contact", "expected_band"),
+    [
+        ({}, 14.0),
+        # Saved without a VFO change since clearinputs().
+        ({"Band": 0.0}, 14.0),
+        # Set by ft8_handler() from the packet.
+        ({"Band": "50.0"}, "50.0"),
+    ],
+)
+def test_save_contact_builds_persists_and_clears_entry(
+    app, monkeypatch, entry_contact, expected_band
+):
     class Contest:
         name = "CQ WW CW"
         cabrillo_name = "CQ-WW-CW"
@@ -897,7 +909,7 @@ def test_save_contact_builds_persists_and_clears_entry(app, monkeypatch):
     entry = LogEntry(host)
     entry.bind_view(host)
     entry.fields = _Fields()
-    entry.contact = {}
+    entry.contact = dict(entry_contact)
     entry.previous_contact = {}
     entry.current_sn = "9"
     entry.run_state = False
@@ -909,6 +921,7 @@ def test_save_contact_builds_persists_and_clears_entry(app, monkeypatch):
     assert contact["Call"] == "W1AW"
     assert contact["Freq"] == 14030.0
     assert contact["QSXFreq"] == 14030.0
+    assert contact["Band"] == expected_band
     assert contact["Mode"] == "CW"
     assert contact["ContestName"] == "CQ-WW-CW"
     assert contact["ContestNR"] == "1"
