@@ -411,6 +411,25 @@
         </widget>
        </item>
        <item>
+        <widget class="QComboBox" name="cwkeyout_field">
+         <item>
+          <property name="text">
+           <string>Key Out 1</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Key Out 2</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Both</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item>
         <widget class="QCheckBox" name="cwpaddleswap_check">
          <property name="text">
           <string>Paddle Swap</string>

@@ -49,6 +49,7 @@ LEGACY_KEYS_TO_REMOVE = (
 CAT_TYPES = ("rigctld", "flrig", "tci", "none")
 CW_TYPES = ("none", "cwdaemon", "winkeyer", "winkeyer_serial", "cat")
 CW_KEY_MODES = ("Iambic B", "Iambic A", "Ultimatic", "Bug Mode")
+CW_KEY_OUTS = ("Key Out 1", "Key Out 2", "Both")
 _LEGACY_CW_TYPES = {0: "none", 1: "cwdaemon", 2: "winkeyer", 3: "cat"}
 
 
@@ -65,6 +66,7 @@ def default_radio_entry(name: str = "Radio 1") -> dict:
         "cw_port": 6789,
         "cw_serial_port": "/dev/ttyUSB0",
         "cw_key_mode": "Iambic B",
+        "cw_key_out": "Key Out 1",
         "cw_paddle_swap": False,
         "cw_auto_space": False,
         "cw_ct_spacing": False,
@@ -170,6 +172,11 @@ def normalize_radio_entry(key: str, entry: object) -> dict:
             entry.get("cw_key_mode")
             if entry.get("cw_key_mode") in CW_KEY_MODES
             else defaults["cw_key_mode"]
+        ),
+        "cw_key_out": (
+            entry.get("cw_key_out")
+            if entry.get("cw_key_out") in CW_KEY_OUTS
+            else defaults["cw_key_out"]
         ),
         "cw_paddle_swap": bool(entry.get("cw_paddle_swap", False)),
         "cw_auto_space": bool(entry.get("cw_auto_space", False)),
