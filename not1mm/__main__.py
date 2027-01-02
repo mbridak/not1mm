@@ -3660,7 +3660,7 @@ class MainWindow(QtWidgets.QMainWindow):
         vfo = self._bound_vfo
         if vfo is None:
             return
-        for signal, slot in (
+        for vfo_signal, slot in (
             (vfo.freq_change, self._on_active_vfo_freq_change),
             (vfo.band_change, self._on_active_vfo_band_change),
             (vfo.mode_change, self._on_active_vfo_mode_change),
@@ -3668,7 +3668,7 @@ class MainWindow(QtWidgets.QMainWindow):
             (vfo.online, self._on_active_vfo_online),
         ):
             try:
-                signal.disconnect(slot)
+                vfo_signal.disconnect(slot)
             except (TypeError, RuntimeError):
                 ...
         self._bound_vfo = None
